@@ -7,7 +7,6 @@ import { useReducedMotion } from '../scene/useReducedMotion';
 import { useOnlineStore } from '../stores/onlineStore';
 import { currentProfile, useProfileStore } from '../stores/profileStore';
 import { useSessionStore, type Screen } from '../stores/sessionStore';
-import { useSettingsStore } from '../stores/settingsStore';
 import { FloatingHeads } from '../ui/dl/FloatingHeads';
 import { Legend } from '../ui/dl/Legend';
 import { AboutScreen } from '../ui/screens/AboutScreen';
