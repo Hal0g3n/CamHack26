@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --strictPort",
     "build": "tsc --noEmit && vite build",
+    "postbuild": "node scripts/check-dev-exclusion.mjs",
     "preview": "vite preview --strictPort",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
