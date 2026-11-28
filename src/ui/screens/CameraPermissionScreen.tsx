@@ -1,5 +1,5 @@
 import type { CameraProblem } from '../../vision/camera';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 
 export type CameraStatus =
@@ -59,7 +59,7 @@ export function CameraPermissionScreen({
         <>
           <p>{reason}</p>
           <p>The video stays on your device.</p>
-          <Button onClick={() => onStart()}>Allow camera</Button>
+          <GlossButton onClick={() => onStart()}>Allow camera</GlossButton>
         </>
       )}
       {status.step === 'loading' && (
@@ -81,7 +81,7 @@ export function CameraPermissionScreen({
         </div>
       )}
       {(canRetry || status.step === 'model-failed') && (
-        <Button onClick={() => onStart()}>Retry</Button>
+        <GlossButton onClick={() => onStart()}>Retry</GlossButton>
       )}
       {canRetry && cameras.length > 1 && (
         <label className="flex flex-col gap-1">
@@ -102,7 +102,7 @@ export function CameraPermissionScreen({
           </select>
         </label>
       )}
-      <Button onClick={onBack}>Back</Button>
+      <GlossButton onClick={onBack}>Back</GlossButton>
     </Page>
   );
 }

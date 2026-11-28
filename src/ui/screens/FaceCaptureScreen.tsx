@@ -5,7 +5,7 @@ import { DEFAULT_TRACKING } from '../../input/webcam/config';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { LoadedFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
@@ -81,7 +81,7 @@ function Viewfinder({
       </div>
       <p role="status">{hint ?? 'Hold it there!'}</p>
       {error && <p role="alert">{error}</p>}
-      <Button
+      <GlossButton
         disabled={hint !== null || count !== null}
         onClick={() => {
           setError(null);
@@ -89,7 +89,7 @@ function Viewfinder({
         }}
       >
         Take photo
-      </Button>
+      </GlossButton>
     </>
   );
 }
@@ -142,7 +142,7 @@ export function FaceCaptureScreen({
           {captured.offCentre && (
             <p role="status">Your face looks turned a little. A retake may look better.</p>
           )}
-          <Button
+          <GlossButton
             onClick={() => {
               unsaved.current = null; // the session store owns it now
               setOwnFace(captured);
@@ -150,13 +150,13 @@ export function FaceCaptureScreen({
             }}
           >
             Use this face
-          </Button>
-          <Button onClick={() => hold.current(null)}>Retake</Button>
+          </GlossButton>
+          <GlossButton onClick={() => hold.current(null)}>Retake</GlossButton>
         </>
       ) : (
         <Viewfinder stream={state.stream} loaded={state.loaded} onCapture={onCapture} />
       )}
-      <Button onClick={onBack}>Back</Button>
+      <GlossButton onClick={onBack}>Back</GlossButton>
     </Page>
   );
 }

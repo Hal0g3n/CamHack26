@@ -12,7 +12,7 @@ import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { outcomeText, readingText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 
 /** Drift correction runs during `READY` only. */
 function useDriftInReady(tracker: WebcamHeadTracker | null) {
@@ -110,7 +110,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
       {facePrompt && (
         <div role="status" className="flex flex-col items-center gap-2">
           <p>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
-          {webcam && <Button onClick={onRecalibrate}>Recalibrate</Button>}
+          {webcam && <GlossButton onClick={onRecalibrate}>Recalibrate</GlossButton>}
         </div>
       )}
       {!result && ownReading && <p>You: {readingText(ownReading)}</p>}
@@ -205,8 +205,8 @@ export function MatchScreen({
             className="flex flex-col items-center gap-2"
           >
             <p>End this run? Your score counts.</p>
-            <Button onClick={() => host.current?.leave()}>End run</Button>
-            <Button onClick={resume}>Keep playing</Button>
+            <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
+            <GlossButton onClick={resume}>Keep playing</GlossButton>
           </div>
         ) : phase === 'PAUSED' ? (
           <div className="flex flex-col items-center gap-2">
@@ -216,23 +216,23 @@ export function MatchScreen({
                 : 'Paused'}
             </p>
             {required ? (
-              <Button onClick={() => setCalibrating('required')}>Recalibrate</Button>
+              <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
             ) : (
-              <Button onClick={resume}>Resume</Button>
+              <GlossButton onClick={resume}>Resume</GlossButton>
             )}
-            <Button onClick={() => setLeaving(true)}>Leave</Button>
+            <GlossButton onClick={() => setLeaving(true)}>Leave</GlossButton>
           </div>
         ) : (
           <div className="flex gap-2">
-            <Button onClick={() => host.current?.pause()}>Pause</Button>
-            <Button
+            <GlossButton onClick={() => host.current?.pause()}>Pause</GlossButton>
+            <GlossButton
               onClick={() => {
                 host.current?.pause();
                 setLeaving(true);
               }}
             >
               Leave
-            </Button>
+            </GlossButton>
           </div>
         )}
       </main>

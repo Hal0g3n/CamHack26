@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 
 export function TitleScreen({
@@ -15,10 +15,10 @@ export function TitleScreen({
   return (
     <Page title="Look Away!">
       {scene}
-      <Button disabled={!onEndless} onClick={onEndless}>
+      <GlossButton disabled={!onEndless} onClick={onEndless}>
         Endless
-      </Button>
-      <Button disabled>Online (coming later)</Button>
+      </GlossButton>
+      <GlossButton disabled>Online (coming later)</GlossButton>
       <p>Best score: {best}</p>
     </Page>
   );

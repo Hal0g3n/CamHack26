@@ -1,7 +1,7 @@
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 
 export function EndlessStartScreen({
@@ -23,21 +23,21 @@ export function EndlessStartScreen({
       {input && !input.capabilities.needsCamera && (
         <p>Keyboard mode: press an arrow during the countdown to turn on the beat.</p>
       )}
-      <Button disabled={!ready} onClick={() => goTo('match')}>
+      <GlossButton disabled={!ready} onClick={() => goTo('match')}>
         Start run
-      </Button>
-      <Button disabled={!ready} onClick={() => goTo('practice')}>
+      </GlossButton>
+      <GlossButton disabled={!ready} onClick={() => goTo('practice')}>
         Practice
-      </Button>
-      <Button onClick={() => goTo('faceCapture')}>
+      </GlossButton>
+      <GlossButton onClick={() => goTo('faceCapture')}>
         {hasFace ? 'Retake photo' : 'Take your face photo'}
-      </Button>
+      </GlossButton>
       {needsCalibration && (
-        <Button onClick={() => goTo('calibration')}>
+        <GlossButton onClick={() => goTo('calibration')}>
           {calibrated ? 'Recalibrate' : 'Calibrate'}
-        </Button>
+        </GlossButton>
       )}
-      <Button onClick={() => goTo('title')}>Back</Button>
+      <GlossButton onClick={() => goTo('title')}>Back</GlossButton>
     </Page>
   );
 }

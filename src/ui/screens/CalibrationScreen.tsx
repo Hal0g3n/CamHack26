@@ -21,7 +21,7 @@ import type { LoadedFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
 import { directionText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
@@ -91,9 +91,9 @@ function FramingStep({
     <>
       <p className="font-display text-3xl">1 · Get in the frame</p>
       <p role="status">{hint ?? 'Looking good!'}</p>
-      <Button disabled={hint !== null} onClick={onNext}>
+      <GlossButton disabled={hint !== null} onClick={onNext}>
         Next
-      </Button>
+      </GlossButton>
     </>
   );
 }
@@ -180,7 +180,7 @@ function TurnsStep({
           : ''}
       </p>
       <LiveArrow tracker={tracker} />
-      <Button onClick={() => forceRef.current()}>Done turning</Button>
+      <GlossButton onClick={() => forceRef.current()}>Done turning</GlossButton>
     </>
   );
 }
@@ -276,7 +276,7 @@ function TestStep({
           );
         })}
       </fieldset>
-      <Button onClick={onFull}>Full recalibration</Button>
+      <GlossButton onClick={onFull}>Full recalibration</GlossButton>
     </>
   );
 }
@@ -363,7 +363,7 @@ function Steps({
       {step === 'test' && (
         <TestStep tracker={tracker} onPass={handlers.passed} onFull={() => setStep('turns')} />
       )}
-      <Button onClick={onBack}>{backLabel}</Button>
+      <GlossButton onClick={onBack}>{backLabel}</GlossButton>
     </Page>
   );
 }

@@ -33,3 +33,143 @@
   --grad-action: linear-gradient(180deg, var(--color-tangerine-hi), var(--color-tangerine));
   --grad-arena: radial-gradient(circle at 50% 35%, var(--color-sky), var(--color-cobalt) 70%);
 }
+
+/* UI kit (UI_AND_THEME §2, §3). Raw colour values stay above. */
+@layer base {
+  :focus-visible {
+    outline: 4px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .display-outline {
+    -webkit-text-stroke: 0.18em var(--color-ink);
+    paint-order: stroke fill;
+    filter: drop-shadow(0 0.08em 0 var(--color-ink));
+  }
+
+  /* Specular highlight over about the top 45%. Needs `position: relative`. */
+  .gloss::before {
+    content: "";
+    position: absolute;
+    inset: 2px 0.75rem auto;
+    height: 45%;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(180deg, var(--sheen), transparent);
+    pointer-events: none;
+  }
+
+  .gloss-button {
+    position: relative;
+    border: var(--outline-w) solid var(--color-ink);
+    box-shadow: var(--shadow-hard);
+    margin-bottom: 6px;
+    transition:
+      transform var(--dur-snap) var(--ease-squash),
+      box-shadow var(--dur-snap);
+  }
+  .gloss-button:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 var(--color-ink);
+  }
+  .gloss-button:disabled {
+    opacity: 0.5;
+  }
+  .fill-action {
+    background: var(--grad-action);
+  }
+  .fill-primary {
+    background: var(--grad-primary);
+  }
+  .fill-plain {
+    background: var(--color-white);
+  }
+
+  .panel {
+    position: relative;
+    border: var(--outline-w) solid var(--color-ink);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-hard);
+    background: linear-gradient(180deg, var(--color-white) 60%, color-mix(in srgb, var(--color-cyan) 22%, var(--color-white)));
+    color: var(--color-ink);
+  }
+
+  .badge {
+    transform: rotate(var(--tilt));
+    animation: badge-change var(--dur-pop) var(--ease-squash);
+  }
+
+  /* One chunky arrow, turned by `data-dir`; NEUTRAL shows a dot instead. */
+  .dir-arrow .dir-shape {
+    transform-origin: 50% 50%;
+  }
+  .dir-arrow[data-dir="RIGHT"] .dir-shape {
+    transform: rotate(90deg);
+  }
+  .dir-arrow[data-dir="DOWN"] .dir-shape {
+    transform: rotate(180deg);
+  }
+  .dir-arrow[data-dir="LEFT"] .dir-shape {
+    transform: rotate(-90deg);
+  }
+  .dir-arrow .dir-dot,
+  .dir-arrow[data-dir="NEUTRAL"] .dir-shape,
+  .dir-arrow[data-dir="NONE"] .dir-shape {
+    display: none;
+  }
+  .dir-arrow[data-dir="NEUTRAL"] .dir-dot {
+    display: inline;
+  }
+
+  .pop {
+    animation: pop var(--dur-pop) var(--ease-squash);
+  }
+  .banner {
+    animation: banner-in var(--dur-pop) var(--ease-squash) both;
+  }
+  .speed-lines {
+    opacity: 0;
+    animation: speed-lines 280ms ease-out;
+  }
+  .heart-fall {
+    transform-origin: 50% 50%;
+    animation: heart-fall 700ms ease-in forwards;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(1.35);
+  }
+}
+@keyframes badge-change {
+  from {
+    transform: rotate(0deg) scale(1.2);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(1.2, 0.8);
+  }
+}
+@keyframes speed-lines {
+  from {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+@keyframes heart-fall {
+  to {
+    opacity: 0;
+    transform: translateY(2rem) rotate(25deg);
+  }
+}

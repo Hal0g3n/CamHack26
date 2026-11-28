@@ -4,7 +4,7 @@ import type { DirectionInputProvider } from '../../input/DirectionInputProvider'
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import { startPractice, type PracticeView } from '../../match/practice';
 import { useSessionStore } from '../../stores/sessionStore';
-import { Button } from '../kit/Button';
+import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { practiceText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
@@ -36,7 +36,7 @@ export function PracticeScreen({ input }: { input: DirectionInputProvider }) {
       <p className="min-h-8 text-2xl" aria-live="polite">
         {view.reading && practiceText(view.reading)}
       </p>
-      <Button onClick={() => goTo('endlessStart')}>Skip practice</Button>
+      <GlossButton onClick={() => goTo('endlessStart')}>Skip practice</GlossButton>
     </Page>
   );
 }
