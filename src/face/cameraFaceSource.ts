@@ -7,10 +7,10 @@ import {
   NOSE_OFFSET_LIMIT,
   applyMatrix,
   eyeAlignTransform,
-  fitOvalTransform,
+  fitFaceTransform,
   type Point,
 } from './align';
-import { captureHint, type GateInput } from './captureGate';
+import { captureHint, framingHint, type GateInput } from './captureGate';
 import { CANONICAL_SIZE, composeCanonical, createCanvas, createFaceAsset } from './compose';
 import type { FaceAsset, FaceSource } from './FaceSource';
 import { orderOvalLoop } from './oval';
@@ -78,6 +78,8 @@ function createLumaMeter() {
 export interface CameraFaceSource extends FaceSource {
   /** The hint for a viewfinder frame, or `null` when capture is allowed. */
   checkFrame(tMs: number): string | null;
+  /** As `checkFrame`, without the head angle limits. */
+  checkFraming(tMs: number): string | null;
   capture(): Promise<FaceAsset & { offCentre: boolean }>;
 }
 
@@ -108,13 +110,16 @@ export function createCameraFaceSource(
     };
   };
 
+  const check = (tMs: number, hint: typeof captureHint) => {
+    const { videoWidth: width, videoHeight: height } = video;
+    if (!width) return 'Starting the camera…';
+    const result = detectFrame(landmarker, video, tMs);
+    return hint(gateInput(result, video, width, height), DEFAULT_TRACKING.captureGate);
+  };
+
   return {
-    checkFrame(tMs) {
-      const { videoWidth: width, videoHeight: height } = video;
-      if (!width) return 'Starting the camera…';
-      const result = detectFrame(landmarker, video, tMs);
-      return captureHint(gateInput(result, video, width, height), DEFAULT_TRACKING.captureGate);
-    },
+    checkFrame: (tMs) => check(tMs, captureHint),
+    checkFraming: (tMs) => check(tMs, framingHint),
     async capture() {
       // Snapshot the unmirrored frame and find landmarks on exactly that image.
       const { videoWidth: width, videoHeight: height } = video;
@@ -133,9 +138,10 @@ export function createCameraFaceSource(
           pixel(landmarks, i, width, height),
         );
         const [a, b] = eyeCentres(landmarks, connections, width, height);
-        const transform = fitOvalTransform(
+        const transform = fitFaceTransform(
           eyeAlignTransform(a, b, CANONICAL_SIZE),
           ovalPx,
+          { width, height },
           CANONICAL_SIZE,
         );
         const oval = ovalPx.map((p): [number, number] => {
@@ -145,7 +151,7 @@ export function createCameraFaceSource(
         const nose = applyMatrix(transform, pixel(landmarks, NOSE_TIP, width, height));
         const { canvas, skinColour } = composeCanonical(snapshot.canvas, transform, oval);
         return {
-          ...createFaceAsset(canvas, oval, skinColour),
+          ...createFaceAsset(canvas, skinColour),
           offCentre: Math.abs(nose.x / CANONICAL_SIZE - 0.5) > NOSE_OFFSET_LIMIT,
         };
       } finally {

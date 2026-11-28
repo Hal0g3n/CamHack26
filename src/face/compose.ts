@@ -2,12 +2,9 @@ import type { FaceAsset } from './FaceSource';
 import type { Matrix2D } from './align';
 
 export const CANONICAL_SIZE = 512;
-// Feathering at the canonical size (ARCHITECTURE §5.5).
-const INSET_PX = 6;
-const BLUR_PX = 12;
-const FALLBACK_STEPS = 8;
 
-type Oval = FaceAsset['oval'];
+/** The face oval as an ordered loop in 0–1 canvas coordinates. */
+type Oval = readonly (readonly [number, number])[];
 
 export function createCanvas(width = CANONICAL_SIZE, height = width) {
   const canvas = document.createElement('canvas');
@@ -47,8 +44,8 @@ function meanColourInside(image: HTMLCanvasElement, oval: Oval): string {
 }
 
 /**
- * Stage 1: the aligned face with everything outside the oval filled with skin colour, so the
- * background is gone. `transform` maps source pixels to canonical pixels.
+ * The aligned photo, with hair and background, over the face's mean skin colour, which shows only
+ * where the camera frame ends. `transform` maps source pixels to canonical pixels.
  */
 export function composeCanonical(
   source: CanvasImageSource,
@@ -63,70 +60,19 @@ export function composeCanonical(
   const out = createCanvas();
   out.ctx.fillStyle = skinColour;
   out.ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
-  out.ctx.save();
-  tracePolygon(out.ctx, oval, CANONICAL_SIZE);
-  out.ctx.clip();
   out.ctx.drawImage(aligned.canvas, 0, 0);
-  out.ctx.restore();
 
-  aligned.canvas.width = 0; // it still holds the background
+  aligned.canvas.width = 0; // releases the pixels at once
   return { canvas: out.canvas, skinColour };
 }
 
-/** The oval filled, then shrunk inwards by `insetPx`. */
-function insetMask(oval: Oval, size: number, insetPx: number): HTMLCanvasElement {
-  const { canvas, ctx } = createCanvas(size);
-  tracePolygon(ctx, oval, size);
-  ctx.fill();
-  if (insetPx > 0) {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineWidth = insetPx * 2;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  }
-  return canvas;
-}
-
-/** Stage 2: feathered alpha from the oval. Runs locally and, online, on the receiver. */
-export function applyOvalAlpha(opaque: HTMLCanvasElement, oval: Oval): HTMLCanvasElement {
-  const size = opaque.width;
-  const scale = size / CANONICAL_SIZE;
-  const mask = createCanvas(size);
-
-  if ('filter' in CanvasRenderingContext2D.prototype) {
-    mask.ctx.filter = `blur(${BLUR_PX * scale}px)`;
-    mask.ctx.drawImage(insetMask(oval, size, INSET_PX * scale), 0, 0);
-  } else {
-    mask.ctx.globalCompositeOperation = 'lighter';
-    mask.ctx.globalAlpha = 1 / FALLBACK_STEPS;
-    for (let i = 0; i < FALLBACK_STEPS; i++) {
-      const inset = (INSET_PX + (BLUR_PX * i) / (FALLBACK_STEPS - 1)) * scale;
-      mask.ctx.drawImage(insetMask(oval, size, inset), 0, 0);
-    }
-  }
-
-  const out = createCanvas(size);
-  out.ctx.drawImage(opaque, 0, 0);
-  out.ctx.globalCompositeOperation = 'destination-in';
-  out.ctx.drawImage(mask.canvas, 0, 0);
-  return out.canvas;
-}
-
-export function createFaceAsset(
-  opaque: HTMLCanvasElement,
-  oval: Oval,
-  skinColour: string,
-): FaceAsset {
-  const texture = applyOvalAlpha(opaque, oval);
+export function createFaceAsset(opaque: HTMLCanvasElement, skinColour: string): FaceAsset {
   return {
     opaque,
-    texture,
-    oval,
     skinColour,
     dispose() {
       // Releases the pixel memory without waiting for garbage collection.
       opaque.width = 0;
-      texture.width = 0;
     },
   };
 }

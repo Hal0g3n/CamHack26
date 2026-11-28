@@ -6,10 +6,13 @@ export interface Point {
 export type Matrix2D = [number, number, number, number, number, number];
 
 // Canonical layout in 0–1 canvas coordinates (ARCHITECTURE §5.5).
-const EYE_Y = 0.42;
-const EYE_LEFT_X = 0.36;
-const EYE_RIGHT_X = 0.64;
+// The eyes are close together, which leaves room for hair and some background.
+const EYE_Y = 0.47;
+const EYE_LEFT_X = 0.39;
+const EYE_RIGHT_X = 0.61;
 const OVAL_INSET = 0.04;
+// Points checked around the ellipse of the photo that the face plate shows.
+const PLATE_EDGE_POINTS = 72;
 export const NOSE_OFFSET_LIMIT = 0.06;
 
 export const applyMatrix = ([a, b, c, d, e, f]: Matrix2D, p: Point): Point => ({
@@ -36,26 +39,66 @@ export function eyeAlignTransform(eyeA: Point, eyeB: Point, size: number): Matri
   return [a, b, -b, a, e, f];
 }
 
-/** Shrinks about the eye midpoint until every oval point is inside the inset square. */
-export function fitOvalTransform(
+const eyeMidpoint = (size: number): Point => ({
+  x: ((EYE_LEFT_X + EYE_RIGHT_X) / 2) * size,
+  y: EYE_Y * size,
+});
+
+/** The smallest zoom about the eye midpoint that keeps the plate's ellipse inside the frame. */
+function frameCoverZoom(
+  [a, b, c, d, e, f]: Matrix2D,
+  frame: { width: number; height: number },
+  size: number,
+): number {
+  const det = a * d - b * c;
+  const toSource = ({ x, y }: Point): Point => ({
+    x: (d * (x - e) - c * (y - f)) / det,
+    y: (a * (y - f) - b * (x - e)) / det,
+  });
+  const mid = toSource(eyeMidpoint(size));
+  let zoom = 0;
+  for (let i = 0; i < PLATE_EDGE_POINTS; i++) {
+    const angle = (i / PLATE_EDGE_POINTS) * 2 * Math.PI;
+    const p = toSource({
+      x: (0.5 + 0.5 * Math.cos(angle)) * size,
+      y: (0.5 + 0.5 * Math.sin(angle)) * size,
+    });
+    for (const [value, centre, limit] of [
+      [p.x, mid.x, frame.width],
+      [p.y, mid.y, frame.height],
+    ] as const) {
+      if (value > centre) zoom = Math.max(zoom, (value - centre) / (limit - centre));
+      if (value < centre) zoom = Math.max(zoom, (centre - value) / centre);
+    }
+  }
+  return zoom;
+}
+
+/**
+ * Zooms about the eye midpoint. Zooms in until the photo shown stays inside the source frame, but
+ * never so far that an oval point leaves the inset square; that limit wins and may shrink.
+ */
+export function fitFaceTransform(
   transform: Matrix2D,
   oval: readonly Point[],
+  frame: { width: number; height: number },
   size: number,
 ): Matrix2D {
-  const mid = { x: ((EYE_LEFT_X + EYE_RIGHT_X) / 2) * size, y: EYE_Y * size };
+  const mid = eyeMidpoint(size);
   const low = OVAL_INSET * size;
   const high = (1 - OVAL_INSET) * size;
-  let k = 1;
+  let maxZoom = Infinity;
   for (const point of oval) {
     const p = applyMatrix(transform, point);
     for (const [value, centre] of [
       [p.x, mid.x],
       [p.y, mid.y],
     ] as const) {
-      if (value > high) k = Math.min(k, (high - centre) / (value - centre));
-      if (value < low) k = Math.min(k, (low - centre) / (value - centre));
+      if (value > centre) maxZoom = Math.min(maxZoom, (high - centre) / (value - centre));
+      if (value < centre) maxZoom = Math.min(maxZoom, (low - centre) / (value - centre));
     }
   }
+  const k = Math.min(maxZoom, Math.max(1, frameCoverZoom(transform, frame, size)));
   const [a, b, c, d, e, f] = transform;
   return [a * k, b * k, c * k, d * k, mid.x + (e - mid.x) * k, mid.y + (f - mid.y) * k];
 }

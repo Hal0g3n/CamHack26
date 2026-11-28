@@ -7,7 +7,8 @@ console.info('__LOOKAWAY_DEV_ONLY__ DummyFaceSource');
 const SKINS = ['#f2c29b', '#d99a6c', '#a86b45', '#f6d3b8', '#8a5638', '#e8b48a'];
 const SHIRTS = ['#1e6fd9', '#c2185b', '#2e7d32', '#6a1b9a', '#ef6c00'];
 const INITIALS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
-const OVAL_POINTS = 36;
+const BACKGROUNDS = ['#b8c4d0', '#cfd8b8', '#d8c8dc', '#e0d2bc'];
+const HAIR = '#3a2418';
 
 /** A distinct cartoon face per call, so two tabs can be told apart. */
 export function createDummyFaceSource(): FaceSource {
@@ -20,38 +21,36 @@ export function createDummyFaceSource(): FaceSource {
       const skin = SKINS[n % SKINS.length]!;
       const { canvas, ctx } = createCanvas();
       const at = (v: number) => v * CANONICAL_SIZE;
-      ctx.fillStyle = skin;
+      const ellipse = (x: number, y: number, rx: number, ry: number, colour: string) => {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.ellipse(at(x), at(y), at(rx), at(ry), 0, 0, 2 * Math.PI);
+        ctx.fill();
+      };
+      // Background, hair, then the head, framed like a captured photo.
+      ctx.fillStyle = BACKGROUNDS[n % BACKGROUNDS.length]!;
       ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
+      ellipse(0.5, 0.45, 0.34, 0.36, HAIR);
+      ellipse(0.5, 0.55, 0.27, 0.33, skin);
 
       // Eyes sit where captured faces put them.
-      for (const x of [0.36, 0.64]) {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.ellipse(at(x), at(0.42), at(0.07), at(0.05), 0, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = '#1b1b1b';
-        ctx.beginPath();
-        ctx.arc(at(x), at(0.42), at(0.028), 0, 2 * Math.PI);
-        ctx.fill();
+      for (const x of [0.39, 0.61]) {
+        ellipse(x, 0.47, 0.055, 0.04, '#ffffff');
+        ellipse(x, 0.47, 0.022, 0.022, '#1b1b1b');
       }
       ctx.strokeStyle = '#5a2020';
       ctx.lineWidth = at(0.03);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(at(0.5), at(0.62), at(0.14), 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(at(0.5), at(0.64), at(0.11), 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
 
       // The initial also shows whether the texture is mirrored.
       ctx.fillStyle = SHIRTS[n % SHIRTS.length]!;
-      ctx.font = `bold ${at(0.18)}px sans-serif`;
+      ctx.font = `bold ${at(0.14)}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(INITIALS[n % INITIALS.length]!, at(0.5), at(0.28));
-
-      const oval = Array.from({ length: OVAL_POINTS }, (_, i): [number, number] => {
-        const a = (i / OVAL_POINTS) * 2 * Math.PI;
-        return [0.5 + 0.37 * Math.cos(a), 0.5 + 0.44 * Math.sin(a)];
-      });
-      return createFaceAsset(canvas, oval, skin);
+      ctx.fillText(INITIALS[n % INITIALS.length]!, at(0.5), at(0.39));
+      return createFaceAsset(canvas, skin);
     },
   };
 }

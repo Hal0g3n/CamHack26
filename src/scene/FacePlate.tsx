@@ -43,29 +43,27 @@ function createPlateGeometry(): BufferGeometry {
   return geometry;
 }
 
-function Textured({ face, geometry }: { face: FaceAsset; geometry: BufferGeometry }) {
+function PhotoMaterial({ face }: { face: FaceAsset }) {
   const { texture } = useDisposable(() => {
     // Not mirrored. CanvasTexture defaults to mipmaps and clamp-to-edge.
-    const texture = new CanvasTexture(face.texture);
+    const texture = new CanvasTexture(face.opaque);
     texture.colorSpace = SRGBColorSpace;
     return { texture };
   }, [face]);
-  return (
-    <mesh geometry={geometry} position-z={0.004} renderOrder={1}>
-      {/* Unlit, so skin tones stay true. */}
-      <meshBasicMaterial key={texture.uuid} map={texture} transparent toneMapped={false} />
-    </mesh>
-  );
+  // Unlit, so skin tones stay true.
+  return <meshBasicMaterial key={texture.uuid} map={texture} toneMapped={false} />;
 }
 
+/** The photo fills the helmet opening. */
 export function FacePlate({ face }: { face: FaceAsset | null }) {
   const { geometry } = useDisposable(() => ({ geometry: createPlateGeometry() }), []);
   return (
-    <group>
-      <mesh geometry={geometry}>
-        <meshBasicMaterial color={face?.skinColour ?? themeColours().cobalt} toneMapped={false} />
-      </mesh>
-      {face && <Textured face={face} geometry={geometry} />}
-    </group>
+    <mesh geometry={geometry}>
+      {face ? (
+        <PhotoMaterial face={face} />
+      ) : (
+        <meshBasicMaterial key="empty" color={themeColours().cobalt} toneMapped={false} />
+      )}
+    </mesh>
   );
 }
