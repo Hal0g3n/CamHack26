@@ -8,8 +8,8 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 - **Read:** [IMPLEMENTATION_PLAN Targets](../IMPLEMENTATION_PLAN.md#targets) "Initial load".
 - **Do:**
-  - [ ] Lazy-load the 3D scene and MediaPipe; split bundles; versioned asset caching.
-  - [ ] Measure title-screen JS gzip size and record it in the Results log (target ≤ 200 KB).
+  - [x] Lazy-load the 3D scene and MediaPipe; split bundles; versioned asset caching.
+  - [x] Measure title-screen JS gzip size and record it in the Results log (target ≤ 200 KB).
 
 ## 6.2 Performance and quality fallback
 

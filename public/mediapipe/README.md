@@ -22,4 +22,7 @@ identity recognition out of scope.
 ## `wasm/` (generated, git-ignored)
 
 `scripts/copy-mediapipe.mjs` copies it from the installed `@mediapipe/tasks-vision` before
-`npm run dev` and `npm run build`.
+`npm run dev` and `npm run build`, into a folder named by the package version.
+
+GitHub Pages sets its own cache headers, so URLs carry versions: the WASM folder, and `?v=` (the
+start of the SHA-256, `MODEL_VERSION` in `src/vision/faceLandmarker.ts`) on the model.

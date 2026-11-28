@@ -100,10 +100,12 @@ docs/          specs; phases/ holds the task cards
   - `wasm/`: copied from `node_modules/@mediapipe/tasks-vision/wasm/` by `scripts/copy-mediapipe.mjs`,
     run by the `predev` and `prebuild` npm scripts, so it always matches the installed version.
     Git-ignored.
+  - Their URLs carry versions (the WASM folder name and a query on the model), because GitHub Pages
+    sets its own cache headers. Vite hashes every other asset name.
   - `face_landmarker.task`: committed as a binary (`.gitattributes`). Record its source URL, version
     and licence in `public/mediapipe/README.md`.
 - Build every asset URL from `import.meta.env.BASE_URL` (for example
-  `` `${import.meta.env.BASE_URL}mediapipe/wasm` ``). The Pages build is served under a sub-path, so
+  `` `${import.meta.env.BASE_URL}mediapipe/wasm/${version}` ``). The Pages build is served under a sub-path, so
   root-absolute paths like `/mediapipe/...` break.
 - Lazy-load on first camera need, with a progress UI.
 - Create with the GPU delegate; fall back to CPU on failure. `runningMode: 'VIDEO'`, `numFaces: 1`, `outputFacialTransformationMatrixes: true`.

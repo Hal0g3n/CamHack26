@@ -7,15 +7,18 @@ export interface LoadedFaceLandmarker {
   connections: typeof FaceLandmarker;
 }
 
+/** The start of the model's SHA-256 (public/mediapipe/README.md). Change it with the file. */
+const MODEL_VERSION = '64184e22';
+
 let loading: Promise<LoadedFaceLandmarker> | null = null;
 
 async function create(): Promise<LoadedFaceLandmarker> {
   const { FaceLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
   const base = `${import.meta.env.BASE_URL}mediapipe`;
-  const fileset = await FilesetResolver.forVisionTasks(`${base}/wasm`);
+  const fileset = await FilesetResolver.forVisionTasks(`${base}/wasm/${__MEDIAPIPE_VERSION__}`);
   const build = (delegate: 'GPU' | 'CPU') =>
     FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: `${base}/face_landmarker.task`, delegate },
+      baseOptions: { modelAssetPath: `${base}/face_landmarker.task?v=${MODEL_VERSION}`, delegate },
       runningMode: 'VIDEO',
       numFaces: 1,
       outputFacialTransformationMatrixes: true,
