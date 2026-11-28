@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DirectionInputProvider, InputHealth } from '../input/DirectionInputProvider';
+import { GlossButton } from './kit/GlossButton';
 
 const TEXT: Record<Exclude<InputHealth, 'OK'>, string> = {
   NO_FACE: 'No face found. Face the camera.',
@@ -20,12 +21,17 @@ export function HealthNotice({
   useEffect(() => input.onHealth(setHealth), [input]);
   const hidden = health === 'OK' || (hideNeedsCalibration && health === 'NEEDS_CALIBRATION');
   return (
-    <div role="status" className="min-h-6">
-      {!hidden && <p>⚠ {TEXT[health]}</p>}
+    <div role="status" className="flex min-h-6 flex-col items-center gap-2">
+      {!hidden && (
+        <p className="rounded-2xl border-2 border-ink bg-magenta px-3 py-1 text-ink">
+          <span aria-hidden="true">⚠ </span>
+          {TEXT[health]}
+        </p>
+      )}
       {health === 'ERROR' && (
-        <button type="button" className="underline" onClick={() => void input.start()}>
+        <GlossButton variant="plain" size="sm" onClick={() => void input.start()}>
           Retry camera
-        </button>
+        </GlossButton>
       )}
     </div>
   );

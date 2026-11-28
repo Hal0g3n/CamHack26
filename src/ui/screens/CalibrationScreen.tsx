@@ -1,7 +1,7 @@
 // Calibration steps 1–5 (ARCHITECTURE §5.4). Practice, step 6, is its own screen.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createCameraFaceSource } from '../../face/cameraFaceSource';
-import { DIRECTIONS, type Direction, type DirectionState } from '../../engine';
+import { DIRECTIONS, type Direction } from '../../engine';
 import {
   SIDE_OF,
   clampRange,
@@ -22,7 +22,10 @@ import { startFrameLoop } from '../../vision/frameLoop';
 import { directionText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
 import { GlossButton } from '../kit/GlossButton';
+import { DirectionArrow } from '../kit/DirectionArrow';
 import { Page } from '../kit/Page';
+import { Panel } from '../kit/Panel';
+import { setDirectionArrow } from '../kit/setDirectionArrow';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
 import { CameraPermissionScreen } from './CameraPermissionScreen';
@@ -32,28 +35,34 @@ const TURN_ORDER: readonly Direction[] = ['LEFT', 'RIGHT', 'UP', 'DOWN'];
 
 type Step = 'framing' | 'neutral' | 'turns' | 'test';
 
-const stateText = (state: DirectionState) =>
-  state === 'NEUTRAL' ? '• NEUTRAL' : directionText(state);
-
 const angleTowards = (direction: Direction, { yawDeg, pitchDeg }: TrackerFrame) =>
   ({ LEFT: -yawDeg, RIGHT: yawDeg, UP: pitchDeg, DOWN: -pitchDeg })[direction];
 
 /** The detected direction, written straight to the DOM. */
 function LiveArrow({ tracker }: { tracker: WebcamHeadTracker }) {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(
     () =>
       tracker.onFrame((f) => {
-        const text = f.tracked ? stateText(f.state) : 'No face';
-        if (ref.current && ref.current.textContent !== text) ref.current.textContent = text;
+        if (!ref.current) return;
+        setDirectionArrow(ref.current, f.tracked ? f.state : null, f.tracked ? f.state : 'No face');
       }),
     [tracker],
   );
   return (
-    <p className="font-display text-4xl text-lime">
+    <p className="text-lime">
       <span className="sr-only">Detected: </span>
-      <span ref={ref}>…</span>
+      <DirectionArrow ref={ref} direction={null} label="…" />
     </p>
+  );
+}
+
+function StepCard({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  return (
+    <Panel className="flex w-full flex-col items-center gap-2">
+      <p className="font-display text-3xl">{title}</p>
+      {children}
+    </Panel>
   );
 }
 
@@ -89,8 +98,9 @@ function FramingStep({
 
   return (
     <>
-      <p className="font-display text-3xl">1 · Get in the frame</p>
-      <p role="status">{hint ?? 'Looking good!'}</p>
+      <StepCard title="1 · Get in the frame">
+        <p role="status">{hint ?? 'Looking good!'}</p>
+      </StepCard>
       <GlossButton disabled={hint !== null} onClick={onNext}>
         Next
       </GlossButton>
@@ -122,9 +132,10 @@ function NeutralStep({ tracker, onDone }: { tracker: WebcamHeadTracker; onDone: 
 
   return (
     <>
-      <p className="font-display text-3xl">2 · Look at the screen and hold still</p>
-      <progress ref={progressRef} max={1} value={0} aria-label="Holding still" />
-      <p role="status">{unsteady ? 'You moved. Hold still and try again.' : ''}</p>
+      <StepCard title="2 · Look at the screen and hold still">
+        <progress ref={progressRef} max={1} value={0} aria-label="Holding still" />
+        <p role="status">{unsteady ? 'You moved. Hold still and try again.' : ''}</p>
+      </StepCard>
     </>
   );
 }
@@ -170,15 +181,17 @@ function TurnsStep({
 
   return (
     <>
-      <p className="font-display text-3xl">
-        3 · Turn {directionText(direction)}, then come back ({index + 1} of {TURN_ORDER.length})
-      </p>
-      <p>Turn as far as is comfortable.</p>
-      <p role="status">
-        {tooSmall
-          ? 'That turn was too small. Turn a little further. If that is hard, raise or lower your camera.'
-          : ''}
-      </p>
+      <StepCard
+        title={`3 · Turn ${directionText(direction)}, then come back (${index + 1} of ${TURN_ORDER.length})`}
+      >
+        <DirectionArrow direction={direction} />
+        <p>Turn as far as is comfortable.</p>
+        <p role="status">
+          {tooSmall
+            ? 'That turn was too small. Turn a little further. If that is hard, raise or lower your camera.'
+            : ''}
+        </p>
+      </StepCard>
       <LiveArrow tracker={tracker} />
       <GlossButton onClick={() => forceRef.current()}>Done turning</GlossButton>
     </>
@@ -242,16 +255,18 @@ function TestStep({
 
   return (
     <>
-      <p className="font-display text-3xl">4 · Test it</p>
-      <p role="status" className="font-display text-2xl">
-        {target ? `Turn ${directionText(target)}` : 'Now face front and hold still'}
-      </p>
-      <p>
-        {hits} of {TURN_ORDER.length} directions
-      </p>
-      {!target && <progress ref={progressRef} max={1} value={0} aria-label="Holding still" />}
+      <StepCard title="4 · Test it">
+        <p role="status" className="font-display text-2xl">
+          {target ? `Turn ${directionText(target)}` : 'Now face front and hold still'}
+        </p>
+        {target && <DirectionArrow direction={target} />}
+        <p>
+          {hits} of {TURN_ORDER.length} directions
+        </p>
+        {!target && <progress ref={progressRef} max={1} value={0} aria-label="Holding still" />}
+      </StepCard>
       <LiveArrow tracker={tracker} />
-      <fieldset className="flex w-full flex-col gap-1">
+      <fieldset className="flex w-full flex-col gap-1 rounded-panel bg-ink/40 p-3">
         <legend>
           Retune if a direction is hard to hit (lower) or fires by itself (higher). This restarts
           the test.
@@ -264,7 +279,7 @@ function TestStep({
               <span className="w-16 text-left">{SLIDER_LABELS[direction]}</span>
               <input
                 type="range"
-                className="grow"
+                className="grow accent-tangerine"
                 min={min}
                 max={max}
                 step={0.5}
@@ -346,7 +361,12 @@ function Steps({
   return (
     <Page title="Calibration">
       <div className="relative w-full max-w-sm">
-        <video ref={videoRef} className="w-full -scale-x-100 rounded-panel" muted playsInline />
+        <video
+          ref={videoRef}
+          className="w-full -scale-x-100 rounded-panel border-4 border-ink"
+          muted
+          playsInline
+        />
         {step === 'framing' && <Reticle aligned={aligned} />}
       </div>
       <HealthNotice input={tracker} hideNeedsCalibration />
@@ -363,7 +383,9 @@ function Steps({
       {step === 'test' && (
         <TestStep tracker={tracker} onPass={handlers.passed} onFull={() => setStep('turns')} />
       )}
-      <GlossButton onClick={onBack}>{backLabel}</GlossButton>
+      <GlossButton variant="plain" size="sm" onClick={onBack}>
+        {backLabel}
+      </GlossButton>
     </Page>
   );
 }

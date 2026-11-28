@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
-import { DEFAULT_RULES } from '../../engine';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
@@ -10,8 +9,12 @@ import { createRoundController } from '../../match/roundController';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { outcomeText, readingText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
+import { Countdown } from '../hud/Countdown';
+import { Choice, Reveal } from '../hud/Reveal';
+import { SelfView } from '../hud/SelfView';
+import { TopBar } from '../hud/TopBar';
+import { Panel } from '../kit/Panel';
 import { GlossButton } from '../kit/GlossButton';
 
 /** Drift correction runs during `READY` only. */
@@ -76,55 +79,35 @@ function useEndlessRun(input: DirectionInputProvider) {
   return run;
 }
 
-const hearts = (lives: number) =>
-  '♥'.repeat(lives) + '♡'.repeat(Math.max(0, DEFAULT_RULES.startingLives - lives));
-
-function Hud() {
-  const lives = useMatchStore((s) => s.lives[0]);
-  const score = useMatchStore((s) => s.score);
-  const beatMs = useMatchStore((s) => s.beatMs);
-  const best = useSettingsStore((s) => s.bestScore);
-  return (
-    <header className="flex w-full flex-wrap justify-between gap-2 text-xl">
-      <p aria-label={`${lives} lives`}>You {hearts(lives)}</p>
-      <p>
-        Score {score} · Best {Math.max(best, score)}
-      </p>
-      <p>♩ {Math.round(60000 / beatMs)} BPM</p>
-    </header>
-  );
-}
-
 function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
+  if (result) {
+    return (
+      <div aria-live="polite">
+        <Reveal readings={result.readings} outcome={result.outcome} />
+      </div>
+    );
+  }
+  if (ownReading) return <Choice who="You" reading={ownReading} />;
+  if (phase !== 'READY') return <Countdown beat={beat} />;
   return (
-    <section className="flex flex-col items-center gap-2">
-      <p className="text-sm">Phase: {phase}</p>
-      <p className="font-display text-3xl text-lime">🛡 DODGE!</p>
-      <p className="min-h-24 font-display text-7xl">{beat}</p>
-      {phase === 'READY' && <p>Hold still, face front.</p>}
+    <div className="flex flex-col items-center gap-3">
+      <p className="font-display text-3xl">Hold still, face front.</p>
       {facePrompt && (
         <div role="status" className="flex flex-col items-center gap-2">
           <p>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
-          {webcam && <GlossButton onClick={onRecalibrate}>Recalibrate</GlossButton>}
+          {webcam && (
+            <GlossButton variant="primary" size="sm" onClick={onRecalibrate}>
+              Recalibrate
+            </GlossButton>
+          )}
         </div>
       )}
-      {!result && ownReading && <p>You: {readingText(ownReading)}</p>}
-      <div className="min-h-20 text-xl" aria-live="polite">
-        {result && (
-          <>
-            <p>
-              You: {readingText(result.readings[0])} · AI: {readingText(result.readings[1])}
-            </p>
-            <p className="font-display text-3xl">{outcomeText(result.outcome)}</p>
-          </>
-        )}
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -182,7 +165,7 @@ export function MatchScreen({
   return (
     <>
       {calibrating && recalibration && (
-        <div className="fixed inset-0 z-10 overflow-y-auto bg-cobalt pb-20">
+        <div className="fixed inset-0 z-10 overflow-y-auto bg-cobalt">
           {recalibration({
             onDone: calibrationDone,
             onBack: calibrationBack,
@@ -192,47 +175,75 @@ export function MatchScreen({
       )}
       <main
         inert={calibrating !== null}
-        className="mx-auto flex max-w-xl flex-col items-center gap-4 p-4 text-center"
+        className="safe-area mx-auto flex h-dvh w-full max-w-xl flex-col gap-2 text-center landscape:grid landscape:max-w-6xl landscape:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] landscape:grid-rows-[auto_minmax(0,1fr)_auto]"
       >
-        <Hud />
-        {scene}
-        <RoundStatus webcam={needsCalibration} onRecalibrate={openFromPrompt} />
-        <HealthNotice input={input} />
-        {leaving ? (
-          <div
-            role="group"
-            aria-label="Leave the run?"
-            className="flex flex-col items-center gap-2"
-          >
-            <p>End this run? Your score counts.</p>
-            <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
-            <GlossButton onClick={resume}>Keep playing</GlossButton>
+        <div className="landscape:col-span-2">
+          <TopBar />
+        </div>
+        <div className="relative min-h-0 flex-1 landscape:row-span-2">{scene}</div>
+        {/* A fixed height, so the 3D view does not resize during a round. */}
+        <section className="flex h-[clamp(12rem,30dvh,15rem)] shrink-0 flex-col items-center justify-center overflow-y-auto landscape:h-auto landscape:min-h-0">
+          <RoundStatus webcam={needsCalibration} onRecalibrate={openFromPrompt} />
+        </section>
+        <footer className="flex flex-col items-center gap-1">
+          <HealthNotice input={input} />
+          <div className="flex w-full items-end gap-2">
+            <SelfView input={input} />
+            {/* The right-hand space is left for the mute button. */}
+            <div className="flex grow flex-wrap justify-center gap-2 pr-14">
+              <GlossButton
+                variant="primary"
+                size="sm"
+                disabled={leaving || phase === 'PAUSED'}
+                onClick={() => host.current?.pause()}
+              >
+                Pause
+              </GlossButton>
+              <GlossButton
+                variant="plain"
+                size="sm"
+                disabled={leaving}
+                onClick={() => {
+                  host.current?.pause();
+                  setLeaving(true);
+                }}
+              >
+                Leave
+              </GlossButton>
+            </div>
           </div>
-        ) : phase === 'PAUSED' ? (
-          <div className="flex flex-col items-center gap-2">
-            <p role="status">
-              {pauseReason === 'RECALIBRATE'
-                ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
-                : 'Paused'}
-            </p>
-            {required ? (
-              <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
+        </footer>
+        {(leaving || phase === 'PAUSED') && (
+          <div className="fixed inset-0 flex items-center justify-center bg-ink/60 p-4">
+            {leaving ? (
+              <Panel
+                role="group"
+                aria-label="Leave the run?"
+                className="flex flex-col items-center gap-3"
+              >
+                <p>End this run? Your score counts.</p>
+                <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
+                <GlossButton variant="primary" onClick={resume}>
+                  Keep playing
+                </GlossButton>
+              </Panel>
             ) : (
-              <GlossButton onClick={resume}>Resume</GlossButton>
+              <Panel className="flex flex-col items-center gap-3">
+                <p role="status">
+                  {pauseReason === 'RECALIBRATE'
+                    ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                    : 'Paused'}
+                </p>
+                {required ? (
+                  <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
+                ) : (
+                  <GlossButton onClick={resume}>Resume</GlossButton>
+                )}
+                <GlossButton variant="plain" onClick={() => setLeaving(true)}>
+                  Leave
+                </GlossButton>
+              </Panel>
             )}
-            <GlossButton onClick={() => setLeaving(true)}>Leave</GlossButton>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <GlossButton onClick={() => host.current?.pause()}>Pause</GlossButton>
-            <GlossButton
-              onClick={() => {
-                host.current?.pause();
-                setLeaving(true);
-              }}
-            >
-              Leave
-            </GlossButton>
           </div>
         )}
       </main>

@@ -8,6 +8,9 @@ import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { practiceText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
+import { Countdown } from '../hud/Countdown';
+import { SelfView } from '../hud/SelfView';
+import { Panel } from '../kit/Panel';
 
 export function PracticeScreen({ input }: { input: DirectionInputProvider }) {
   const goTo = useSessionStore((s) => s.goTo);
@@ -30,12 +33,17 @@ export function PracticeScreen({ input }: { input: DirectionInputProvider }) {
 
   return (
     <Page title="Practice">
-      <p>Turn ON the beat!</p>
+      <p className="font-display text-3xl">Turn ON the beat!</p>
       <HealthNotice input={input} />
-      <p className="min-h-24 font-display text-7xl">{view.beat}</p>
-      <p className="min-h-8 text-2xl" aria-live="polite">
-        {view.reading && practiceText(view.reading)}
-      </p>
+      <div className="flex h-60 items-center justify-center">
+        <Countdown beat={view.beat} />
+      </div>
+      <Panel className="flex min-h-20 w-full flex-col items-center justify-center">
+        <p className="font-display text-3xl" aria-live="polite">
+          {view.reading && practiceText(view.reading)}
+        </p>
+      </Panel>
+      <SelfView input={input} />
       <GlossButton onClick={() => goTo('endlessStart')}>Skip practice</GlossButton>
     </Page>
   );

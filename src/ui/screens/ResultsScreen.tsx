@@ -3,7 +3,9 @@ import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { GlossButton } from '../kit/GlossButton';
+import { Badge } from '../kit/Badge';
 import { Page } from '../kit/Page';
+import { Panel } from '../kit/Panel';
 
 export function ResultsScreen({ scene }: { scene: ReactNode }) {
   const goTo = useSessionStore((s) => s.goTo);
@@ -13,11 +15,22 @@ export function ResultsScreen({ scene }: { scene: ReactNode }) {
   return (
     <Page title="Run over">
       {scene}
-      <p className="text-3xl">Score: {score}</p>
-      <p>Best: {best}</p>
-      {newBest && <p className="font-display text-3xl text-gold">★ New best!</p>}
+      <Panel className="w-full">
+        <p className="font-display text-4xl">Score: {score}</p>
+        <p>Best: {best}</p>
+      </Panel>
+      {newBest && (
+        <Badge
+          tone="gold"
+          icon={<path d="M12 1l3 7.5 8 .6-6 5.2 2 7.9-7-4.3-7 4.3 2-7.9-6-5.2 8-.6z" />}
+        >
+          New best!
+        </Badge>
+      )}
       <GlossButton onClick={() => goTo('match')}>Play again</GlossButton>
-      <GlossButton onClick={() => goTo('title')}>Exit</GlossButton>
+      <GlossButton variant="plain" onClick={() => goTo('title')}>
+        Exit
+      </GlossButton>
     </Page>
   );
 }

@@ -18,8 +18,11 @@ export function TitleScreen({
       <GlossButton disabled={!onEndless} onClick={onEndless}>
         Endless
       </GlossButton>
-      <GlossButton disabled>Online (coming later)</GlossButton>
-      <p>Best score: {best}</p>
+      <GlossButton variant="primary" disabled>
+        Online (coming later)
+      </GlossButton>
+      <p className="font-display text-2xl">Best score: {best}</p>
+      <p>Your camera video stays on your device.</p>
     </Page>
   );
 }

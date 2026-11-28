@@ -139,7 +139,7 @@ function Screens() {
         <MatchScreen
           input={input}
           tracker={tracker}
-          scene={<Scene face={face} drive={drive.match} />}
+          scene={<Scene className="h-full" face={face} drive={drive.match} />}
           recalibration={
             tracker
               ? (props) => (
@@ -164,11 +164,12 @@ function MuteButton() {
   return (
     <button
       type="button"
-      className="absolute right-3 bottom-3 min-h-12 rounded-pill border-2 border-white px-4"
+      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 min-h-12 min-w-12 rounded-pill border-2 border-white bg-ink px-3"
       aria-pressed={mute}
       onClick={() => setMute(!mute)}
     >
-      {mute ? '🔇 Sound off' : '🔊 Sound on'}
+      <span aria-hidden="true">{mute ? '🔇' : '🔊'}</span>
+      <span className="sr-only">Mute sound</span>
     </button>
   );
 }
@@ -195,7 +196,7 @@ export function App() {
   }
 
   return (
-    <div className="relative min-h-dvh bg-cobalt pb-20 font-body font-bold text-white">
+    <div className="relative min-h-dvh bg-cobalt font-body font-bold text-white">
       <Screens />
       <MuteButton />
     </div>

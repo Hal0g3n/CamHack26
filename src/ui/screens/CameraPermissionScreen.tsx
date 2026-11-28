@@ -1,6 +1,7 @@
 import type { CameraProblem } from '../../vision/camera';
 import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
+import { Panel } from '../kit/Panel';
 
 export type CameraStatus =
   | { step: 'explain' }
@@ -57,8 +58,10 @@ export function CameraPermissionScreen({
     <Page title={title}>
       {status.step === 'explain' && (
         <>
-          <p>{reason}</p>
-          <p>The video stays on your device.</p>
+          <Panel className="w-full">
+            <p>{reason}</p>
+            <p>The video stays on your device.</p>
+          </Panel>
           <GlossButton onClick={() => onStart()}>Allow camera</GlossButton>
         </>
       )}
@@ -69,16 +72,16 @@ export function CameraPermissionScreen({
         </div>
       )}
       {status.step === 'camera-failed' && (
-        <div role="alert">
+        <Panel role="alert" className="w-full">
           <p className="font-display text-3xl">{PROBLEMS[status.problem].title}</p>
           <p>{PROBLEMS[status.problem].help}</p>
-        </div>
+        </Panel>
       )}
       {status.step === 'model-failed' && (
-        <div role="alert">
+        <Panel role="alert" className="w-full">
           <p className="font-display text-3xl">Face tracking did not load</p>
           <p>Check your connection, then retry.</p>
-        </div>
+        </Panel>
       )}
       {(canRetry || status.step === 'model-failed') && (
         <GlossButton onClick={() => onStart()}>Retry</GlossButton>
@@ -87,7 +90,7 @@ export function CameraPermissionScreen({
         <label className="flex flex-col gap-1">
           Use another camera
           <select
-            className="rounded bg-white p-2 text-ink"
+            className="min-h-12 rounded-pill border-4 border-ink bg-white px-4 text-ink"
             defaultValue=""
             onChange={(e) => onStart(e.target.value)}
           >
@@ -102,7 +105,9 @@ export function CameraPermissionScreen({
           </select>
         </label>
       )}
-      <GlossButton onClick={onBack}>Back</GlossButton>
+      <GlossButton variant="plain" size="sm" onClick={onBack}>
+        Back
+      </GlossButton>
     </Page>
   );
 }

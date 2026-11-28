@@ -43,6 +43,11 @@
 }
 
 @layer components {
+  .safe-area {
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  }
+
   .display-outline {
     -webkit-text-stroke: 0.18em var(--color-ink);
     paint-order: stroke fill;

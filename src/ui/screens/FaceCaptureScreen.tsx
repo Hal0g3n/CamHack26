@@ -7,6 +7,7 @@ import type { LoadedFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
 import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
+import { Panel } from '../kit/Panel';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
 import { CameraPermissionScreen } from './CameraPermissionScreen';
@@ -71,15 +72,22 @@ function Viewfinder({
     <>
       <div className="relative w-full">
         {/* Only the preview is mirrored. The captured texture is not. */}
-        <video ref={videoRef} className="w-full -scale-x-100 rounded-panel" muted playsInline />
+        <video
+          ref={videoRef}
+          className="w-full -scale-x-100 rounded-panel border-4 border-ink"
+          muted
+          playsInline
+        />
         <Reticle aligned={hint === null} />
         {count !== null && (
-          <p className="absolute inset-0 flex items-center justify-center font-display text-9xl">
+          <p className="display-outline absolute inset-0 flex items-center justify-center font-display text-9xl">
             {count}
           </p>
         )}
       </div>
-      <p role="status">{hint ?? 'Hold it there!'}</p>
+      <Panel className="w-full">
+        <p role="status">{hint ?? 'Hold it there!'}</p>
+      </Panel>
       {error && <p role="alert">{error}</p>}
       <GlossButton
         disabled={hint !== null || count !== null}
@@ -151,12 +159,16 @@ export function FaceCaptureScreen({
           >
             Use this face
           </GlossButton>
-          <GlossButton onClick={() => hold.current(null)}>Retake</GlossButton>
+          <GlossButton variant="primary" onClick={() => hold.current(null)}>
+            Retake
+          </GlossButton>
         </>
       ) : (
         <Viewfinder stream={state.stream} loaded={state.loaded} onCapture={onCapture} />
       )}
-      <GlossButton onClick={onBack}>Back</GlossButton>
+      <GlossButton variant="plain" size="sm" onClick={onBack}>
+        Back
+      </GlossButton>
     </Page>
   );
 }
