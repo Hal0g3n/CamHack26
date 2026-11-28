@@ -3,20 +3,23 @@ import { Component, useEffect, useState, type ReactNode } from 'react';
 import type { Role } from '../engine';
 import type { FaceAsset } from '../face/FaceSource';
 import { Arena } from './Arena';
+import { CameraShake } from './CameraShake';
 import { FacePlate } from './FacePlate';
 import { createHeadAnimator, type HeadAnimator } from './headAnimator';
 import { HeadRig } from './HeadRig';
 import { Helmet } from './Helmet';
 import { Lights } from './Lights';
 import { PointerFinger } from './PointerFinger';
+import { createShake, type Shake } from './shake';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface GameCanvasProps {
   face: FaceAsset | null;
   role?: Role; // the role of the head shown
   showFinger?: boolean;
-  /** Connects the animator to whatever drives it. Must be a stable function. */
-  drive?: (animator: HeadAnimator) => () => void;
+  confetti?: boolean; // whether a victory may throw confetti
+  /** Connects the animator and shake to whatever drives them. Must be a stable function. */
+  drive?: (animator: HeadAnimator, shake: Shake) => () => void;
 }
 
 function Unavailable() {
@@ -44,14 +47,16 @@ export default function GameCanvas({
   face,
   role = 'ATTACKER',
   showFinger = true,
+  confetti = true,
   drive,
 }: GameCanvasProps) {
   const reducedMotion = useReducedMotion();
   const [animator] = useState(() => createHeadAnimator());
+  const [shake] = useState(createShake);
   const [lost, setLost] = useState(false);
 
   useEffect(() => animator.setReducedMotion(reducedMotion), [animator, reducedMotion]);
-  useEffect(() => drive?.(animator), [animator, drive]);
+  useEffect(() => drive?.(animator, shake), [animator, shake, drive]);
 
   if (lost) return <Unavailable />;
   return (
@@ -68,9 +73,12 @@ export default function GameCanvas({
         }}
       >
         <Lights />
+        {!reducedMotion && <CameraShake shake={shake} />}
         <Arena reducedMotion={reducedMotion} />
         <HeadRig
           animator={animator}
+          reducedMotion={reducedMotion}
+          confetti={confetti}
           head={
             <>
               <Helmet role={role} />

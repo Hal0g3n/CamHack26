@@ -11,6 +11,7 @@ import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { HealthNotice } from '../HealthNotice';
 import { Countdown } from '../hud/Countdown';
+import { BeatLines, EdgePulse } from '../hud/HudEffects';
 import { Choice, Reveal } from '../hud/Reveal';
 import { SelfView } from '../hud/SelfView';
 import { TopBar } from '../hud/TopBar';
@@ -180,7 +181,10 @@ export function MatchScreen({
         <div className="landscape:col-span-2">
           <TopBar />
         </div>
-        <div className="relative min-h-0 flex-1 landscape:row-span-2">{scene}</div>
+        <div className="relative min-h-0 flex-1 landscape:row-span-2">
+          {scene}
+          <BeatLines />
+        </div>
         {/* A fixed height, so the 3D view does not resize during a round. */}
         <section className="flex h-[clamp(12rem,30dvh,15rem)] shrink-0 flex-col items-center justify-center overflow-y-auto landscape:h-auto landscape:min-h-0">
           <RoundStatus webcam={needsCalibration} onRecalibrate={openFromPrompt} />
@@ -213,8 +217,9 @@ export function MatchScreen({
             </div>
           </div>
         </footer>
+        <EdgePulse />
         {(leaving || phase === 'PAUSED') && (
-          <div className="fixed inset-0 flex items-center justify-center bg-ink/60 p-4">
+          <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/60 p-4">
             {leaving ? (
               <Panel
                 role="group"

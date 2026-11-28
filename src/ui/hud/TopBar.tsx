@@ -7,7 +7,10 @@ import { TempoMeter } from '../kit/TempoMeter';
 
 /** Endless: lives, score and best, tempo, and the role below them. */
 export function TopBar() {
-  const lives = useMatchStore((s) => s.lives[0]);
+  // The heart breaks with the hit feedback, so it stays whole during the reveal.
+  const lives = useMatchStore(
+    (s) => s.lives[0] + (s.phase === 'RESOLVE' && s.lastResult?.outcome.kind === 'HIT' ? 1 : 0),
+  );
   const score = useMatchStore((s) => s.score);
   const beatMs = useMatchStore((s) => s.beatMs);
   const beat = useMatchStore((s) => s.beat);

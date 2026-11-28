@@ -2,10 +2,11 @@
 import { useMatchStore, type MatchView } from '../stores/matchStore';
 import type { Phase } from '../match/phases';
 import type { HeadAnimator } from './headAnimator';
+import type { Shake } from './shake';
 
 const WINDUP_PHASES: readonly Phase[] = ['BEAT_COUNTDOWN', 'ACTIVE_WINDOW', 'LOCK_IN'];
 
-export function bindEndlessAnimation(animator: HeadAnimator): () => void {
+export function bindEndlessAnimation(animator: HeadAnimator, shake: Shake): () => void {
   const onChange = (state: MatchView, previous: MatchView) => {
     if (state.beat !== previous.beat && state.beat && state.beat !== 'LOOK!') {
       animator.trigger('windup');
@@ -22,6 +23,7 @@ export function bindEndlessAnimation(animator: HeadAnimator): () => void {
       case 'HIT_FEEDBACK':
         animator.trigger('idle');
         animator.trigger('smug');
+        shake.shake();
         break;
       case 'MATCH_OVER':
         animator.trigger('victory');

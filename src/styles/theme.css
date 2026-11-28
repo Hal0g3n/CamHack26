@@ -143,6 +143,74 @@
   }
 }
 
+@layer components {
+  .edge-pulse {
+    opacity: 0;
+    animation: edge-pulse 360ms ease-out;
+  }
+  .edge-beat {
+    box-shadow: inset 0 0 2.5rem 0.25rem var(--color-tangerine);
+  }
+  .edge-hit {
+    box-shadow: inset 0 0 5rem 1rem var(--color-magenta);
+    animation-duration: 800ms;
+  }
+  .star-burst {
+    animation: star-burst 900ms ease-out both;
+  }
+
+  /* Reduced motion (UI_AND_THEME §7): fades and static poses instead of movement. */
+  [data-reduced-motion="true"] .speed-lines {
+    display: none;
+  }
+  [data-reduced-motion="true"] :is(.pop, .badge, .star-burst) {
+    animation: none;
+  }
+  [data-reduced-motion="true"] :is(.banner, .heart-fall) {
+    animation-name: fade-in;
+    animation-timing-function: ease;
+  }
+  [data-reduced-motion="true"] .heart-fall {
+    animation-direction: reverse;
+  }
+  [data-reduced-motion="true"] .edge-pulse {
+    animation-name: edge-pulse-soft;
+  }
+  [data-reduced-motion="true"] .gloss-button {
+    transition: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes edge-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes edge-pulse-soft {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes star-burst {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
 @keyframes pop {
   from {
     transform: scale(1.35);

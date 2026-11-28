@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import type { GameCanvasProps } from '../scene/GameCanvas';
-import type { HeadAnimator } from '../scene/headAnimator';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
+import { useReducedMotion } from '../scene/useReducedMotion';
+import { useMatchStore } from '../stores/matchStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
@@ -27,8 +28,8 @@ const CalibrationScreen = lazy(() =>
 );
 
 const drive = {
-  match: (animator: HeadAnimator) => bindEndlessAnimation(animator),
-  results: (animator: HeadAnimator) => playVictory(animator),
+  match: bindEndlessAnimation,
+  results: playVictory,
 };
 
 function Scene({ className = 'h-72', ...props }: GameCanvasProps & { className?: string }) {
@@ -91,6 +92,7 @@ function Screens() {
   const face = useSessionStore((s) => s.ownFace);
   const calibrated = useSessionStore((s) => s.calibrated);
   const goTo = useSessionStore((s) => s.goTo);
+  const newBest = useMatchStore((s) => s.newBest);
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
@@ -154,7 +156,9 @@ function Screens() {
         start
       );
     case 'results':
-      return <ResultsScreen scene={<Scene face={face} drive={drive.results} />} />;
+      return (
+        <ResultsScreen scene={<Scene face={face} drive={drive.results} confetti={newBest} />} />
+      );
   }
 }
 
@@ -181,6 +185,7 @@ function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
 
 export function App() {
   useEffect(() => unlockAudioOnGesture(), []);
+  const reducedMotion = useReducedMotion();
 
   if (import.meta.env.DEV) {
     const page = new URLSearchParams(window.location.search).get('dev');
@@ -196,7 +201,10 @@ export function App() {
   }
 
   return (
-    <div className="relative min-h-dvh bg-cobalt font-body font-bold text-white">
+    <div
+      className="relative min-h-dvh bg-cobalt font-body font-bold text-white"
+      data-reduced-motion={reducedMotion}
+    >
       <Screens />
       <MuteButton />
     </div>
