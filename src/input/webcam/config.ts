@@ -10,7 +10,21 @@ export interface TrackingConfig {
   readonly thresholdFactor: number;
   readonly neutralHoldMs: number;
   readonly neutralSpreadMaxDeg: number;
+  /** Share of the held frames that must be within `neutralSpreadMaxDeg` of the median. */
+  readonly neutralSpreadFraction: number;
+  /** A face lost for longer than this restarts a neutral or hold-still hold. */
+  readonly neutralGapMs: number;
+  /** A calibration turn starts past this angle. */
+  readonly turnStartDeg: number;
+  /** A calibration turn ends when the head is back under this share of its peak. */
+  readonly turnReturnFraction: number;
   readonly driftMaxDeg: number;
+  readonly driftMaxDegPerS: number;
+  /** `NO_FACE` after this long without a tracked frame. */
+  readonly noFaceMs: number;
+  /** `LOW_FPS` when the rate over this window is under `minFps`. */
+  readonly fpsWindowMs: number;
+  readonly minFps: number;
   readonly oneEuro: {
     readonly minCutoff: number;
     readonly beta: number;
@@ -41,7 +55,15 @@ export const DEFAULT_TRACKING = {
   thresholdFactor: 0.6,
   neutralHoldMs: 1500,
   neutralSpreadMaxDeg: 2,
+  neutralSpreadFraction: 0.95,
+  neutralGapMs: 150,
+  turnStartDeg: 5,
+  turnReturnFraction: 0.5,
   driftMaxDeg: 5,
+  driftMaxDegPerS: 0.5,
+  noFaceMs: 500,
+  fpsWindowMs: 2000,
+  minFps: 24,
   oneEuro: { minCutoff: 1.0, beta: 0.05, dCutoff: 1.0 },
   captureGate: {
     maxYawDeg: 8,
