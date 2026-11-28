@@ -4,7 +4,7 @@ Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackat
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code (peer-to-peer; the host's browser referees).
 
-**Status:** Phase 6, card 6.2 next (`docs/phases/phase-6.md`). Card 5.6 (a preview push) and the
+**Status:** Phase 6, card 6.3 next (`docs/phases/phase-6.md`). Card 5.6 (a preview push) and the
 Phase 5 exit checks, which are human checks, are still open. Keep this line as
 `Phase N, card N.k next` as cards finish.
 
@@ -147,7 +147,7 @@ docs/phases/   task cards
    the camera preview. The face texture is not mirrored.
 6. **Capture time decides.** Judge windows by frame capture time, not arrival or processing time.
 7. **One home for numbers.** Timing, rules, network and tracking numbers live in `TimingConfig`,
-   `RulesConfig`, `NetConfig` and `TrackingConfig` ([ARCHITECTURE §7.2](docs/ARCHITECTURE.md#72-config-objects)).
+   `RulesConfig`, `NetConfig`, `TrackingConfig` and `QualityConfig` ([ARCHITECTURE §7.2](docs/ARCHITECTURE.md#72-config-objects)).
    Do not scatter numbers.
 8. **Referee authority online.** Only the referee (`match/referee.ts`, in the host's browser)
    resolves online rounds; `RemoteMatchHost` only relays. Never reveal one reading before both

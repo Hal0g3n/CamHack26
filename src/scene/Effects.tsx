@@ -4,6 +4,7 @@ import { useRef, type RefObject } from 'react';
 import type { Group } from 'three';
 import { themeColours } from './colours';
 import type { HeadPose } from './headAnimator';
+import { useEffectsEnabled } from './quality';
 
 const STAR_COUNT = 5;
 const SPARKLE_COUNT = 8;
@@ -23,6 +24,8 @@ export function Effects({
   const sparkleRef = useRef<Group>(null);
   const confettiRef = useRef<Group>(null);
   const colour = themeColours();
+  // On slow devices only the dizzy stars stay: they show a state.
+  const extras = useEffectsEnabled();
 
   useFrame(({ clock }) => {
     const p = pose.current;
@@ -33,12 +36,12 @@ export function Effects({
       starsRef.current.rotation.y = t * 3;
     }
     if (sparkleRef.current) {
-      sparkleRef.current.visible = p.sparkle;
+      sparkleRef.current.visible = extras && p.sparkle;
       sparkleRef.current.rotation.z = t * 2;
     }
     const confetti = confettiRef.current;
     if (confetti) {
-      confetti.visible = allowConfetti && !reducedMotion && p.confetti;
+      confetti.visible = extras && allowConfetti && !reducedMotion && p.confetti;
       if (confetti.visible) {
         confetti.children.forEach((piece, i) => {
           piece.position.y = 2.6 - ((t * 1.4 + i * 0.37) % 5);

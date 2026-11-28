@@ -15,7 +15,7 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 - **Read:** [ARCHITECTURE §9](../ARCHITECTURE.md#9-errors-and-performance).
 - **Do:**
-  - [ ] Quality fallback for slow devices: lower pixel ratio and effects before inference rate.
+  - [x] Quality fallback for slow devices: lower pixel ratio and effects before inference rate.
 - **Human check:** profile frame time, allocations, GPU memory and thermals over a 10-minute session.
 
 ## 6.3 Error flows

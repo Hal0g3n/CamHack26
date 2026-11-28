@@ -11,6 +11,8 @@ import { HeadRig } from './HeadRig';
 import { Helmet } from './Helmet';
 import { Lights } from './Lights';
 import { PointerFinger } from './PointerFinger';
+import { DEFAULT_QUALITY, useEffectsEnabled, useQualityStore } from './quality';
+import { QualityMonitor } from './QualityMonitor';
 import { createShake, type Shake } from './shake';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -58,6 +60,8 @@ export default function GameCanvas({
   const [animator] = useState(() => createHeadAnimator());
   const [shake] = useState(createShake);
   const [lost, setLost] = useState(false);
+  const maxPixelRatio = useQualityStore((s) => DEFAULT_QUALITY.maxPixelRatio[s.level]);
+  const effects = useEffectsEnabled();
 
   useEffect(() => animator.setReducedMotion(reducedMotion), [animator, reducedMotion]);
   useEffect(() => drive?.(animator, shake), [animator, shake, drive]);
@@ -67,7 +71,7 @@ export default function GameCanvas({
     <WebGlBoundary>
       {backdrop}
       <Canvas
-        dpr={[1, 2]}
+        dpr={[1, maxPixelRatio]}
         camera={{ position: [0, 0.2, 6.8], fov: 40 }}
         style={{ background: backdrop ? 'transparent' : 'var(--grad-arena)' }}
         onCreated={({ gl }) => {
@@ -79,8 +83,9 @@ export default function GameCanvas({
       >
         <FitCamera />
         <Lights />
-        {!reducedMotion && <CameraShake shake={shake} />}
-        <Arena reducedMotion={reducedMotion} sparklesOnly={Boolean(backdrop)} />
+        <QualityMonitor />
+        {!reducedMotion && effects && <CameraShake shake={shake} />}
+        <Arena reducedMotion={reducedMotion} sparklesOnly={Boolean(backdrop)} sparkles={effects} />
         <HeadRig
           animator={animator}
           reducedMotion={reducedMotion}

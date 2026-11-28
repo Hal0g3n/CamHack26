@@ -319,6 +319,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
+| `QualityConfig`, `DEFAULT_QUALITY` | `src/scene/quality.ts` | Slow-device fallback | §9 |
 
 Type every object with `readonly` fields and export the defaults with `as const satisfies`.
 
@@ -452,6 +453,7 @@ these.
 | `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |
 | `src/scene/Effects.tsx`, `CameraShake.tsx`, `shake.ts`, `FitCamera.tsx`, `ArBackdrop.tsx` | particles, `createShake()`, camera distance for narrow views, mirrored camera video | 4 |
 | `src/stores/matchStore.ts`, `sessionStore.ts`, `settingsStore.ts` | `useMatchStore`, `useSessionStore`, `useSettingsStore` | 1 |
+| `src/scene/quality.ts`, `QualityMonitor.tsx` | `createFrameMonitor(cfg)`, `useQualityStore`, `stepQualityDown()`, `useEffectsEnabled()` | 6 |
 | `src/scene/directionRotation.ts` | `directionToRotation(dir)`, `directionToFingerRotation(dir)` | 2 |
 | `src/scene/headAnimator.ts` | `createHeadAnimator()`: `trigger(clip, dir?)`, `update(dtMs): HeadPose` | 2 |
 | `src/scene/GameCanvas.tsx`, `Helmet.tsx`, `FacePlate.tsx`, `PointerFinger.tsx`, `Arena.tsx` | components | 2 |
@@ -533,3 +535,11 @@ arrives as `?room=CODE` (works under the Pages sub-path and its `404.html` fallb
 Performance targets are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#targets). Avoid per-frame
 allocations, use a low-cost outline and few lights, and avoid heavy post-processing. If frames drop,
 lower pixel ratio and effects before inference rate.
+
+**Quality fallback** (settled on 2026-11-28 by the project owner; `QualityConfig`, §7.2). Each 3D
+view measures its frame times over 2 s windows, skipping its first 3 s and any frame over 250 ms (a
+hidden tab). Two windows in a row with a p95 over 22 ms step quality down once; so does each
+`LOW_FPS` input warning. Level 1 caps the device pixel ratio at 1. Level 2 also drops the arena
+sparkles, dodge sparkle, confetti, speed lines, star burst and camera shake. Dizzy stars, beat
+numerals, the edge pulse and sound stay. Quality never steps up until a reload, and the inference
+rate is never lowered.

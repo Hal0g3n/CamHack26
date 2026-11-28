@@ -3,6 +3,7 @@ import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
 import { ArBackdrop } from '../scene/ArBackdrop';
+import { stepQualityDown } from '../scene/quality';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useMatchStore } from '../stores/matchStore';
 import { useOnlineStore } from '../stores/onlineStore';
@@ -103,6 +104,14 @@ function Screens() {
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
+  // Slow tracking also lowers the graphics quality. The inference rate is never lowered.
+  useEffect(
+    () =>
+      loaded?.input.onHealth((health) => {
+        if (health === 'LOW_FPS') stepQualityDown();
+      }),
+    [loaded],
+  );
   /** The webcam setup has a face photo and a calibration; the keyboard needs neither. */
   const setUp = !tracker || (face !== null && calibrated);
 
