@@ -4,9 +4,18 @@ Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackat
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code.
 
-**Status:** Phase 1, card 1.1 next (`docs/phases/phase-1.md`). Phase 0 is built and its checks pass;
-card 0.1 still needs the reference laptop and browser in the Results log. Keep this line as
+**Status:** Phase 2, card 2.1 next (`docs/phases/phase-2.md`). Keep this line as
 `Phase N, card N.k next` as cards finish.
+
+**Built so far** (human checks for Phases 0 and 1 are still open, as is the reference laptop and
+browser in the Results log):
+
+- Phase 0: scaffold, lint boundaries, theme tokens and fonts, `?dev=style` page, CI checks.
+- Phase 1: engine (config, RNG, `judgeWindow`, match rules, AI), `LocalMatchHost`, round controller,
+  stores, keyboard input, beat clicks, plain Endless screens and practice, and the dev-code
+  exclusion check (`postbuild`). The shared `readRound` contract is in `src/input/readRound.ts`;
+  the webcam tracker should reuse it. The Phase 0 cube is now `src/scene/PlaceholderCube.tsx`,
+  lazy-loaded. There are no committed tests (Phase 7).
 
 ## Stack
 
