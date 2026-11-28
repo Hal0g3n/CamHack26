@@ -74,7 +74,7 @@ docs/          specs; phases/ holds the task cards
 
 - **Geometry:** a procedural shell with a front opening, and a face plate cut from a subdivided ellipsoid cap. No external model is required.
 - **UV projection:** front planar projection. Each vertex gets `u = (x - minX) / width`, `v = (y - minY) / height`, computed once. Every captured face uses the same canonical layout, so one UV set fits all.
-- **Texture:** `CanvasTexture` with sRGB colour space, mipmaps and clamp-to-edge. Set `needsUpdate` only when the face changes. The material is transparent, with the feathered oval in alpha (§5.5), over a skin-toned backing colour.
+- **Texture:** `CanvasTexture` with sRGB colour space, mipmaps and clamp-to-edge. Set `needsUpdate` only when the face changes. The material is opaque and unlit: the photo (§5.5) fills the whole plate.
 - **PointerFinger:** an original, procedural cartoon glove: rounded palm, extended index finger (capsule), curled fingers and thumb (spheres), Ink outline. It sits beside the head, at rest pointing at the viewer (+Z), and swings to the direction on reveal.
 - **HeadAnimator:** a small pure state machine (`scene/headAnimator.ts`) for the clips in [UI_AND_THEME.md](UI_AND_THEME.md#41-head-animations). It layers a base pose, additive bob and one-shot clips using damped springs; a component applies its output in `useFrame`.
 - **Mirroring:** `directionToRotation` is the only place that maps a direction to rotation. It does not know whose head it is: a direction always appears on the same side of the screen. For a head or finger facing the camera (+Z):
@@ -168,22 +168,20 @@ calibration locally, but confirm neutral at each session.
 1. **Viewfinder:** mirrored preview with a reticle. Enable capture when exactly one face is centred, |yaw| and |pitch| are under 8°, roll is under 12°, the eye distance is at least 90 source px, and mean brightness inside the face is acceptable (see `TrackingConfig`). The gate needs only angle **magnitudes**, so it works before the sign check in Phase 3.
 2. **Snapshot:** take the **unmirrored** raw frame and run landmarks on that exact frame.
 3. **Align:** find both eye centres. Do not rely on "left/right eye" labels: the eye with the smaller
-   x in the unmirrored frame goes to (0.36, 0.42), the other to (0.64, 0.42), on a 512×512 canvas,
-   using a similarity transform (rotate, scale, translate) that levels the eye line. Then, if any
-   face-oval point falls outside the square inset by 4% (outside 0.04–0.96), scale down uniformly
-   about the eye midpoint until every point fits. Warn if the nose tip is more than 0.06 from the
-   centre line.
+   x in the unmirrored frame goes to (0.39, 0.47), the other to (0.61, 0.47), on a 512×512 canvas,
+   using a similarity transform (rotate, scale, translate) that levels the eye line. The crop leaves
+   room for hair and some background. Then `fitFaceTransform` zooms about the eye midpoint: it zooms
+   in as far as needed to keep the plate's ellipse (inscribed in the canvas) inside the camera frame,
+   but every face-oval point must stay inside the square inset by 4% (0.04–0.96). The oval limit
+   wins, and may mean zooming out. Warn if the nose tip is more than 0.06 from the centre line.
 4. **Oval:** `FaceLandmarker.FACE_LANDMARKS_FACE_OVAL` is a list of `{ start, end }` **edges**, not an
    ordered loop. `orderOvalLoop` builds an adjacency map, starts at any index and follows unvisited
-   neighbours until it returns to the start. Store the loop in 0–1 canvas coordinates.
-5. **Two stages:**
-   1. `composeCanonical` makes an **opaque** canvas: the aligned face, with everything outside the
-      oval filled with the average skin colour (mean colour inside the oval). The background is gone
-      at this point. This is the canvas that is encoded and sent online.
-   2. `applyOvalAlpha` makes the texture canvas: alpha from the oval polygon, inset about 6 px and
-      blurred about 12 px (`ctx.filter = 'blur(12px)'`; if unsupported, draw the polygon several times
-      with growing inset and falling alpha). It runs locally **and** on the receiver.
-6. **Texture:** the alpha canvas becomes the `CanvasTexture`. Preview on the helmet with retake.
+   neighbours until it returns to the start. The oval is used only for the fit in step 3 and the skin
+   colour in step 5. It does not cut out the photo.
+5. **Compose:** `composeCanonical` makes an **opaque** canvas: the whole aligned photo, with hair and
+   background, over the mean colour inside the oval. That colour shows only where the camera frame
+   ends. This canvas is the helmet texture, and the one encoded and sent online.
+6. **Texture:** the canvas becomes the `CanvasTexture`. Preview on the helmet with retake.
 
 The **preview** is mirrored; the **texture** is not, so others see the face as it looks to them.
 Encoding for network transfer is in [MULTIPLAYER.md](MULTIPLAYER.md#6-face-texture-transfer).
@@ -422,7 +420,7 @@ these.
 | `src/vision/faceLandmarker.ts` | `loadFaceLandmarker(): Promise<LoadedFaceLandmarker>` (landmarker and connection lists; lazy, GPU→CPU) | 2 |
 | `src/vision/frameLoop.ts` | `startFrameLoop(video, onFrame): () => void` | 2 |
 | `src/input/webcam/pose.ts` | `matrixToRotation(data)`, `poseFromRotation(R, Rneutral): { yawDeg, pitchDeg, rollDeg }` | 2 |
-| `src/face/align.ts`, `oval.ts`, `compose.ts` | `eyeAlignTransform()`, `fitOvalTransform()`, `orderOvalLoop(edges)`, `composeCanonical()`, `applyOvalAlpha()` | 2 |
+| `src/face/align.ts`, `oval.ts`, `compose.ts` | `eyeAlignTransform()`, `fitFaceTransform()`, `orderOvalLoop(edges)`, `composeCanonical()` | 2 |
 | `src/input/webcam/config.ts` | `TrackingConfig`, `DEFAULT_TRACKING` | 3 |
 | `src/input/webcam/oneEuro.ts`, `classifier.ts`, `calibration.ts` | `createOneEuroFilter()`, `createClassifier(cfg)`, `computeThresholds()`, `neutralFromSamples()` | 3 |
 | `src/input/webcam/WebcamHeadTracker.ts` | `createWebcamHeadTracker(deps): DirectionInputProvider` | 3 |

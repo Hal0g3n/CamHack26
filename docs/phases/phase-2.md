@@ -90,12 +90,14 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   `src/face/cameraFaceSource.ts`, `src/ui/screens/FaceCaptureScreen.tsx`.
 - **Do:**
   - [x] Mirrored viewfinder with reticle and the gates (angle magnitudes only).
-  - [x] Snapshot the unmirrored frame; align; `orderOvalLoop`; `composeCanonical`; `applyOvalAlpha`.
+  - [x] Snapshot the unmirrored frame; align; `orderOvalLoop`; `composeCanonical` (the oval cut-out was
+        removed later: see ARCHITECTURE §5.5).
   - [x] Show the face on the helmet with retake; in Endless the AI helmet uses this face.
   - [x] Retakes dispose the old texture and `ImageBitmap`s.
 - **Done when:** standard checks.
 - **Human check:** several faces, with glasses, tilt and uneven light, fit the plate without manual
-  adjustment. Hold up text to confirm the texture is not mirrored. No background shows. Twenty
+  adjustment. Hold up text to confirm the texture is not mirrored. Hair and some background show,
+  and the photo fills the helmet opening with the chin inside it. Twenty
   retakes do not grow `renderer.info.memory`.
 - **Not in this card:** network encoding (Phase 5).
 

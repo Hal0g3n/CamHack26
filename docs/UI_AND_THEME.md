@@ -95,7 +95,7 @@ Display text uses an outline with `paint-order: stroke fill` and a hard drop sha
 ## 4. The 3D helmet head
 
 - **Shell:** a rounded, toy-like helmet with high gloss (clearcoat), a front opening, ear pods and a small antenna.
-- **Face:** a curved plate set into the opening, showing the captured face with a feathered edge and a thin rim to hide the seam.
+- **Face:** a curved plate set into the opening, filled by the captured photo (face, hair and some background), with a thin rim to hide the seam.
 - **Outline:** Ink cartoon outline using an inverted hull on the shell and finger, never over the face.
 - **Pointing finger:** an original cartoon glove (white, Ink outline, tangerine cuff) beside the
   Attacker's head. It points at the viewer while waiting and swings to the chosen direction on

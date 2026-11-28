@@ -319,4 +319,6 @@ Do not change these without asking. They can look unusual, so they are listed on
 - Sudden-death wins report `SUDDEN_DEATH`.
 - Solo is Endless: the AI always attacks; weighted-roll prediction; ramp of prediction **and** tempo;
   no tells; the player's own face on the AI's helmet.
+- The face photo includes hair and some background and fills the helmet opening. Online sends that
+  same photo, and the sharing notice says so.
 - Attackers are shown with a pointing finger. Online, the attacker's head also turns.

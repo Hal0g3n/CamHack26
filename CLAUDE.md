@@ -128,7 +128,7 @@ docs/phases/   task cards
 2. **No per-frame React state.** Inference, rendering and beats use refs, `useFrame`, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
 3. **Privacy.** Live video, landmarks and pose never leave the device or reach logs. Online sends one
-   face snapshot with the background removed, after notice, and deletes it with the room.
+   face snapshot, including hair and some background, after notice, and deletes it with the room.
 4. **Input is pluggable.** Game code uses `DirectionInputProvider`, never MediaPipe directly.
 5. **Egocentric directions.** `LEFT` is the player's own left everywhere. Mirror only in rendering and
    the camera preview. The face texture is not mirrored.

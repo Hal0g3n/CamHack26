@@ -132,18 +132,18 @@ before committing. A hash commit–reveal adds nothing while the server is trust
 
 Sent once per match in the lobby; kept for rematches.
 
-1. Start from the **opaque** canonical canvas from `composeCanonical` ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): everything outside the face oval is already flat skin colour. The background never leaves the device.
+1. Start from the **opaque** canonical canvas from `composeCanonical` ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): the aligned photo, including hair and some background, as shown on the helmet. Nothing else from the camera leaves the device.
 2. Encode **512×512 WebP** at quality 0.85. Check the resulting `blob.type`: some browsers silently return PNG. If it is not WebP, use JPEG.
 3. Cap at **96 KB** (98,304 bytes). Over the cap, try quality 0.75, then 0.6; then repeat at 384, then 256. If all fail, report an error and do not send.
 4. Send `face_meta`, followed by one binary frame. The server matches the binary frame to that socket's pending metadata.
-5. The server checks declared size, byte length, magic bytes, image header dimensions, polygon length (3–64 points, values in 0–1) and one pending upload per seat.
-6. The server relays both to the opponent. The receiver decodes with `createImageBitmap`, runs `applyOvalAlpha`, builds the texture and sends `face_ack`.
+5. The server checks declared size, byte length, magic bytes, image header dimensions and one pending upload per seat.
+6. The server relays both to the opponent. The receiver decodes with `createImageBitmap`, builds the texture and sends `face_ack`.
 
 The server keeps the face only in the room's storage, so reconnects and late joiners can receive it.
 Delete all storage when the room ends or expires. Never log images.
 
-**Privacy notice (shown before joining):** "Your face snapshot is sent through our game server to your
-opponent and deleted when the room closes. Live camera video never leaves your device." An opponent
+**Privacy notice (shown before joining):** "Your face snapshot, including your hair and some of the background,
+is sent through our game server to your opponent and deleted when the room closes. Live camera video never leaves your device." An opponent
 can screenshot a face they can see, so share codes only with people you know. Offer a stock avatar instead.
 
 ## 7. Message schemas
@@ -155,7 +155,7 @@ All text frames are JSON with `v: 1` and a type field `t`. Validate at both ends
 
 ```ts
 type FaceMeta = { size: 256 | 384 | 512; mime: 'image/webp' | 'image/jpeg';
-                  bytes: number; oval: [number, number][] };
+                  bytes: number };
 
 type ClientMsg = { v: 1 } & (
   | { t: 'hello'; name: string; resumeToken?: string; build: string }
