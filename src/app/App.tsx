@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
-import type { GameCanvasProps } from '../scene/GameCanvas';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
 import { ArBackdrop } from '../scene/ArBackdrop';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useMatchStore } from '../stores/matchStore';
+import { useOnlineStore } from '../stores/onlineStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
@@ -18,12 +18,14 @@ import { ResultsScreen } from '../ui/screens/ResultsScreen';
 import { TitleScreen } from '../ui/screens/TitleScreen';
 import { stopCamera } from '../vision/camera';
 import { loadInput, type LoadedInput } from './inputMode';
+import { Scene } from './Scene';
 
 const StylePage = import.meta.env.DEV ? lazy(() => import('../ui/dev/StylePage')) : null;
 const AnimPanel = import.meta.env.DEV ? lazy(() => import('../ui/dev/AnimPanel')) : null;
 const PoseOverlay = import.meta.env.DEV ? lazy(() => import('../ui/dev/PoseOverlay')) : null;
-// Loaded later, so the title screen does not wait for three.js.
-const GameCanvas = lazy(() => import('../scene/GameCanvas'));
+const OnlineRoutes = lazy(() =>
+  import('./OnlineRoutes').then((m) => ({ default: m.OnlineRoutes })),
+);
 // Their modules pull in three.js or the camera code.
 const FaceCaptureScreen = lazy(() =>
   import('../ui/screens/FaceCaptureScreen').then((m) => ({ default: m.FaceCaptureScreen })),
@@ -36,19 +38,6 @@ const drive = {
   match: bindEndlessAnimation,
   results: playVictory,
 };
-
-function Scene({ className = 'h-72', ...props }: GameCanvasProps & { className?: string }) {
-  return (
-    <div
-      className={`relative w-full overflow-hidden rounded-panel ${className}`}
-      aria-hidden="true"
-    >
-      <Suspense fallback={null}>
-        <GameCanvas {...props} />
-      </Suspense>
-    </div>
-  );
-}
 
 /** `undefined` while loading, `null` if it failed. Also installs the keyboard stand-in face. */
 function useInput() {
@@ -82,14 +71,21 @@ function useInput() {
 /** Calibration as its own screen: unlike in a match, leaving it stops the tracker. */
 function CalibrationRoute({ tracker }: { tracker: NonNullable<LoadedInput['tracker']> }) {
   const goTo = useSessionStore((s) => s.goTo);
-  const [done] = useState(() => () => goTo('practice'));
+  const online = useSessionStore((s) => s.mode === 'VERSUS');
+  // Online play has no practice step.
+  const [done] = useState(
+    () => () => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : 'practice'),
+  );
   useEffect(() => () => tracker.stop(), [tracker]);
   return (
     <Suspense fallback={null}>
       <CalibrationScreen
         tracker={tracker}
         onDone={done}
-        onBack={() => goTo(useSessionStore.getState().calibrated ? 'endlessStart' : 'title')}
+        onBack={() => {
+          if (online) goTo('online');
+          else goTo(useSessionStore.getState().calibrated ? 'endlessStart' : 'title');
+        }}
       />
     </Suspense>
   );
@@ -99,6 +95,8 @@ function Screens() {
   const screen = useSessionStore((s) => s.screen);
   const face = useSessionStore((s) => s.ownFace);
   const calibrated = useSessionStore((s) => s.calibrated);
+  const mode = useSessionStore((s) => s.mode);
+  const setMode = useSessionStore((s) => s.setMode);
   const goTo = useSessionStore((s) => s.goTo);
   const newBest = useMatchStore((s) => s.newBest);
   const arBackdrop = useSettingsStore((s) => s.arBackdrop);
@@ -110,8 +108,13 @@ function Screens() {
 
   // First-time setup: face photo, then calibration. Finished steps are skipped.
   const enterEndless = () => {
+    setMode('ENDLESS');
     if (setUp) goTo('endlessStart');
     else goTo(face ? 'calibration' : 'faceCapture');
+  };
+  const enterOnline = () => {
+    setMode('VERSUS');
+    goTo('online');
   };
   // The camera stays open between the screens that use it.
   useEffect(() => {
@@ -126,6 +129,7 @@ function Screens() {
         <TitleScreen
           scene={<Scene face={face} />}
           onEndless={input === undefined ? undefined : enterEndless}
+          onOnline={enterOnline}
           onSettings={() => goTo('settings')}
         />
       );
@@ -138,8 +142,15 @@ function Screens() {
         <Suspense fallback={null}>
           <FaceCaptureScreen
             preview={(captured) => <Scene face={captured} />}
-            onDone={() => goTo(tracker && !calibrated ? 'calibration' : 'endlessStart')}
-            onBack={() => goTo(setUp ? 'endlessStart' : 'title')}
+            onDone={() => {
+              const done = mode === 'VERSUS' ? 'online' : 'endlessStart';
+              if (mode === 'VERSUS') useOnlineStore.setState({ avatar: 'photo' });
+              goTo(tracker && !calibrated ? 'calibration' : done);
+            }}
+            onBack={() => {
+              if (mode === 'VERSUS') goTo('online');
+              else goTo(setUp ? 'endlessStart' : 'title');
+            }}
           />
         </Suspense>
       );
@@ -173,6 +184,13 @@ function Screens() {
         />
       ) : (
         start
+      );
+    case 'online':
+    case 'lobby':
+      return (
+        <Suspense fallback={null}>
+          <OnlineRoutes loaded={loaded} />
+        </Suspense>
       );
     case 'results':
       return (

@@ -10,7 +10,9 @@ export type Screen =
   | 'calibration'
   | 'practice'
   | 'match'
-  | 'results';
+  | 'results'
+  | 'online'
+  | 'lobby';
 
 interface SessionStore {
   screen: Screen;
@@ -19,17 +21,22 @@ interface SessionStore {
   /** Head tracking has a neutral and tested thresholds in this session. */
   calibrated: boolean;
   goTo(screen: Screen): void;
+  setMode(mode: MatchMode): void;
   /** Replaces the face and disposes the old one. */
   setOwnFace(face: FaceAsset): void;
   setCalibrated(): void;
 }
 
+// An invite link (`?room=CODE`) opens the Online screen.
+const invited = new URLSearchParams(window.location.search).has('room');
+
 export const useSessionStore = create<SessionStore>()((set) => ({
-  screen: 'title',
-  mode: 'ENDLESS',
+  screen: invited ? 'online' : 'title',
+  mode: invited ? 'VERSUS' : 'ENDLESS',
   ownFace: null,
   calibrated: false,
   goTo: (screen) => set({ screen }),
+  setMode: (mode) => set({ mode }),
   setOwnFace: (face) =>
     set(({ ownFace }) => {
       if (ownFace !== face) ownFace?.dispose();

@@ -43,7 +43,7 @@ CLAUDE.md invariants 3 (privacy) and 8 (server authority) apply to every card.
 - **Files:** `src/face/encode.ts`, `stockAvatar.ts`, `src/net/socket.ts`, `link.ts`,
   `src/match/onlineSession.ts`, `src/ui/screens/OnlineScreen.tsx`, `LobbyScreen.tsx`.
 - **Do:**
-  - [ ] Install `peerjs`. Host and join with `?room=CODE`, the privacy notice before joining, a
+  - [x] Install `peerjs`. Host and join with `?room=CODE`, the privacy notice before joining, a
         stock avatar option, `encodeFace` with the fallback ladder, `face_meta` + binary frame,
         `face_ack`.
 

@@ -54,3 +54,6 @@ export function practiceText(reading: RoundReading): string {
       return VOID_TEXT[reading.reason].toLowerCase();
   }
 }
+
+/** The opponent's name as shown. */
+export const rivalName = (name: string | undefined) => name || 'RIVAL';

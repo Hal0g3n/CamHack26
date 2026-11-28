@@ -6,11 +6,13 @@ import { Page } from '../kit/Page';
 export function TitleScreen({
   scene,
   onEndless,
+  onOnline,
   onSettings,
 }: {
   scene: ReactNode;
   /** `undefined` while input is loading. */
   onEndless: (() => void) | undefined;
+  onOnline: () => void;
   onSettings: () => void;
 }) {
   const best = useSettingsStore((s) => s.bestScore);
@@ -20,8 +22,8 @@ export function TitleScreen({
       <GlossButton disabled={!onEndless} onClick={onEndless}>
         Endless
       </GlossButton>
-      <GlossButton variant="primary" disabled>
-        Online (coming later)
+      <GlossButton variant="primary" onClick={onOnline}>
+        Online
       </GlossButton>
       <GlossButton variant="plain" size="sm" onClick={onSettings}>
         Settings
