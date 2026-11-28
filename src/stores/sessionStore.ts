@@ -5,6 +5,7 @@ import type { FaceAsset } from '../face/FaceSource';
 export type Screen =
   | 'title'
   | 'settings'
+  | 'about'
   | 'endlessStart'
   | 'faceCapture'
   | 'calibration'

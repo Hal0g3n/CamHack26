@@ -9,6 +9,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { useOnlineStore } from '../stores/onlineStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
+import { AboutScreen } from '../ui/screens/AboutScreen';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
 import { LiveRegion } from '../ui/kit/LiveRegion';
 import { MuteButton } from '../ui/kit/MuteButton';
@@ -140,10 +141,13 @@ function Screens() {
           onEndless={input === undefined ? undefined : enterEndless}
           onOnline={enterOnline}
           onSettings={() => goTo('settings')}
+          onAbout={() => goTo('about')}
         />
       );
     case 'settings':
       return <SettingsScreen />;
+    case 'about':
+      return <AboutScreen />;
     case 'endlessStart':
       return start;
     case 'faceCapture':

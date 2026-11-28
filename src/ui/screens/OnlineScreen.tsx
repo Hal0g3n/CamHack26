@@ -5,9 +5,7 @@ import { useSessionStore } from '../../stores/sessionStore';
 import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
-
-const PRIVACY =
-  'Your face snapshot, including your hair and some of the background, is sent to your opponent, directly or through a PeerJS relay, and dropped when the room closes. We store no copy. Your opponent may be able to see your IP address. Live camera video never leaves your device. Share codes only with people you know: they can screenshot your face.';
+import { ONLINE_PRIVACY } from '../privacyText';
 
 const FIELD = 'min-h-12 rounded-pill border-4 border-ink bg-white px-4 text-ink';
 
@@ -58,7 +56,7 @@ export function OnlineScreen({
         </Panel>
       )}
       <Panel className="w-full text-left">
-        <p>{PRIVACY}</p>
+        <p>{ONLINE_PRIVACY}</p>
       </Panel>
       <label className="flex flex-col gap-1">
         Your name (optional)

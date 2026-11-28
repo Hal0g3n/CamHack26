@@ -306,7 +306,7 @@ Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Client trust | A modified client can fake its own input but cannot see the opponent's early. Accepted for casual play | Revisit only if ranked play is added |
 | 8 | Inference on main thread or worker | Main thread behind an adapter | Phase 3 profiling |
 | 9 | Head geometry | Procedural helmet and face plate; a custom GLB or MediaPipe canonical face mesh are later options | Phase 2 |
-| 10 | Shipped title | Codename "Look Away!". Do not use "Face Raiders", "3DS" or other Nintendo names or assets in the product | Before deployment |
+| 10 | Shipped title | **Decided:** "Look Away!". Do not use "Face Raiders", "3DS" or other Nintendo names or assets in the product | Decided in Phase 6 |
 | 11 | Endless ramp values | Table in §6.1 | Phase 3 playtests |
 | 12 | Multiplayer hosting | **Decided:** peer-to-peer with PeerJS; the client stays on GitHub Pages ([MULTIPLAYER.md](MULTIPLAYER.md#1-decision)) | Decided in Phase 5 |
 | 13 | Per-IP rate limiting for room creation and joins | **Closed:** there is no server of ours to limit | Decided in Phase 5 |
@@ -329,6 +329,7 @@ Do not change these without asking. They can look unusual, so they are listed on
 - The face photo includes hair and some background and fills the helmet opening. Online sends that
   same photo, and the sharing notice says so.
 - Attackers are shown with a pointing finger. Online, the attacker's head also turns.
+- The shipped title is "Look Away!". No trademark search has been made.
 - Online play is peer-to-peer (PeerJS). The host's browser referees and is trusted.
 - Online, a dropped connection ends the match with no winner. There is no reconnect.
 - Void caps stay 3 consecutive and 8 total; the round cap stays 40.

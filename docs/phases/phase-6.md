@@ -34,7 +34,7 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 ## 6.5 Release text
 
 - **Do:**
-  - [ ] Privacy text, licences and attributions (fonts, MediaPipe model), final original title
+  - [x] Privacy text, licences and attributions (fonts, MediaPipe model), final original title
         (Open Decision 10), README with run and deploy steps and rollback steps.
 - **Human check:** browser and device matrix; a fresh profile on the production URL; deny then grant
   the camera; two outside players finish a match.
