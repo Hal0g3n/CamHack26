@@ -346,6 +346,7 @@ Type every object with `readonly` fields and export the defaults with `as const 
 ```ts
 // src/input/DirectionInputProvider.ts
 type InputHealth = 'OK' | 'NO_FACE' | 'LOW_FPS' | 'NEEDS_CALIBRATION' | 'ERROR';
+// DirectionInputProvider may also offer fault(): InputFault, the reason for 'ERROR'.
 
 interface DirectionInputProvider {
   readonly id: string;
@@ -531,6 +532,7 @@ arrives as `?room=CODE` (works under the Pages sub-path and its `404.html` fallb
 | Insecure context or unsupported browser | Explain before requesting the camera |
 | Model or WASM load failure | Retry; GPU to CPU fallback |
 | WebGL unavailable or context lost | Plain message and reload |
+| Part of the app cannot be downloaded (offline, or a newer release) | Plain message and reload. If it is only the 3D view, the game goes on |
 
 Performance targets are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#targets). Avoid per-frame
 allocations, use a low-cost outline and few lights, and avoid heavy post-processing. If frames drop,

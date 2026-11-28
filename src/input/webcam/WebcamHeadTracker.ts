@@ -1,10 +1,10 @@
 // Webcam head tracking (ARCHITECTURE §3, §5). Frames, landmarks and pose stay on the device.
 import type { DirectionSample, DirectionState } from '../../engine';
 import type { Clock, Scheduler } from '../../match/clock';
-import { openCamera, stopCamera } from '../../vision/camera';
+import { CameraError, openCamera, stopCamera } from '../../vision/camera';
 import { detectFrame, loadFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
-import type { DirectionInputProvider, InputHealth } from '../DirectionInputProvider';
+import type { DirectionInputProvider, InputFault, InputHealth } from '../DirectionInputProvider';
 import { readRoundFromBuffer } from '../readRound';
 import { SampleBuffer } from '../sampleBuffer';
 import { defaultThresholds, type Thresholds } from './calibration';
@@ -57,6 +57,8 @@ export interface WebcamHeadTracker extends DirectionInputProvider {
 const HEALTH_CHECK_MS = 250;
 const FRAME_TIMES = 256; // more than any camera sends in one fps window
 
+class ModelLoadError extends Error {}
+
 export function createWebcamHeadTracker({
   clock,
   scheduler,
@@ -106,7 +108,7 @@ export function createWebcamHeadTracker({
 
   let wanted = false; // between start() and stop()
   let generation = 0; // makes an older, slower start() give up
-  let failed = false;
+  let failure: InputFault | null = null;
   let attached: { stream: MediaStream; detach: () => void } | null = null;
   let health: InputHealth = 'NEEDS_CALIBRATION';
   let cancelHealthCheck = () => {};
@@ -122,7 +124,7 @@ export function createWebcamHeadTracker({
   };
 
   const currentHealth = (now: number): InputHealth => {
-    if (failed) return 'ERROR';
+    if (failure) return 'ERROR';
     if (!neutral) return 'NEEDS_CALIBRATION';
     if (attached) {
       if (now - faceSeenMs > cfg.noFaceMs) return 'NO_FACE';
@@ -132,11 +134,15 @@ export function createWebcamHeadTracker({
     return 'OK';
   };
 
+  const reportHealth = () => {
+    for (const cb of healthListeners) cb(health);
+  };
+
   const updateHealth = () => {
     const next = currentHealth(clock.now());
     if (next === health) return;
     health = next;
-    for (const cb of healthListeners) cb(next);
+    reportHealth();
   };
 
   const watchHealth = () => {
@@ -219,15 +225,23 @@ export function createWebcamHeadTracker({
     attached = null;
   };
 
-  const fail = (message: string, error?: unknown) => {
+  const fail = (reason: InputFault, message: string, error?: unknown) => {
     console.error(message, error ?? '');
     detach();
-    failed = true;
+    const again = failure !== null; // a failed retry: the health stays `ERROR`
+    failure = reason;
     updateHealth();
+    if (again) reportHealth();
   };
 
   const attach = async (mine: number) => {
-    const [stream, { landmarker }] = await Promise.all([openCamera(), loadFaceLandmarker()]);
+    // The camera is awaited first, so that its problem is the one reported.
+    const loading = loadFaceLandmarker();
+    loading.catch(() => {}); // awaited below
+    const stream = await openCamera();
+    const { landmarker } = await loading.catch((error: unknown) => {
+      throw new ModelLoadError('Face tracking did not load', { cause: error });
+    });
     if (mine !== generation || attached?.stream === stream) return;
     detach();
 
@@ -244,7 +258,7 @@ export function createWebcamHeadTracker({
     const track = stream.getVideoTracks()[0];
     const onEnded = () => {
       stopCamera();
-      fail('The camera stopped');
+      fail('unplugged', 'The camera stopped');
     };
     track?.addEventListener('ended', onEnded);
 
@@ -259,7 +273,7 @@ export function createWebcamHeadTracker({
       },
     };
     attached = attachment;
-    failed = false;
+    failure = null;
     resetSignal();
     frameCount = 0;
     loopStartMs = faceSeenMs = clock.now();
@@ -267,7 +281,7 @@ export function createWebcamHeadTracker({
     try {
       await video.play();
     } catch (error) {
-      if (attached === attachment) fail('The camera video did not start', error);
+      if (attached === attachment) fail('unknown', 'The camera video did not start', error);
       return;
     }
     // A later start() keeps this attachment, so only a detach cancels the loop.
@@ -278,7 +292,7 @@ export function createWebcamHeadTracker({
         const result = detectFrame(landmarker, video, clock.now());
         process(result.facialTransformationMatrixes[0]?.data ?? null, captureMs, availableMs);
       } catch (error) {
-        fail('Face tracking stopped', error);
+        fail('tracking', 'Face tracking stopped', error);
       }
     });
   };
@@ -300,7 +314,14 @@ export function createWebcamHeadTracker({
       try {
         await attach(mine);
       } catch (error) {
-        if (mine === generation) fail('Head tracking did not start', error);
+        if (mine !== generation) return;
+        const reason =
+          error instanceof CameraError
+            ? error.problem
+            : error instanceof ModelLoadError
+              ? 'model'
+              : 'tracking';
+        fail(reason, 'Head tracking did not start', error);
       }
     },
     stop() {
@@ -308,7 +329,7 @@ export function createWebcamHeadTracker({
       generation++;
       cancelHealthCheck();
       detach(); // the camera itself is closed by the app shell
-      failed = false;
+      failure = null;
       driftEnabled = false;
       resetSignal();
       updateHealth();
@@ -323,6 +344,7 @@ export function createWebcamHeadTracker({
       cb(health);
       return () => void healthListeners.delete(cb);
     },
+    fault: () => failure ?? 'tracking',
     readRound(w, signal) {
       return readRoundFromBuffer({ buffer, onSample, clock, scheduler }, w, signal);
     },

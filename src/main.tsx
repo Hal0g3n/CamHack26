@@ -5,12 +5,21 @@ import './styles/theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { ErrorBoundary, ReloadMessage } from './ui/ErrorBoundary';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary
+      fallback={
+        <div className="min-h-dvh bg-cobalt text-center font-body font-bold text-white">
+          <ReloadMessage text="Part of the game did not load. Check your connection, then reload." />
+        </div>
+      }
+    >
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

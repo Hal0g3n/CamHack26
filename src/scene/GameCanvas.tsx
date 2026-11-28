@@ -1,7 +1,8 @@
 import { Canvas } from '@react-three/fiber';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Role } from '../engine';
 import type { FaceAsset } from '../face/FaceSource';
+import { ErrorBoundary, ReloadMessage } from '../ui/ErrorBoundary';
 import { Arena } from './Arena';
 import { CameraShake } from './CameraShake';
 import { FacePlate } from './FacePlate';
@@ -27,25 +28,20 @@ export interface GameCanvasProps {
   drive?: (animator: HeadAnimator, shake: Shake) => () => void;
 }
 
-function Unavailable() {
-  return (
-    <div role="alert" className="flex h-full flex-col items-center justify-center gap-2">
-      <p>The 3D view stopped or is not available in this browser.</p>
-      <button type="button" className="underline" onClick={() => window.location.reload()}>
-        Reload
-      </button>
-    </div>
-  );
-}
+const unavailable = (
+  <ReloadMessage text="The 3D view stopped or is not available in this browser." />
+);
 
-class WebGlBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+let webGl: boolean | null = null;
+
+/** Checked first: a renderer that cannot start does not always fail where it can be caught. */
+function hasWebGl(): boolean {
+  if (webGl === null) {
+    const context = document.createElement('canvas').getContext('webgl2');
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    webGl = context !== null;
   }
-  render() {
-    return this.state.failed ? <Unavailable /> : this.props.children;
-  }
+  return webGl;
 }
 
 export default function GameCanvas({
@@ -66,11 +62,12 @@ export default function GameCanvas({
   useEffect(() => animator.setReducedMotion(reducedMotion), [animator, reducedMotion]);
   useEffect(() => drive?.(animator, shake), [animator, shake, drive]);
 
-  if (lost) return <Unavailable />;
+  if (lost || !hasWebGl()) return unavailable;
   return (
-    <WebGlBoundary>
+    <ErrorBoundary fallback={unavailable}>
       {backdrop}
       <Canvas
+        aria-hidden="true"
         dpr={[1, maxPixelRatio]}
         camera={{ position: [0, 0.2, 6.8], fov: 40 }}
         style={{ background: backdrop ? 'transparent' : 'var(--grad-arena)' }}
@@ -99,6 +96,6 @@ export default function GameCanvas({
           finger={showFinger && <PointerFinger />}
         />
       </Canvas>
-    </WebGlBoundary>
+    </ErrorBoundary>
   );
 }

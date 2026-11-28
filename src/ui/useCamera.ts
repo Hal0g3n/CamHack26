@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CameraError, isCameraOpen, listCameras, openCamera, stopCamera } from '../vision/camera';
+import {
+  CameraError,
+  cameraSupportProblem,
+  isCameraOpen,
+  listCameras,
+  openCamera,
+  stopCamera,
+} from '../vision/camera';
 import { loadFaceLandmarker, type LoadedFaceLandmarker } from '../vision/faceLandmarker';
 import type { CameraStatus } from './screens/CameraPermissionScreen';
 
@@ -11,7 +18,11 @@ export type CameraState =
  * The stream is shared and outlives the screen: the app shell closes it.
  */
 export function useCamera() {
-  const [state, setState] = useState<CameraState>({ step: 'explain' });
+  // A page that can never use the camera says so before asking for it.
+  const [state, setState] = useState<CameraState>(() => {
+    const problem = cameraSupportProblem();
+    return problem ? { step: 'camera-failed', problem } : { step: 'explain' };
+  });
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const attempt = useRef(0);
 

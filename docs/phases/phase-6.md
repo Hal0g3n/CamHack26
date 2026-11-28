@@ -21,7 +21,7 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 ## 6.3 Error flows
 
 - **Read:** [ARCHITECTURE §9](../ARCHITECTURE.md#9-errors-and-performance).
-- **Do:** [ ] Every row of the §9 table, including WebGL context loss and model-load failure.
+- **Do:** [x] Every row of the §9 table, including WebGL context loss and model-load failure.
 
 ## 6.4 Production config
 
