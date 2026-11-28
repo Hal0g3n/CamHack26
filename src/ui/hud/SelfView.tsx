@@ -22,7 +22,7 @@ export function SelfView({ input }: { input: DirectionInputProvider }) {
     [input],
   );
   return (
-    <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-ink">
+    <div className="relative h-24 w-32 shrink-0 short:h-16 short:w-24 overflow-hidden rounded-2xl border-4 border-white bg-ink">
       {input.capabilities.needsCamera && <ArBackdrop input={input} />}
       <div className="absolute inset-0 flex items-end justify-center [text-shadow:0_1px_3px_var(--color-ink)]">
         <DirectionArrow ref={arrowRef} direction={null} size="sm" label="…" />

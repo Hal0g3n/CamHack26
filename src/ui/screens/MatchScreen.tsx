@@ -208,7 +208,7 @@ export function MatchScreen({
         <div className="landscape:col-span-2">
           <TopBar />
         </div>
-        <div className="relative min-h-0 flex-1 landscape:row-span-2">
+        <div className="relative min-h-0 flex-1 overflow-hidden landscape:row-span-2">
           {scene}
           <BeatLines />
         </div>

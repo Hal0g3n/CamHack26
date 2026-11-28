@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --color-*: initial;
   --color-cyan: #00B8FF;          /* primary, gradient start */

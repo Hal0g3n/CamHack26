@@ -5,6 +5,7 @@ import type { FaceAsset } from '../face/FaceSource';
 import { Arena } from './Arena';
 import { CameraShake } from './CameraShake';
 import { FacePlate } from './FacePlate';
+import { FitCamera } from './FitCamera';
 import { createHeadAnimator, type HeadAnimator } from './headAnimator';
 import { HeadRig } from './HeadRig';
 import { Helmet } from './Helmet';
@@ -76,6 +77,7 @@ export default function GameCanvas({
           });
         }}
       >
+        <FitCamera />
         <Lights />
         {!reducedMotion && <CameraShake shake={shake} />}
         <Arena reducedMotion={reducedMotion} sparklesOnly={Boolean(backdrop)} />
