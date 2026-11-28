@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import { DEFAULT_RULES } from '../../engine';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
+import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import { createLocalMatchHost } from '../../match/LocalMatchHost';
 import type { MatchHost } from '../../match/MatchHost';
@@ -10,10 +11,27 @@ import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { outcomeText, readingText } from '../describe';
+import { HealthNotice } from '../HealthNotice';
 import { Button } from '../kit/Button';
 
+/** Drift correction runs during `READY` only. */
+function useDriftInReady(tracker: WebcamHeadTracker | null) {
+  useEffect(() => {
+    if (!tracker) return;
+    const apply = (phase: string) => tracker.setDriftEnabled(phase === 'READY');
+    apply(useMatchStore.getState().phase);
+    const off = useMatchStore.subscribe((s) => apply(s.phase));
+    return () => {
+      off();
+      tracker.setDriftEnabled(false);
+    };
+  }, [tracker]);
+}
+
 /** Creates the host and controller for one run. */
-function useEndlessRun(input: DirectionInputProvider): RefObject<MatchHost | null> {
+function useEndlessRun(input: DirectionInputProvider) {
+  /** Set from the third void until the run resumes. */
+  const mustRecalibrate = useRef(false);
   const hostRef = useRef<MatchHost | null>(null);
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
@@ -33,6 +51,10 @@ function useEndlessRun(input: DirectionInputProvider): RefObject<MatchHost | nul
       const newBest = useSettingsStore.getState().recordScore(e.state.score);
       useMatchStore.setState({ newBest });
     });
+    const offRecalibrate = newHost.subscribe((e) => {
+      if (e.type === 'ROUND_RESULT' && e.recalibrate) mustRecalibrate.current = true;
+      if (e.type === 'RESUMED') mustRecalibrate.current = false;
+    });
     // Subscribed after start(), so a finished earlier run in the store cannot end this one.
     const offOver = useMatchStore.subscribe((s) => {
       if (s.phase === 'MATCH_OVER') goTo('results');
@@ -42,11 +64,16 @@ function useEndlessRun(input: DirectionInputProvider): RefObject<MatchHost | nul
     return () => {
       offOver();
       offBest();
+      offRecalibrate();
       controller.stop();
       input.stop();
     };
   }, [input, goTo]);
-  return hostRef;
+  const run: { host: RefObject<MatchHost | null>; mustRecalibrate: RefObject<boolean> } = {
+    host: hostRef,
+    mustRecalibrate,
+  };
+  return run;
 }
 
 const hearts = (lives: number) =>
@@ -68,7 +95,7 @@ function Hud() {
   );
 }
 
-function RoundStatus() {
+function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const facePrompt = useMatchStore((s) => s.facePrompt);
@@ -80,7 +107,12 @@ function RoundStatus() {
       <p className="font-display text-3xl text-lime">🛡 DODGE!</p>
       <p className="min-h-24 font-display text-7xl">{beat}</p>
       {phase === 'READY' && <p>Hold still, face front.</p>}
-      {facePrompt && <p role="status">Face front (release the arrow keys) to start.</p>}
+      {facePrompt && (
+        <div role="status" className="flex flex-col items-center gap-2">
+          <p>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
+          {webcam && <Button onClick={onRecalibrate}>Recalibrate</Button>}
+        </div>
+      )}
       {!result && ownReading && <p>You: {readingText(ownReading)}</p>}
       <div className="min-h-20 text-xl" aria-live="polite">
         {result && (
@@ -96,51 +128,114 @@ function RoundStatus() {
   );
 }
 
-export function MatchScreen({ input, scene }: { input: DirectionInputProvider; scene: ReactNode }) {
-  const host = useEndlessRun(input);
+export interface RecalibrationProps {
+  onDone: () => void;
+  onBack: () => void;
+  backLabel: string;
+}
+
+export function MatchScreen({
+  input,
+  tracker,
+  scene,
+  recalibration,
+}: {
+  input: DirectionInputProvider;
+  tracker: WebcamHeadTracker | null;
+  scene: ReactNode;
+  /** The calibration screen, shown over the paused match. Absent in keyboard mode. */
+  recalibration?: (props: RecalibrationProps) => ReactNode;
+}) {
+  const { host, mustRecalibrate } = useEndlessRun(input);
+  useDriftInReady(tracker);
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
   const [leaving, setLeaving] = useState(false);
+  // 'required' after three voids; 'optional' from the "face front" prompt.
+  const [calibrating, setCalibrating] = useState<'required' | 'optional' | null>(null);
+  const needsCalibration = recalibration !== undefined;
+  const required = needsCalibration && pauseReason === 'RECALIBRATE';
 
   const resume = () => {
     setLeaving(false);
+    // After three voids, only a finished calibration resumes the run.
+    if (needsCalibration && mustRecalibrate.current) return;
     host.current?.resume();
   };
 
+  const openFromPrompt = () => {
+    host.current?.pause();
+    setCalibrating('optional');
+  };
+
+  // Stable, as the calibration screen requires.
+  const [calibrationDone] = useState(() => () => {
+    setCalibrating(null);
+    mustRecalibrate.current = false;
+    host.current?.resume();
+  });
+  const calibrationBack = () => {
+    setCalibrating(null);
+    if (calibrating === 'optional') host.current?.resume();
+  };
+
   return (
-    <main className="mx-auto flex max-w-xl flex-col items-center gap-4 p-4 text-center">
-      <Hud />
-      {scene}
-      <RoundStatus />
-      {leaving ? (
-        <div role="group" aria-label="Leave the run?" className="flex flex-col items-center gap-2">
-          <p>End this run? Your score counts.</p>
-          <Button onClick={() => host.current?.leave()}>End run</Button>
-          <Button onClick={resume}>Keep playing</Button>
-        </div>
-      ) : phase === 'PAUSED' ? (
-        <div className="flex flex-col items-center gap-2">
-          <p role="status">
-            {pauseReason === 'RECALIBRATE'
-              ? 'Paused: too many void rounds in a row. Recalibrate, then resume.'
-              : 'Paused'}
-          </p>
-          <Button onClick={resume}>Resume</Button>
-          <Button onClick={() => setLeaving(true)}>Leave</Button>
-        </div>
-      ) : (
-        <div className="flex gap-2">
-          <Button onClick={() => host.current?.pause()}>Pause</Button>
-          <Button
-            onClick={() => {
-              host.current?.pause();
-              setLeaving(true);
-            }}
-          >
-            Leave
-          </Button>
+    <>
+      {calibrating && recalibration && (
+        <div className="fixed inset-0 z-10 overflow-y-auto bg-cobalt pb-20">
+          {recalibration({
+            onDone: calibrationDone,
+            onBack: calibrationBack,
+            backLabel: calibrating === 'required' ? 'Back to pause' : 'Cancel',
+          })}
         </div>
       )}
-    </main>
+      <main
+        inert={calibrating !== null}
+        className="mx-auto flex max-w-xl flex-col items-center gap-4 p-4 text-center"
+      >
+        <Hud />
+        {scene}
+        <RoundStatus webcam={needsCalibration} onRecalibrate={openFromPrompt} />
+        <HealthNotice input={input} />
+        {leaving ? (
+          <div
+            role="group"
+            aria-label="Leave the run?"
+            className="flex flex-col items-center gap-2"
+          >
+            <p>End this run? Your score counts.</p>
+            <Button onClick={() => host.current?.leave()}>End run</Button>
+            <Button onClick={resume}>Keep playing</Button>
+          </div>
+        ) : phase === 'PAUSED' ? (
+          <div className="flex flex-col items-center gap-2">
+            <p role="status">
+              {pauseReason === 'RECALIBRATE'
+                ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                : 'Paused'}
+            </p>
+            {required ? (
+              <Button onClick={() => setCalibrating('required')}>Recalibrate</Button>
+            ) : (
+              <Button onClick={resume}>Resume</Button>
+            )}
+            <Button onClick={() => setLeaving(true)}>Leave</Button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Button onClick={() => host.current?.pause()}>Pause</Button>
+            <Button
+              onClick={() => {
+                host.current?.pause();
+                setLeaving(true);
+              }}
+            >
+              Leave
+            </Button>
+          </div>
+        )}
+      </main>
+    </>
   );
 }

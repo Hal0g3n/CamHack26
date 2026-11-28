@@ -3,7 +3,6 @@ import { unlockAudioOnGesture } from '../audio/audioContext';
 import type { GameCanvasProps } from '../scene/GameCanvas';
 import type { HeadAnimator } from '../scene/headAnimator';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
-import type { DirectionInputProvider } from '../input/DirectionInputProvider';
 import { useSessionStore } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
@@ -11,7 +10,8 @@ import { MatchScreen } from '../ui/screens/MatchScreen';
 import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
 import { TitleScreen } from '../ui/screens/TitleScreen';
-import { loadInput } from './inputMode';
+import { stopCamera } from '../vision/camera';
+import { loadInput, type LoadedInput } from './inputMode';
 
 const StylePage = import.meta.env.DEV ? lazy(() => import('../ui/dev/StylePage')) : null;
 const AnimPanel = import.meta.env.DEV ? lazy(() => import('../ui/dev/AnimPanel')) : null;
@@ -21,6 +21,9 @@ const GameCanvas = lazy(() => import('../scene/GameCanvas'));
 // Their modules pull in three.js or the camera code.
 const FaceCaptureScreen = lazy(() =>
   import('../ui/screens/FaceCaptureScreen').then((m) => ({ default: m.FaceCaptureScreen })),
+);
+const CalibrationScreen = lazy(() =>
+  import('../ui/screens/CalibrationScreen').then((m) => ({ default: m.CalibrationScreen })),
 );
 
 const drive = {
@@ -38,9 +41,9 @@ function Scene({ className = 'h-72', ...props }: GameCanvasProps & { className?:
   );
 }
 
-/** `input` is `undefined` while loading. Also installs the keyboard-mode stand-in face. */
+/** `undefined` while loading, `null` if it failed. Also installs the keyboard stand-in face. */
 function useInput() {
-  const [input, setInput] = useState<DirectionInputProvider | null | undefined>(undefined);
+  const [state, setState] = useState<LoadedInput | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     loadInput().then(
@@ -53,43 +56,100 @@ function useInput() {
         if (loaded.face && !useSessionStore.getState().ownFace) {
           useSessionStore.getState().setOwnFace(loaded.face);
         }
-        setInput(loaded.input);
+        setState(loaded);
       },
       (error: unknown) => {
         console.error('Input failed to load', error);
-        if (live) setInput(null);
+        if (live) setState(null);
       },
     );
     return () => {
       live = false;
     };
   }, []);
-  return input;
+  return state;
+}
+
+/** Calibration as its own screen: unlike in a match, leaving it stops the tracker. */
+function CalibrationRoute({ tracker }: { tracker: NonNullable<LoadedInput['tracker']> }) {
+  const goTo = useSessionStore((s) => s.goTo);
+  const [done] = useState(() => () => goTo('practice'));
+  useEffect(() => () => tracker.stop(), [tracker]);
+  return (
+    <Suspense fallback={null}>
+      <CalibrationScreen
+        tracker={tracker}
+        onDone={done}
+        onBack={() => goTo(useSessionStore.getState().calibrated ? 'endlessStart' : 'title')}
+      />
+    </Suspense>
+  );
 }
 
 function Screens() {
   const screen = useSessionStore((s) => s.screen);
   const face = useSessionStore((s) => s.ownFace);
-  const input = useInput();
+  const calibrated = useSessionStore((s) => s.calibrated);
+  const goTo = useSessionStore((s) => s.goTo);
+  const loaded = useInput();
+  const input = loaded === undefined ? undefined : (loaded?.input ?? null);
+  const tracker = loaded?.tracker ?? null;
+  /** The webcam setup has a face photo and a calibration; the keyboard needs neither. */
+  const setUp = !tracker || (face !== null && calibrated);
+
+  // First-time setup: face photo, then calibration. Finished steps are skipped.
+  const enterEndless = () => {
+    if (setUp) goTo('endlessStart');
+    else goTo(face ? 'calibration' : 'faceCapture');
+  };
+  // The camera stays open between the screens that use it.
+  useEffect(() => {
+    if (screen === 'title' || screen === 'results') stopCamera();
+  }, [screen]);
+
   const start = <EndlessStartScreen input={input} />;
 
   switch (screen) {
     case 'title':
-      return <TitleScreen scene={<Scene face={face} />} />;
+      return (
+        <TitleScreen
+          scene={<Scene face={face} />}
+          onEndless={input === undefined ? undefined : enterEndless}
+        />
+      );
     case 'endlessStart':
       return start;
     case 'faceCapture':
       return (
         <Suspense fallback={null}>
-          <FaceCaptureScreen preview={(captured) => <Scene face={captured} />} />
+          <FaceCaptureScreen
+            preview={(captured) => <Scene face={captured} />}
+            onDone={() => goTo(tracker && !calibrated ? 'calibration' : 'endlessStart')}
+            onBack={() => goTo(setUp ? 'endlessStart' : 'title')}
+          />
         </Suspense>
       );
     case 'practice':
       return input ? <PracticeScreen input={input} /> : start;
+    case 'calibration':
+      return tracker ? <CalibrationRoute tracker={tracker} /> : start;
     case 'match':
       // In Endless the AI's helmet wears the player's own face.
       return input ? (
-        <MatchScreen input={input} scene={<Scene face={face} drive={drive.match} />} />
+        <MatchScreen
+          input={input}
+          tracker={tracker}
+          scene={<Scene face={face} drive={drive.match} />}
+          recalibration={
+            tracker
+              ? (props) => (
+                  <Suspense fallback={null}>
+                    <CalibrationScreen tracker={tracker} {...props} />
+                  </Suspense>
+                )
+              : undefined
+          }
+        />
       ) : (
         start
       );

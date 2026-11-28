@@ -39,7 +39,11 @@ export function CameraPermissionScreen({
   cameras,
   onStart,
   onBack,
+  title = 'Your face',
+  reason = 'We use your camera to put your face on the floating helmet.',
 }: {
+  title?: string;
+  reason?: string;
   status: CameraStatus;
   cameras: MediaDeviceInfo[];
   onStart: (deviceId?: string) => void;
@@ -50,10 +54,10 @@ export function CameraPermissionScreen({
     status.problem !== 'insecure' &&
     status.problem !== 'unsupported';
   return (
-    <Page title="Your face">
+    <Page title={title}>
       {status.step === 'explain' && (
         <>
-          <p>We use your camera to put your face on the floating helmet.</p>
+          <p>{reason}</p>
           <p>The video stays on your device.</p>
           <Button onClick={() => onStart()}>Allow camera</Button>
         </>

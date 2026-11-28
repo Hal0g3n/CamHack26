@@ -94,8 +94,15 @@ function Viewfinder({
   );
 }
 
-export function FaceCaptureScreen({ preview }: { preview: (face: FaceAsset) => ReactNode }) {
-  const goTo = useSessionStore((s) => s.goTo);
+export function FaceCaptureScreen({
+  preview,
+  onDone,
+  onBack,
+}: {
+  preview: (face: FaceAsset) => ReactNode;
+  onDone: () => void;
+  onBack: () => void;
+}) {
   const setOwnFace = useSessionStore((s) => s.setOwnFace);
   const { state, cameras, start } = useCamera();
   const [captured, setCaptured] = useState<Captured | null>(null);
@@ -122,7 +129,7 @@ export function FaceCaptureScreen({ preview }: { preview: (face: FaceAsset) => R
         status={state}
         cameras={cameras}
         onStart={(id) => void start(id)}
-        onBack={() => goTo('endlessStart')}
+        onBack={onBack}
       />
     );
   }
@@ -139,7 +146,7 @@ export function FaceCaptureScreen({ preview }: { preview: (face: FaceAsset) => R
             onClick={() => {
               unsaved.current = null; // the session store owns it now
               setOwnFace(captured);
-              goTo('endlessStart');
+              onDone();
             }}
           >
             Use this face
@@ -149,7 +156,7 @@ export function FaceCaptureScreen({ preview }: { preview: (face: FaceAsset) => R
       ) : (
         <Viewfinder stream={state.stream} loaded={state.loaded} onCapture={onCapture} />
       )}
-      <Button onClick={() => goTo('endlessStart')}>Back</Button>
+      <Button onClick={onBack}>Back</Button>
     </Page>
   );
 }
