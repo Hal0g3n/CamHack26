@@ -1,0 +1,53 @@
+name: Build & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Everything below is skipped until the Vite project (package.json) exists on main.
+      - uses: actions/setup-node@v4
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        if: hashFiles('package.json') != ''
+        run: npm ci
+
+      - name: Build
+        if: hashFiles('package.json') != ''
+        # --base makes asset URLs work under https://<user>.github.io/CamHack26/
+        run: npm run build -- --base=/${{ github.event.repository.name }}/
+
+      - name: Prepare static output
+        if: hashFiles('package.json') != ''
+        run: |
+          cp dist/index.html dist/404.html   # SPA fallback for client-side routes
+          touch dist/.nojekyll               # serve files starting with _ as-is
+
+      - name: Publish to deploy branch
+        if: hashFiles('package.json') != '' && github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: deploy
+          publish_dir: ./dist
+          force_orphan: true
+          full_commit_message: "Deploy ${{ github.sha }}"
