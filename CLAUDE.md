@@ -4,11 +4,11 @@ Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackat
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code.
 
-**Status:** Phase 3, card 3.4 next (`docs/phases/phase-3.md`). Keep this line as
+**Status:** Phase 5, card 5.0 next (`docs/phases/phase-5.md`). Keep this line as
 `Phase N, card N.k next` as cards finish.
 
-**Built so far** (human checks for Phases 0 to 3 are still open, as is the reference laptop and
-browser in the Results log):
+**Built so far** (human checks for Phases 0 to 4 are still open, including card 3.4 and its playtest
+gate, which the owner deferred, and the reference laptop and browser in the Results log):
 
 - Phase 0: scaffold, lint boundaries, theme tokens and fonts, `?dev=style` page, CI checks.
 - Phase 1: engine (config, RNG, `judgeWindow`, match rules, AI), `LocalMatchHost`, round controller,
@@ -23,6 +23,9 @@ browser in the Results log):
   calibration (also shown over a paused match) and the webcam Endless flow. The 3.4 checklist is in
   `docs/IMPLEMENTATION_PLAN.md`. Nothing has been run with a camera. **The signs and element order
   in `input/webcam/pose.ts` are not verified on a real face** (card 2.4 human check): verify first.
+- Phase 4: UI kit (`ui/kit/`, gallery at `?dev=style`), Endless HUD (`ui/hud/`), restyled screens,
+  effects, synthesised sound, settings, live announcements and the AR backdrop. Checked only in
+  keyboard mode in headless Edge: not by ear, with a camera or for frame rate.
 
 ## Stack
 

@@ -442,6 +442,10 @@ these.
 | `src/input/dev/KeyboardProvider.ts` | `createKeyboardProvider({ clock, scheduler })` (dev only) | 1 |
 | `src/audio/beatScheduler.ts` | `createBeatScheduler(ctx)`, `scheduleRoundBeats(t0Ms, timing)` | 1 |
 | `src/audio/sfx.ts` | one function per sound in [UI §6](UI_AND_THEME.md#6-audio) | 1 (clicks), 4 |
+| `src/audio/audioContext.ts`, `play.ts`, `gameSounds.ts` | `getAudioContext()`, `getSfxOutput()`, `playSound(sound)`, `bindGameSounds()` | 1, 4 |
+| `src/ui/kit/*.tsx` | one component per row of [UI §3](UI_AND_THEME.md#3-ui-kit-srcuikit), plus `Page`, `MuteButton`, `LiveRegion` | 4 |
+| `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |
+| `src/scene/Effects.tsx`, `CameraShake.tsx`, `shake.ts`, `FitCamera.tsx`, `ArBackdrop.tsx` | particles, `createShake()`, camera distance for narrow views, mirrored camera video | 4 |
 | `src/stores/matchStore.ts`, `sessionStore.ts`, `settingsStore.ts` | `useMatchStore`, `useSessionStore`, `useSettingsStore` | 1 |
 | `src/scene/directionRotation.ts` | `directionToRotation(dir)`, `directionToFingerRotation(dir)` | 2 |
 | `src/scene/headAnimator.ts` | `createHeadAnimator()`: `trigger(clip, dir?)`, `update(dtMs): HeadPose` | 2 |
