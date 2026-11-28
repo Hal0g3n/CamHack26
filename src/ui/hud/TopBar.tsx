@@ -19,7 +19,7 @@ export function TopBar() {
   return (
     <header className="flex flex-col items-center gap-2 short:flex-row">
       <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 short:order-last short:w-auto short:grow">
-        <div className="flex items-center gap-2 rounded-pill bg-ink/60 px-3 py-1">
+        <div className="flex items-center gap-2 rounded-full border-3 border-ink bg-card px-3 py-1">
           <span className="font-display text-xl">YOU</span>
           <Hearts lives={lives} />
         </div>

@@ -4,7 +4,7 @@ import { DIRECTIONS } from '../../engine';
 import { Badge, RoleBadge } from '../kit/Badge';
 import { Banner } from '../kit/Banner';
 import { DirectionArrow } from '../kit/DirectionArrow';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Hearts } from '../kit/Hearts';
 import { Panel } from '../kit/Panel';
 import { Reticle } from '../kit/Reticle';
@@ -14,16 +14,18 @@ import { SpeedLines } from '../kit/SpeedLines';
 import { TempoMeter } from '../kit/TempoMeter';
 
 const COLOURS = [
-  'cyan',
-  'sky',
-  'cobalt',
-  'tangerine',
-  'tangerine-hi',
-  'magenta',
-  'lime',
-  'gold',
-  'white',
+  'cream',
+  'card',
   'ink',
+  'pop',
+  'mint',
+  'yellow',
+  'orange',
+  'sky',
+  'grape',
+  'skin',
+  'danger',
+  'white',
 ] as const;
 
 // Sizes from docs/UI_AND_THEME.md §2.
@@ -41,12 +43,12 @@ export default function StylePage() {
   const [aligned, setAligned] = useState(false);
   const lives = 3 - (n % 4);
   return (
-    <main className="min-h-dvh space-y-8 bg-cobalt p-6 font-body font-bold text-white">
+    <main className="dl-root space-y-8 p-6">
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-5">
         {COLOURS.map((name) => (
           <figure key={name}>
             <div
-              className="h-20 rounded-panel border-4 border-white"
+              className="h-20 rounded-2xl border-4 border-ink"
               style={{ background: `var(--color-${name})` }}
             />
             <figcaption className="mt-1 text-center">{name}</figcaption>
@@ -60,10 +62,7 @@ export default function StylePage() {
             <p>
               {use} ({size})
             </p>
-            <p
-              className={`${font} leading-tight ${font === 'font-display' ? 'display-outline' : ''}`}
-              style={{ fontSize: size }}
-            >
+            <p className={`${font} leading-tight`} style={{ fontSize: size }}>
               {text}
             </p>
           </div>
@@ -71,20 +70,20 @@ export default function StylePage() {
       </section>
 
       <section className="flex flex-wrap items-center gap-4">
-        <GlossButton onClick={() => setN(n + 1)}>Next state</GlossButton>
-        <GlossButton variant="primary">Primary</GlossButton>
-        <GlossButton variant="plain" size="sm">
+        <Button onClick={() => setN(n + 1)}>Next state</Button>
+        <Button variant="plain">Plain</Button>
+        <Button variant="plain" size="sm">
           Small
-        </GlossButton>
-        <GlossButton disabled>Disabled</GlossButton>
+        </Button>
+        <Button disabled>Disabled</Button>
       </section>
 
-      <Panel className="max-w-sm">A panel: Ink text on a glossy card.</Panel>
+      <Panel className="max-w-sm">A panel: ink text on a menu card.</Panel>
 
       <section className="flex flex-wrap items-center gap-6">
         <RoleBadge role={n % 2 ? 'ATTACKER' : 'DEFENDER'} />
         <RoleBadge role={n % 2 ? 'DEFENDER' : 'ATTACKER'} />
-        <Badge tone="gold">New best!</Badge>
+        <Badge tone="yellow">New best!</Badge>
         <Hearts lives={lives} />
         <ScoreCounter score={n} best={30} />
         <TempoMeter beatMs={600} pulseKey={String(n)} />
@@ -98,22 +97,22 @@ export default function StylePage() {
       </section>
 
       <section className="flex flex-wrap gap-4">
-        <Banner key={`a${n}`} tone="magenta">
+        <Banner key={`a${n}`} tone="pop">
           HIT!
         </Banner>
-        <Banner key={`b${n}`} tone="lime">
+        <Banner key={`b${n}`} tone="mint">
           SAFE!
         </Banner>
       </section>
 
       <section className="flex flex-wrap items-center gap-4">
         <button type="button" onClick={() => setAligned(!aligned)}>
-          <span className="relative block h-56 w-56 rounded-panel bg-sky">
+          <span className="relative block h-56 w-56 rounded-2xl bg-grape">
             <Reticle aligned={aligned} />
           </span>
           Toggle reticle
         </button>
-        <div className="relative h-56 w-72 overflow-hidden rounded-panel bg-sky">
+        <div className="relative h-56 w-72 overflow-hidden rounded-2xl bg-sky">
           <SpeedLines pulseKey={String(n)} />
           <p className="p-4">Speed lines pulse on “Next state”.</p>
         </div>

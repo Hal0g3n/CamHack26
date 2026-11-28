@@ -18,11 +18,11 @@ export function Hearts({ lives, total = DEFAULT_RULES.startingLives }: Props) {
             <path
               d={HEART}
               strokeWidth="2.5"
-              className={full ? 'fill-magenta stroke-ink' : 'fill-ink/40 stroke-white'}
+              className={full ? 'fill-pop stroke-ink' : 'fill-white stroke-ink'}
             />
             {!full && i < seen.before && (
               <g className="heart-fall">
-                <path d={HEART} strokeWidth="2.5" className="fill-magenta stroke-ink" />
+                <path d={HEART} strokeWidth="2.5" className="fill-pop stroke-ink" />
                 <path d="M12 5l-2.5 5 4 3-2.5 7" strokeWidth="2" className="fill-none stroke-ink" />
               </g>
             )}

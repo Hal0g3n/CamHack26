@@ -33,7 +33,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 
 - Each side starts with **3 lives**. One side is Attacker and the other Defender.
 - Both turn on the same beat. Neither sees the other's choice until both are locked.
-- The Attacker's choice is shown as a pointing finger ([UI](UI_AND_THEME.md#41-head-animations)).
+- The Attacker's choice is shown as a pointing finger ([UI](UI_AND_THEME.md#4-heads-and-the-pointing-hand)).
 
 | Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
 |---|---|---|---|---|---|
@@ -232,8 +232,8 @@ the same engine and timeline.
 
 - **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. The **score** is the
   number of `SAFE` rounds (dodges). The best score is saved on the device.
-- **Face:** the floating helmet shows **the player's own captured face**. The AI attacks with a
-  pointing finger; its head does not turn.
+- **Attacker:** the AI attacks with a 2D pointing hand. No head is shown until the 2D helmet is
+  designed (§7.1).
 - No role swaps, no round cap, no forfeits, no tells or feints.
 
 **Difficulty ramp.** With `step = floor(score / 5)`:
@@ -326,6 +326,10 @@ Do not change these without asking. They can look unusual, so they are listed on
 - Sudden-death wins report `SUDDEN_DEATH`.
 - Solo is Endless: the AI always attacks; weighted-roll prediction; ramp of prediction **and** tempo;
   no tells; the player's own face on the AI's helmet.
+- **Later the same day:** the 3D view (helmet, 3D finger, arena, AR backdrop) is removed. A 2D helmet
+  will be designed later; until then no head is shown. This replaces the helmet and head-geometry
+  entries above ([UI §4](UI_AND_THEME.md#4-heads-and-the-pointing-hand)). Every screen uses the main
+  menu's style.
 - The face photo includes hair and some background and fills the helmet opening. Online sends that
   same photo, and the sharing notice says so.
 - Attackers are shown with a pointing finger. Online, the attacker's head also turns.

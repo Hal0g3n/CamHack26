@@ -1,13 +1,13 @@
 import { useSessionStore } from '../../stores/sessionStore';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 import { ONLINE_PRIVACY } from '../privacyText';
 
 const CREDITS = [
-  ['Lilita One and Nunito fonts', 'SIL Open Font License 1.1'],
+  ['Bungee and Nunito fonts', 'SIL Open Font License 1.1'],
   ['MediaPipe Tasks Vision and the Face Landmarker model, by Google', 'Apache-2.0'],
-  ['React, three.js, React Three Fiber, drei, Zustand, PeerJS and Zod', 'MIT'],
+  ['React, Zustand, PeerJS and Zod', 'MIT'],
 ] as const;
 
 const SECTION = 'flex w-full flex-col gap-2 text-left';
@@ -17,19 +17,20 @@ export function AboutScreen() {
   return (
     <Page title="About">
       <Panel className={SECTION}>
-        <h2 className="font-display text-2xl">Your camera</h2>
+        <h2 className="dl-h2">Your camera</h2>
         <p>
           Camera video, face landmarks and head movements are processed in your browser. They are
-          never sent or recorded. Your face photo is kept in memory only, so a reload removes it.
+          never sent or recorded. Your face photo and caught pictures are saved in this browser until
+          you remove that player.
         </p>
         <p>
-          This browser stores your settings, best score and head calibration limits. There are no
+          This browser also stores player names, your settings, best score and head calibration limits. There are no
           accounts, analytics or advertising. The face tracking library tries to send usage
           statistics to Google; this site blocks that.
         </p>
       </Panel>
       <Panel className={SECTION}>
-        <h2 className="font-display text-2xl">Online play</h2>
+        <h2 className="dl-h2">Online play</h2>
         <p>{ONLINE_PRIVACY}</p>
         <p>
           Your name, if you give one, and your direction in each round also go to your opponent. The
@@ -39,7 +40,7 @@ export function AboutScreen() {
         </p>
       </Panel>
       <Panel className={SECTION}>
-        <h2 className="font-display text-2xl">Credits</h2>
+        <h2 className="dl-h2">Credits</h2>
         <ul className="list-disc pl-5">
           {CREDITS.map(([what, licence]) => (
             <li key={what}>
@@ -51,7 +52,7 @@ export function AboutScreen() {
           All art and sound in the game are original. The game&rsquo;s own code is MIT licensed.
         </p>
         <a
-          className="min-h-12 underline"
+          className="min-h-12 font-extrabold underline"
           href={`${import.meta.env.BASE_URL}third-party-licences.txt`}
           target="_blank"
           rel="noreferrer"
@@ -59,9 +60,9 @@ export function AboutScreen() {
           All third-party licences (opens in a new tab)
         </a>
       </Panel>
-      <GlossButton variant="plain" onClick={() => goTo('title')}>
+      <Button variant="plain" onClick={() => goTo('options')}>
         Back
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

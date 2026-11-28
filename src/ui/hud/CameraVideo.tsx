@@ -1,13 +1,10 @@
 // The player's own camera, mirrored, as plain video. It never leaves the device.
 import { useEffect, useRef, useState } from 'react';
-import type { DirectionInputProvider, InputHealth } from '../input/DirectionInputProvider';
-import { openCamera } from '../vision/camera';
+import type { DirectionInputProvider, InputHealth } from '../../input/DirectionInputProvider';
+import { openCamera } from '../../vision/camera';
 
-/**
- * Fills its positioned parent. It is the AR backdrop behind the transparent canvas, and the self
- * view's picture.
- */
-export function ArBackdrop({ input }: { input: DirectionInputProvider }) {
+/** The self view's picture. Fills its positioned parent. */
+export function CameraVideo({ input }: { input: DirectionInputProvider }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [health, setHealth] = useState<InputHealth>('OK');
   useEffect(() => input.onHealth(setHealth), [input]);

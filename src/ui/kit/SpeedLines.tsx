@@ -17,7 +17,7 @@ export function SpeedLines({ pulseKey }: { pulseKey: string | null }) {
       className="speed-lines pointer-events-none absolute inset-0 h-full w-full"
       aria-hidden="true"
     >
-      <path d={LINES} strokeWidth="0.6" className="fill-none stroke-white" />
+      <path d={LINES} strokeWidth="0.6" className="fill-none stroke-ink/60" />
     </svg>
   );
 }

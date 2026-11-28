@@ -15,14 +15,14 @@ export function MuteButton() {
       {suspended && !mute && (
         <button
           type="button"
-          className="min-h-12 rounded-pill border-4 border-ink bg-gold px-4 text-ink shadow-hard-sm"
+          className="dl-btn sm go"
         >
           Tap to enable sound
         </button>
       )}
       <button
         type="button"
-        className="min-h-12 min-w-12 rounded-pill border-2 border-white bg-ink px-3"
+        className="dl-btn min-w-12 px-3"
         aria-pressed={mute}
         onClick={() => setMute(!mute)}
       >

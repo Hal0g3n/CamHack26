@@ -21,7 +21,7 @@ import type { LoadedFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
 import { directionText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { DirectionArrow } from '../kit/DirectionArrow';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
@@ -51,7 +51,7 @@ function LiveArrow({ tracker }: { tracker: WebcamHeadTracker }) {
     [tracker],
   );
   return (
-    <p className="text-lime">
+    <p>
       <span className="sr-only">Detected: </span>
       <DirectionArrow ref={ref} direction={null} label="…" />
     </p>
@@ -63,7 +63,7 @@ function StepCard({ title, children }: { title: ReactNode; children?: ReactNode 
   const ref = useFocusOnMount<HTMLDivElement>();
   return (
     <Panel ref={ref} tabIndex={-1} className="flex w-full flex-col items-center gap-2">
-      <p className="font-display text-3xl">{title}</p>
+      <p className="font-display text-2xl">{title}</p>
       {children}
     </Panel>
   );
@@ -104,9 +104,9 @@ function FramingStep({
       <StepCard title="1 · Get in the frame">
         <p role="status">{hint ?? 'Looking good!'}</p>
       </StepCard>
-      <GlossButton disabled={hint !== null} onClick={onNext}>
+      <Button disabled={hint !== null} onClick={onNext}>
         Next
-      </GlossButton>
+      </Button>
     </>
   );
 }
@@ -196,7 +196,7 @@ function TurnsStep({
         </p>
       </StepCard>
       <LiveArrow tracker={tracker} />
-      <GlossButton onClick={() => forceRef.current()}>Done turning</GlossButton>
+      <Button onClick={() => forceRef.current()}>Done turning</Button>
     </>
   );
 }
@@ -259,7 +259,7 @@ function TestStep({
   return (
     <>
       <StepCard title="4 · Test it">
-        <p role="status" className="font-display text-2xl">
+        <p role="status" className="font-display text-xl">
           {target ? `Turn ${directionText(target)}` : 'Now face front and hold still'}
         </p>
         {target && <DirectionArrow direction={target} />}
@@ -269,7 +269,7 @@ function TestStep({
         {!target && <progress ref={progressRef} max={1} value={0} aria-label="Holding still" />}
       </StepCard>
       <LiveArrow tracker={tracker} />
-      <fieldset className="flex w-full flex-col gap-1 rounded-panel bg-ink/40 p-3">
+      <fieldset className="flex w-full flex-col gap-1 dl-card p-3">
         <legend>
           Retune if a direction is hard to hit (lower) or fires by itself (higher). This restarts
           the test.
@@ -282,7 +282,7 @@ function TestStep({
               <span className="w-16 text-left">{SLIDER_LABELS[direction]}</span>
               <input
                 type="range"
-                className="grow accent-tangerine"
+                className="grow"
                 min={min}
                 max={max}
                 step={0.5}
@@ -294,7 +294,7 @@ function TestStep({
           );
         })}
       </fieldset>
-      <GlossButton onClick={onFull}>Full recalibration</GlossButton>
+      <Button onClick={onFull}>Full recalibration</Button>
     </>
   );
 }
@@ -366,7 +366,7 @@ function Steps({
       <div className="relative w-full max-w-sm">
         <video
           ref={videoRef}
-          className="w-full -scale-x-100 rounded-panel border-4 border-ink"
+          className="w-full -scale-x-100 rounded-2xl border-4 border-ink shadow-hard"
           muted
           playsInline
         />
@@ -386,9 +386,9 @@ function Steps({
       {step === 'test' && (
         <TestStep tracker={tracker} onPass={handlers.passed} onFull={() => setStep('turns')} />
       )}
-      <GlossButton variant="plain" size="sm" onClick={onBack}>
+      <Button variant="plain" size="sm" onClick={onBack}>
         {backLabel}
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

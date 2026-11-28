@@ -61,9 +61,36 @@ export function composeCanonical(
   out.ctx.fillStyle = skinColour;
   out.ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
   out.ctx.drawImage(aligned.canvas, 0, 0);
+  // The corners are not kept.
+  fillOutsideCircle(out.ctx, CANONICAL_SIZE, skinColour);
 
   aligned.canvas.width = 0; // releases the pixels at once
   return { canvas: out.canvas, skinColour };
+}
+
+/** Paints everything outside the inscribed circle. The margin avoids a rim at the circle's edge. */
+function fillOutsideCircle(ctx: CanvasRenderingContext2D, size: number, colour: string) {
+  ctx.beginPath();
+  ctx.rect(0, 0, size, size);
+  ctx.arc(size / 2, size / 2, size / 2 + 2, 0, 2 * Math.PI);
+  ctx.fillStyle = colour;
+  ctx.fill('evenodd');
+}
+
+/**
+ * The face as a circular image, transparent outside, for saving and showing. WebP, or PNG where the
+ * browser cannot write WebP; both keep transparency.
+ */
+export function circularPhotoUrl(face: HTMLCanvasElement): string {
+  const size = face.width;
+  const { canvas, ctx } = createCanvas(size);
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2, 0, 2 * Math.PI);
+  ctx.clip();
+  ctx.drawImage(face, 0, 0);
+  const url = canvas.toDataURL('image/webp', 0.85);
+  canvas.width = 0;
+  return url;
 }
 
 export function createFaceAsset(opaque: HTMLCanvasElement, skinColour: string): FaceAsset {

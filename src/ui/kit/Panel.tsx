@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from 'react';
 
-/** A glossy card with Ink text. */
+/** The main menu's card (`dl-card`). */
 export function Panel({ className = '', ...props }: ComponentPropsWithRef<'div'>) {
-  return <div className={`panel p-4 ${className}`} {...props} />;
+  return <div className={`dl-card ${className}`} {...props} />;
 }

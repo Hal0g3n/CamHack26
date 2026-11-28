@@ -6,13 +6,13 @@ import { useFocusOnMount } from './useFocusOnMount';
 export function Dialog({ label, children }: { label: string; children: ReactNode }) {
   const ref = useFocusOnMount<HTMLDivElement>();
   return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/60 p-4">
+    <div className="dl-overlay">
       <Panel
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-label={label}
-        className="flex max-w-sm flex-col items-center gap-3"
+        className="flex max-w-sm flex-col items-center gap-3 text-center"
       >
         {children}
       </Panel>

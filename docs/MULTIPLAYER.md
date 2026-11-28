@@ -144,7 +144,8 @@ Sent once per room in the lobby; kept for rematches.
 
 1. Start from the **opaque** canonical canvas from `composeCanonical`
    ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): the aligned photo, including
-   hair and some background, as shown on the helmet. Nothing else from the camera leaves the device.
+   hair and some background. The corners outside the inscribed circle are
+   filled with a plain colour. Nothing else from the camera leaves the device.
    The **stock avatar** is a drawn cartoon face on a canvas of the same size.
 2. Encode **512×512 WebP** at quality 0.85. Check the resulting `blob.type`: some browsers silently
    return PNG. If it is not WebP, use JPEG.

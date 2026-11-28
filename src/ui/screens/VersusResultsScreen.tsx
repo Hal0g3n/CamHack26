@@ -1,23 +1,21 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { playSound } from '../../audio/play';
 import { loseSound, winSound } from '../../audio/sfx';
 import { useMatchStore } from '../../stores/matchStore';
 import { useOnlineStore, type ClosedReason } from '../../stores/onlineStore';
 import { matchOverText, winnerText } from '../describe';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Hearts } from '../kit/Hearts';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 import { useRivalName } from '../useRivalName';
 
 export function VersusResultsScreen({
-  scene,
   closedText,
   onRematch,
   onNewRoom,
   onExit,
 }: {
-  scene: ReactNode;
   closedText: Record<ClosedReason, string>;
   onRematch: () => void;
   onNewRoom: () => void;
@@ -39,10 +37,9 @@ export function VersusResultsScreen({
 
   return (
     <Page title={over ? winnerText(over, mySeat, rival) : 'Match over'}>
-      {scene}
       {closed && (
         <Panel role="alert" className="w-full">
-          <p className="font-display text-3xl">{closedText[closed]}</p>
+          <p className="font-display text-2xl">{closedText[closed]}</p>
         </Panel>
       )}
       <Panel className="flex w-full flex-col items-center gap-2">
@@ -57,18 +54,18 @@ export function VersusResultsScreen({
         </p>
       </Panel>
       {closed ? (
-        <GlossButton onClick={onNewRoom}>New room</GlossButton>
+        <Button onClick={onNewRoom}>New room</Button>
       ) : (
         <>
           {rivalAsked && <p role="status">{rival} wants a rematch.</p>}
-          <GlossButton disabled={asked} onClick={onRematch}>
+          <Button disabled={asked} onClick={onRematch}>
             {asked ? `Waiting for ${rival}` : 'Rematch'}
-          </GlossButton>
+          </Button>
         </>
       )}
-      <GlossButton variant="plain" onClick={onExit}>
+      <Button variant="plain" onClick={onExit}>
         Exit
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

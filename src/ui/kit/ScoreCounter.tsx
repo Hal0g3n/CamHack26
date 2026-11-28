@@ -8,7 +8,7 @@ export function ScoreCounter({ score, best }: { score: number; best: number }) {
     >
       <span className="text-3xl" aria-hidden="true">
         SCORE{' '}
-        <span key={score} className="pop inline-block text-gold">
+        <span key={score} className="pop inline-block text-pop">
           {score}
         </span>
       </span>

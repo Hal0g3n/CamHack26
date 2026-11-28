@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
+import { circularPhotoUrl } from '../face/compose';
 import { faceFromDataUrl } from '../face/fromDataUrl';
-import { stepQualityDown } from '../scene/quality';
-import { useReducedMotion } from '../scene/useReducedMotion';
+import { upgradeSquarePhotos } from '../face/upgradeSquarePhotos';
+import { stepQualityDown } from '../ui/quality';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import { useOnlineStore } from '../stores/onlineStore';
 import { currentProfile, useProfileStore } from '../stores/profileStore';
 import { useSessionStore, type Screen } from '../stores/sessionStore';
@@ -24,15 +26,13 @@ import { ScoresScreen } from '../ui/screens/ScoresScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { stopCamera } from '../vision/camera';
 import { loadInput, type LoadedInput } from './inputMode';
-import { Scene } from './Scene';
 
 const StylePage = import.meta.env.DEV ? lazy(() => import('../ui/dev/StylePage')) : null;
-const AnimPanel = import.meta.env.DEV ? lazy(() => import('../ui/dev/AnimPanel')) : null;
 const PoseOverlay = import.meta.env.DEV ? lazy(() => import('../ui/dev/PoseOverlay')) : null;
 const OnlineRoutes = lazy(() =>
   import('./OnlineRoutes').then((m) => ({ default: m.OnlineRoutes })),
 );
-// Their modules pull in three.js or the camera code.
+// Their modules pull in the camera code.
 const FaceCaptureScreen = lazy(() =>
   import('../ui/screens/FaceCaptureScreen').then((m) => ({ default: m.FaceCaptureScreen })),
 );
@@ -104,7 +104,7 @@ async function loadProfileFace(id: string) {
 function saveCapturedFace() {
   const face = useSessionStore.getState().ownFace;
   const { currentId, setPhoto } = useProfileStore.getState();
-  if (face && currentId) setPhoto(currentId, face.opaque.toDataURL('image/jpeg', 0.85));
+  if (face && currentId) setPhoto(currentId, circularPhotoUrl(face.opaque));
 }
 
 const MENU_SCREENS: readonly Screen[] = ['title', 'home', 'options', 'players', 'newPlayer', 'scores', 'results', 'versusResults'];
@@ -121,7 +121,7 @@ function Screens() {
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
-  // Slow tracking also lowers the graphics quality. The inference rate is never lowered.
+  // Slow tracking also drops the decorative effects. The inference rate is never lowered.
   useEffect(
     () =>
       loaded?.input.onHealth((health) => {
@@ -134,7 +134,9 @@ function Screens() {
 
   // The selected player's saved face becomes the session face on start-up.
   useEffect(() => {
-    if (currentId && !useSessionStore.getState().ownFace) void loadProfileFace(currentId);
+    void upgradeSquarePhotos().then(() => {
+      if (currentId && !useSessionStore.getState().ownFace) return loadProfileFace(currentId);
+    });
   }, [currentId]);
 
   // The camera stays open between the screens that use it, and closes on the menus.
@@ -235,40 +237,31 @@ function Screens() {
       return <ScoresScreen onBack={toHome} onPicked={pick} />;
     case 'about':
       return (
-        <div className="dl-legacy">
-          <AboutScreen />
-        </div>
+        <AboutScreen />
       );
     case 'faceCapture':
       return (
-        <div className="dl-legacy">
-          <Suspense fallback={null}>
-            <FaceCaptureScreen
-              preview={(captured) => <Scene face={captured} />}
-              onDone={afterPhoto}
-              onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
-            />
-          </Suspense>
-        </div>
+        <Suspense fallback={null}>
+          <FaceCaptureScreen
+            onDone={afterPhoto}
+            onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+          />
+        </Suspense>
       );
     case 'practice':
       // Its "Skip practice" button goes to endlessStart, which is the home menu.
       return input ? (
-        <div className="dl-legacy">
-          <PracticeScreen input={input} />
-        </div>
+        <PracticeScreen input={input} />
       ) : (
         <HomeScreen onPlay={undefined} onBack={toHome} onOptions={toHome} onPlayers={toHome} onScores={toHome} />
       );
     case 'calibration':
       return tracker ? (
-        <div className="dl-legacy">
-          <CalibrationRoute
-            tracker={tracker}
-            onDone={() => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : after)}
-            onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
-          />
-        </div>
+        <CalibrationRoute
+          tracker={tracker}
+          onDone={() => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : after)}
+          onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+        />
       ) : (
         <HomeScreen onPlay={() => goTo('match')} onBack={toHome} onOptions={() => goTo('options')} onPlayers={() => goTo('players')} onScores={() => goTo('scores')} />
       );
@@ -294,28 +287,18 @@ function Screens() {
       return <ResultsScreen onAgain={() => goTo('match')} onHome={toHome} />;
     case 'settings':
       return (
-        <div className="dl-legacy">
-          <SettingsScreen />
-        </div>
+        <SettingsScreen />
       );
     case 'online':
     case 'lobby':
     case 'versus':
     case 'versusResults':
-      // Online Versus keeps its own screens, on the cream ground.
       return (
-        <div className="dl-legacy">
-          <Suspense fallback={null}>
-            <OnlineRoutes loaded={loaded} />
-          </Suspense>
-        </div>
+        <Suspense fallback={null}>
+          <OnlineRoutes loaded={loaded} />
+        </Suspense>
       );
   }
-}
-
-function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
-  useInput(); // loads the stand-in face in keyboard mode
-  return <Panel face={useSessionStore((st) => st.ownFace)} />;
 }
 
 /** The title bar, floating heads and controls legend around the menus. */
@@ -327,7 +310,8 @@ function Chrome() {
   return (
     <>
       {heads && <FloatingHeads photos={photos} />}
-      {screen !== 'title' && (
+      {/* Versus fills the whole window. */}
+      {screen !== 'title' && screen !== 'versus' && (
         <header className="dl-header">
           <h1 className="dl-h1">Don&apos;t Look!</h1>
         </header>
@@ -344,11 +328,10 @@ export function App() {
 
   if (import.meta.env.DEV) {
     const page = new URLSearchParams(window.location.search).get('dev');
-    if (page === 'style' || page === 'anim' || page === 'pose') {
+    if (page === 'style' || page === 'pose') {
       return (
         <Suspense fallback={null}>
           {page === 'style' && StylePage && <StylePage />}
-          {page === 'anim' && AnimPanel && <AnimPage Panel={AnimPanel} />}
           {page === 'pose' && PoseOverlay && <PoseOverlay />}
         </Suspense>
       );

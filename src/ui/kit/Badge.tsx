@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import type { Role } from '../../engine';
 
 const TONE = {
-  tangerine: 'bg-tangerine',
-  lime: 'bg-lime',
-  gold: 'bg-gold',
-  magenta: 'bg-magenta',
+  orange: 'bg-orange',
+  mint: 'bg-mint',
+  yellow: 'bg-yellow',
+  pop: 'bg-pop',
 } as const;
 
 /** A tilted label. Give it a changing `key` to make it straighten briefly. */
@@ -20,7 +20,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`badge inline-flex items-center gap-2 rounded-pill border-4 border-ink px-4 py-1 font-display text-2xl text-ink shadow-hard-sm ${TONE[tone]}`}
+      className={`badge inline-flex items-center gap-2 rounded-full border-3 border-ink px-4 py-1 font-display text-lg text-ink shadow-hard-sm ${TONE[tone]}`}
     >
       {icon && (
         <svg viewBox="0 0 24 24" className="h-6 w-6 fill-ink" aria-hidden="true">
@@ -34,9 +34,9 @@ export function Badge({
 
 // A pointing arrow for the Attacker and a shield for the Defender.
 const ROLE = {
-  ATTACKER: { tone: 'tangerine', label: 'ATTACK!', icon: <path d="M3 9h10V4l9 8-9 8v-5H3z" /> },
+  ATTACKER: { tone: 'orange', label: 'ATTACK!', icon: <path d="M3 9h10V4l9 8-9 8v-5H3z" /> },
   DEFENDER: {
-    tone: 'lime',
+    tone: 'mint',
     label: 'DODGE!',
     icon: <path d="M12 2l9 3v6c0 5.5-3.8 9.5-9 11-5.2-1.5-9-5.5-9-11V5z" />,
   },

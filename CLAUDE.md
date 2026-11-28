@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackathon: webcam head
-tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
+tracking, a captured face photo, a 2D pointing-hand attacker (the 3D view was removed on 2026-11-28; a 2D
+helmet is to come). Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code (peer-to-peer; the host's browser referees).
 
 **Status:** Phase 6, cards 6.1 to 6.5 done; human checks and exit open (`docs/phases/phase-6.md`). Card 5.6 (a preview push) and the
@@ -37,11 +38,14 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   (`scene/quality.ts`), error flows, a build-only CSP (it blocks MediaPipe's usage log on purpose),
   the About screen, licences (`npm run licences`) and the README. Checked in headless Edge. Not
   profiled, not run on a real slow device, and not yet deployed or checked on the production URL.
+- 2026-11-28: every screen now uses the main menu's style, `src/scene/` and the three.js packages are
+  gone (this replaces the 3D items under Phases 2, 4 and 6 above), and face photos are circular.
+  Typecheck, lint and build pass; the new look has not been checked in a browser.
 
 ## Stack
 
 - React 19, TypeScript (strict), Vite, Tailwind CSS v4 (`@tailwindcss/vite`)
-- `three`, `@react-three/fiber` v9, `@react-three/drei` v10, Zustand
+- Zustand
 - `@mediapipe/tasks-vision` (Face Landmarker, self-hosted assets)
 - ESLint 9 flat config, Prettier; Zod 4; Vitest (Phase 7, optional)
 - PeerJS (WebRTC) with its public broker. There is no server of ours
@@ -105,7 +109,6 @@ Never tick them. List them under "Needs human".
 
 - **Tailwind v4:** CSS-first `@theme` in `src/styles/theme.css` with `@tailwindcss/vite`. There is no
   `tailwind.config.js` and no `@tailwind base` directive.
-- **R3F v9** needs React 19; drei v10 pairs with it. Do not copy R3F v8 examples blindly.
 - **MediaPipe:** use `@mediapipe/tasks-vision` (`FaceLandmarker`, `FilesetResolver`), not the legacy
   `@mediapipe/face_mesh` or `@mediapipe/solutions`. Verify the transformation-matrix element order.
 - **ESLint 9:** flat config (`eslint.config.js`), not `.eslintrc`.
@@ -127,11 +130,10 @@ src/net/       PeerJS wrapper, links, clock sync; dev/
 src/input/     DirectionInputProvider; webcam/ and dev/
 src/vision/    camera, MediaPipe loader, frame loop
 src/face/      capture, align, oval, compose, encode; dev/
-src/scene/     R3F helmet, finger, arena, animations, effects
 src/audio/     beat scheduler and SFX
 src/stores/    Zustand stores
 src/ui/        screens, HUD, UI kit
-src/styles/    theme.css (design tokens)
+src/styles/    theme.css (design tokens), dontlook.css (menu style)
 src/app/       shell, screen switching, lazy loading
 scripts/       cross-platform .mjs helpers for npm scripts
 public/mediapipe/  WASM (copied at build) and model
@@ -142,7 +144,7 @@ docs/phases/   task cards
 
 1. **Pure engine.** `src/engine/` has no DOM, React, Three, MediaPipe, wall clock or `Math.random`.
    Endless and the online referee share its rules.
-2. **No per-frame React state.** Inference, rendering and beats use refs, `useFrame`, buffers and
+2. **No per-frame React state.** Inference and beats use refs, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
 3. **Privacy.** Live video, landmarks and pose never leave the device or reach logs. Online sends one
    face snapshot, including hair and some background, to the opponent after notice, keeps it only in
@@ -180,8 +182,8 @@ docs/phases/   task cards
 |---|---|
 | `docs/GAME_DESIGN.md` | Rules, timing, edge cases, AI, **Open Decisions** and settled decisions |
 | `docs/TEST_VECTORS.md` | Worked examples with exact expected results |
-| `docs/UI_AND_THEME.md` | Tokens, type, components, head and finger animation, HUD, audio, accessibility |
-| `docs/ARCHITECTURE.md` | Layers, 3D and vision pipelines, state machine, types, config objects, module map |
+| `docs/UI_AND_THEME.md` | Tokens, type, components, pointing hand, HUD, audio, accessibility |
+| `docs/ARCHITECTURE.md` | Layers, presentation and vision pipelines, state machine, types, config objects, module map |
 | `docs/MULTIPLAYER.md` | Peer-to-peer decision, rooms, clock sync, messages, face transfer, disconnects |
 | `docs/IMPLEMENTATION_PLAN.md` | Phase order, card format, targets, **Results log** |
 | `docs/phases/phase-N.md` | Task cards for each phase |

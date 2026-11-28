@@ -5,8 +5,7 @@ Network protocol: [MULTIPLAYER.md](MULTIPLAYER.md).
 
 ## 1. Stack
 
-React 19, TypeScript (strict), Vite, Tailwind CSS v4 (via `@tailwindcss/vite`), `three` with
-`@react-three/fiber` v9 and `@react-three/drei` v10, Zustand 5, `@mediapipe/tasks-vision`, Zod 4
+React 19, TypeScript (strict), Vite, Tailwind CSS v4 (via `@tailwindcss/vite`), Zustand 5, `@mediapipe/tasks-vision`, Zod 4
 (protocol schemas), ESLint 9 flat config with typescript-eslint and react-hooks, Prettier,
 Fontsource fonts. Vitest is added only in Phase 7. Online play uses PeerJS (peer-to-peer); there is
 no server of ours. Confirm compatible versions when scaffolding, then pin them in the lockfile.
@@ -22,11 +21,10 @@ src/
   input/       DirectionInputProvider, SampleBuffer; webcam/ (tracker, pose, classifier, calibration); dev/
   vision/      MediaPipe loader, camera stream, frame loop
   face/        FaceSource, capture, alignment, oval, compose, encode; dev/ dummy face
-  scene/       R3F canvas, Helmet, FacePlate, PointerFinger, HeadAnimator, Arena, ArBackdrop, Effects
   audio/       AudioContext, beat scheduler, synth SFX
   stores/      Zustand: session, match, settings
-  ui/          screens/, hud/, kit/
-  styles/      theme.css
+  ui/          screens/, hud/, kit/, dl/ (menu art and effects)
+  styles/      theme.css, dontlook.css
   app/         App shell, screen switching, lazy boundaries
 scripts/       Node .mjs helpers run by npm scripts (cross-platform file work)
 public/        mediapipe/ (self-hosted WASM and model)
@@ -42,7 +40,7 @@ docs/          specs; phases/ holds the task cards
 - `protocol/` depends only on `engine/` and `zod`.
 - `match/referee.ts` imports only `engine/`, `protocol/` and the clock, and decides online results.
   Only `net/socket.ts` imports `peerjs`.
-- `scene/` and `ui/` observe stores and events. They never decide outcomes.
+- `ui/` observes stores and events. They never decide outcomes.
 - `match/` sees input only through `DirectionInputProvider`.
 - Only `app/` may import from a `dev/` folder, and only by dynamic import (§7.6).
 
@@ -51,7 +49,6 @@ docs/          specs; phases/ holds the task cards
 | Loop | Driver | Writes to | React renders |
 |---|---|---|---|
 | Inference | `requestVideoFrameCallback` (fallback `requestAnimationFrame`, skipping repeated frames) | `SampleBuffer`, provider subscribers | none per frame |
-| Render | R3F `useFrame` | Three objects through refs | none per frame |
 | Beat | AudioContext look-ahead scheduler plus `Scheduler` deadlines | phase events | only on phase changes |
 
 - Pass per-frame values through refs, mutable buffers or `store.subscribe` / `getState()`.
@@ -60,37 +57,11 @@ docs/          specs; phases/ holds the task cards
 - Phase changes are derived from timestamps (`phaseAt`, §7.3), so a late timer cannot shift the window.
 - `performance.now()` is the common client time base. Map to the audio clock with `getOutputTimestamp()`, with `currentTime` plus output latency as the fallback.
 
-## 4. 3D pipeline
+## 4. Presentation
 
-```
-<Canvas>
-  <Backdrop>        Arena | ArBackdrop (toggle)
-  <HeadRig>         position and animation transforms
-     <HelmetShell/> <OutlineHull/> <FacePlate texture/> <DizzyStars/>
-     <PointerFinger/>   shown while the head belongs to the Attacker
-  <ImpactFx/> <Lights/> <CameraShake/>
-```
-
-- **Geometry:** a procedural shell with a front opening, and a face plate cut from a subdivided ellipsoid cap. No external model is required.
-- **UV projection:** front planar projection. Each vertex gets `u = (x - minX) / width`, `v = (y - minY) / height`, computed once. Every captured face uses the same canonical layout, so one UV set fits all.
-- **Texture:** `CanvasTexture` with sRGB colour space, mipmaps and clamp-to-edge. Set `needsUpdate` only when the face changes. The material is opaque and unlit: the photo (§5.5) fills the whole plate.
-- **PointerFinger:** an original, procedural cartoon glove: rounded palm, extended index finger (capsule), curled fingers and thumb (spheres), Ink outline. It sits beside the head, at rest pointing at the viewer (+Z), and swings to the direction on reveal.
-- **HeadAnimator:** a small pure state machine (`scene/headAnimator.ts`) for the clips in [UI_AND_THEME.md](UI_AND_THEME.md#41-head-animations). It layers a base pose, additive bob and one-shot clips using damped springs; a component applies its output in `useFrame`.
-- **Mirroring:** `directionToRotation` is the only place that maps a direction to rotation. It does not know whose head it is: a direction always appears on the same side of the screen. For a head or finger facing the camera (+Z):
-
-| Direction | Head rotation | Finger rotation | On screen |
-|---|---|---|---|
-| `LEFT` | `rotation.y = -35°` | `rotation.y = -60°` | turns / points screen-left |
-| `RIGHT` | `rotation.y = +35°` | `rotation.y = +60°` | screen-right |
-| `UP` | `rotation.x = -25°` | `rotation.x = -45°` | up |
-| `DOWN` | `rotation.x = +25°` | `rotation.x = +45°` | down |
-
-- **Who moves on reveal:** Endless: the AI's finger points; its head does not turn. Versus: the
-  Attacker's head turns **and** its finger points; the Defender's head turns.
-- **AR backdrop:** a CSS-mirrored `<video>` of the existing camera stream behind a transparent canvas
-  (cheaper than a `VideoTexture`). It replaces the drawn sky, floor and rings during gameplay only, not
-  on Title, Results or photo preview. Default off; local only; not available in keyboard mode.
-- **Lifecycle:** dispose geometry, materials, textures and `ImageBitmap`s on change or unmount. Handle WebGL context loss with a reload prompt. Cap device pixel ratio at 2.
+There is no 3D view (project owner, 2026-11-28); see
+[UI_AND_THEME §4](UI_AND_THEME.md#4-heads-and-the-pointing-hand). Screens are DOM, CSS and SVG. The
+self view is a CSS-mirrored `<video>` of the shared camera stream (`ui/hud/CameraVideo.tsx`).
 
 ## 5. Vision pipeline
 
@@ -194,24 +165,27 @@ numbers are `TrackingConfig` keys (§7.2).
 1. **Viewfinder:** mirrored preview with a reticle. Enable capture when exactly one face is centred, |yaw| and |pitch| are under 8°, roll is under 12°, the eye distance is at least 90 source px, and mean brightness inside the face is acceptable (see `TrackingConfig`). The gate needs only angle **magnitudes**, so it works before the sign check in Phase 3.
 2. **Snapshot:** take the **unmirrored** raw frame and run landmarks on that exact frame.
 3. **Align:** find both eye centres. Do not rely on "left/right eye" labels: the eye with the smaller
-   x in the unmirrored frame goes to (0.37, 0.45), the other to (0.63, 0.45), on a 512×512 canvas,
-   using a similarity transform (rotate, scale, translate) that levels the eye line. The crop leaves
-   room for hair and some background. Then `fitFaceTransform` zooms about the eye midpoint: it zooms
+   x in the unmirrored frame goes to (0.34, 0.37), the other to (0.66, 0.37), on a 512×512 canvas,
+   using a similarity transform (rotate, scale, translate) that levels the eye line. The crop is
+   tight: the face fills most of the inscribed circle (the mouth lands near height 0.664). Then `fitFaceTransform` zooms about the eye midpoint: it zooms
    in as far as needed to keep the plate's ellipse (inscribed in the canvas) inside the camera frame,
-   but every face-oval point must stay inside the square inset by 4% (0.04–0.96). The oval limit
+   but every face-oval point must stay inside the square inset by 2% (0.02–0.98). The oval limit
    wins, and may mean zooming out. Warn if the nose tip is more than 0.06 from the centre line.
 4. **Oval:** `FaceLandmarker.FACE_LANDMARKS_FACE_OVAL` is a list of `{ start, end }` **edges**, not an
    ordered loop. `orderOvalLoop` builds an adjacency map, starts at any index and follows unvisited
    neighbours until it returns to the start. The oval is used only for the fit in step 3 and the skin
    colour in step 5. It does not cut out the photo.
-5. **Compose:** `composeCanonical` makes an **opaque** canvas: the whole aligned photo, with hair and
-   background, over the mean colour inside the oval. That colour shows only where the camera frame
-   ends. This canvas is the helmet texture, and the one encoded and sent online.
-6. **Texture:** the canvas becomes the `CanvasTexture`. Preview on the helmet with retake.
+5. **Compose:** `composeCanonical` makes an **opaque** canvas: the aligned photo, with some hair and
+   background, over the mean colour inside the oval. That colour shows where the camera frame ends,
+   and fills everything outside the inscribed circle (plus 2 px), so the corners are never kept.
+   This canvas is the one encoded and sent online. A saved or displayed
+   photo is `circularPhotoUrl`: the inscribed circle, transparent outside. Photos saved in the earlier
+   square layout are converted once (`face/upgradeSquarePhotos.ts`).
+6. **Preview:** the circular photo is shown flat, with retake.
 
-The **preview** is mirrored; the **texture** is not, so others see the face as it looks to them.
+The camera **preview** is mirrored; the **photo** is not, so others see the face as it looks to them.
 Encoding for network transfer is in [MULTIPLAYER.md](MULTIPLAYER.md#6-face-transfer).
-In Endless, the AI's helmet shows **the player's own** face. With no camera (dev), `DummyFaceSource`
+With no camera (dev), `DummyFaceSource`
 supplies generated faces.
 
 ## 6. State machine
@@ -319,7 +293,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
-| `QualityConfig`, `DEFAULT_QUALITY` | `src/scene/quality.ts` | Slow-device fallback | §9 |
+| `QualityConfig`, `DEFAULT_QUALITY` | `src/ui/quality.ts` | Slow-device fallback | §9 |
 
 Type every object with `readonly` fields and export the defaults with `as const satisfies`.
 
@@ -452,12 +426,9 @@ these.
 | `src/audio/audioContext.ts`, `play.ts`, `gameSounds.ts` | `getAudioContext()`, `getSfxOutput()`, `playSound(sound)`, `bindGameSounds()` | 1, 4 |
 | `src/ui/kit/*.tsx` | one component per row of [UI §3](UI_AND_THEME.md#3-ui-kit-srcuikit), plus `Page`, `MuteButton`, `LiveRegion` | 4 |
 | `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |
-| `src/scene/Effects.tsx`, `CameraShake.tsx`, `shake.ts`, `FitCamera.tsx`, `ArBackdrop.tsx` | particles, `createShake()`, camera distance for narrow views, mirrored camera video | 4 |
+| `src/ui/hud/CameraVideo.tsx` | the self view's mirrored camera video | 4 |
 | `src/stores/matchStore.ts`, `sessionStore.ts`, `settingsStore.ts` | `useMatchStore`, `useSessionStore`, `useSettingsStore` | 1 |
-| `src/scene/quality.ts`, `QualityMonitor.tsx` | `createFrameMonitor(cfg)`, `useQualityStore`, `stepQualityDown()`, `useEffectsEnabled()` | 6 |
-| `src/scene/directionRotation.ts` | `directionToRotation(dir)`, `directionToFingerRotation(dir)` | 2 |
-| `src/scene/headAnimator.ts` | `createHeadAnimator()`: `trigger(clip, dir?)`, `update(dtMs): HeadPose` | 2 |
-| `src/scene/GameCanvas.tsx`, `Helmet.tsx`, `FacePlate.tsx`, `PointerFinger.tsx`, `Arena.tsx` | components | 2 |
+| `src/ui/quality.ts`, `useReducedMotion.ts` | `useQualityStore`, `stepQualityDown()`, `useEffectsEnabled()`, `useReducedMotion()` | 6 |
 | `src/face/FaceSource.ts` | `FaceSource`, `FaceAsset` | 2 |
 | `src/face/dev/DummyFaceSource.ts` | `createDummyFaceSource()` (dev only) | 2 |
 | `src/vision/camera.ts` | `openCamera()`, `stopCamera()` | 2 |
@@ -531,22 +502,17 @@ arrives as `?room=CODE` (works under the Pages sub-path and its `404.html` fallb
 | No camera / camera in use / unplugged | Specific message; retry or reselect; void the active round |
 | Insecure context or unsupported browser | Explain before requesting the camera |
 | Model or WASM load failure | Retry; GPU to CPU fallback |
-| WebGL unavailable or context lost | Plain message and reload |
-| Part of the app cannot be downloaded (offline, or a newer release) | Plain message and reload. If it is only the 3D view, the game goes on |
+| Part of the app cannot be downloaded (offline, or a newer release) | Plain message and reload. |
 
 Performance targets are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#targets). Avoid per-frame
-allocations, use a low-cost outline and few lights, and avoid heavy post-processing. If frames drop,
-lower pixel ratio and effects before inference rate.
+allocations. If tracking slows, drop decorative effects before inference rate.
 
 **Content Security Policy:** a `<meta>` tag added to builds only (`vite.config.ts`). It allows this
 site, `'wasm-unsafe-eval'` and the PeerJS broker. It deliberately blocks the usage log that
 `@mediapipe/tasks-vision` tries to send to `odml.pa.googleapis.com`; the console shows the refusal.
 Check it with `npm run build` and `npm run preview`, not with the dev server.
 
-**Quality fallback** (settled on 2026-11-28 by the project owner; `QualityConfig`, §7.2). Each 3D
-view measures its frame times over 2 s windows, skipping its first 3 s and any frame over 250 ms (a
-hidden tab). Two windows in a row with a p95 over 22 ms step quality down once; so does each
-`LOW_FPS` input warning. Level 1 caps the device pixel ratio at 1. Level 2 also drops the arena
-sparkles, dodge sparkle, confetti, speed lines, star burst and camera shake. Dizzy stars, beat
-numerals, the edge pulse and sound stay. Quality never steps up until a reload, and the inference
-rate is never lowered.
+**Quality fallback** (`QualityConfig`, §7.2). Each `LOW_FPS` input warning steps quality down once.
+Level 2 drops the speed lines and star burst. Beat numerals, the edge pulse and sound stay. Quality
+never steps up until a reload, and the inference rate is never lowered. (The 3D frame-time monitor
+went with the 3D view on 2026-11-28.)

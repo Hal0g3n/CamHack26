@@ -14,7 +14,7 @@ export function Choice({ who, reading }: { who: string; reading: RoundReading | 
         : null;
   return (
     <div className="flex max-w-40 flex-col items-center">
-      <p className="font-display text-lg">{who}</p>
+      <p className="font-display text-base">{who}</p>
       <DirectionArrow
         direction={direction}
         size="sm"
@@ -39,8 +39,8 @@ const BROKEN_HEART =
   'M11 6C9 3 2 3 2 8.8c0 4.6 4 8.2 9 12.2l-2-6 4-3-3-3zM13 6l2 3-3 3 3 3-2 6c5-4 9-7.6 9-12.2C22 3 15 3 13 6z';
 
 const LOOK: Record<RoundOutcome['kind'], { tone: BannerTone; icon: ReactNode }> = {
-  HIT: { tone: 'magenta', icon: icon(BROKEN_HEART) },
-  SAFE: { tone: 'lime', icon: icon(STAR) },
+  HIT: { tone: 'pop', icon: icon(BROKEN_HEART) },
+  SAFE: { tone: 'mint', icon: icon(STAR) },
   FORFEIT: { tone: 'white', icon: null },
   VOID: { tone: 'white', icon: null },
 };

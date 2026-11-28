@@ -7,20 +7,14 @@ import {
   type OnlineSession,
   type RoomTarget,
 } from '../match/onlineSession';
-import { ArBackdrop } from '../scene/ArBackdrop';
-import type { GameCanvasProps } from '../scene/GameCanvas';
-import { bindVersusAnimation, playVersusEnd } from '../scene/matchAnimation';
-import { useMatchStore } from '../stores/matchStore';
 import { useOnlineStore } from '../stores/onlineStore';
 import { useSessionStore } from '../stores/sessionStore';
-import { useSettingsStore } from '../stores/settingsStore';
 import { LobbyScreen } from '../ui/screens/LobbyScreen';
 import { cleanCode, OnlineScreen } from '../ui/screens/OnlineScreen';
 import { VersusResultsScreen } from '../ui/screens/VersusResultsScreen';
 import { VersusScreen } from '../ui/screens/VersusScreen';
 import { loadOnlineDevTools, type OnlineDevTools } from './devOnline';
 import type { LoadedInput } from './inputMode';
-import { Scene } from './Scene';
 
 // Its module pulls in the camera code.
 const CalibrationScreen = lazy(() =>
@@ -76,30 +70,13 @@ function enterRoom(target: RoomTarget) {
   session.start();
 }
 
-function exitToTitle() {
+function exitToHome() {
   endSession();
-  goTo('title');
-}
-
-/** The rival's head. Its role, and so its finger, is the one you do not have. */
-function RivalScene(props: Omit<GameCanvasProps, 'face' | 'role' | 'showFinger'>) {
-  const face = useOnlineStore((s) => s.rivalFace);
-  const attacking = useMatchStore((s) => s.role === 'DEFENDER');
-  return (
-    <Scene
-      {...props}
-      className="h-full"
-      face={face}
-      role={attacking ? 'ATTACKER' : 'DEFENDER'}
-      showFinger={attacking}
-    />
-  );
+  goTo('home');
 }
 
 export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefined }) {
   const screen = useSessionStore((s) => s.screen);
-  const rivalFace = useOnlineStore((s) => s.rivalFace);
-  const arBackdrop = useSettingsStore((s) => s.arBackdrop);
   const host = session?.matchHost;
 
   if (screen === 'versus' && host && loaded) {
@@ -109,12 +86,6 @@ export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefine
         input={input}
         tracker={tracker}
         host={host}
-        scene={
-          <RivalScene
-            drive={bindVersusAnimation}
-            backdrop={arBackdrop && tracker ? <ArBackdrop input={input} /> : undefined}
-          />
-        }
         recalibration={
           tracker
             ? (props) => (
@@ -131,11 +102,10 @@ export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefine
   if (screen === 'versusResults') {
     return (
       <VersusResultsScreen
-        scene={<Scene face={rivalFace} showFinger={false} drive={playVersusEnd} />}
         closedText={CLOSED_TEXT}
         onRematch={() => session?.rematch()}
         onNewRoom={leaveRoom}
-        onExit={exitToTitle}
+        onExit={exitToHome}
       />
     );
   }
@@ -143,7 +113,6 @@ export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefine
   if (screen === 'lobby') {
     return (
       <LobbyScreen
-        preview={<Scene face={rivalFace} showFinger={false} />}
         onReady={() => session?.lobbyReady()}
         onLeave={leaveRoom}
       />

@@ -34,7 +34,7 @@ export async function encodeFace(face: HTMLCanvasElement): Promise<EncodedFace> 
 }
 
 // The patch whose mean stands in for the skin colour: around the nose in the canonical layout.
-const PATCH = { x: 0.4, y: 0.5, side: 0.2 };
+const PATCH = { x: 0.4, y: 0.42, side: 0.2 };
 
 /** Checks and decodes a received face. */
 export async function decodeFace(bytes: ArrayBuffer, meta: FaceMeta): Promise<FaceAsset> {

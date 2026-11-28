@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useReducedMotion } from '../useReducedMotion';
 
 const PROP = `<svg viewBox="0 0 80 34" aria-hidden="true"><rect x="37" y="12" width="6" height="22" rx="2" fill="#1d1a39"/><g class="blades"><ellipse cx="22" cy="12" rx="19" ry="5.5" fill="#ff4f6d" stroke="#1d1a39" stroke-width="3"/><ellipse cx="58" cy="12" rx="19" ry="5.5" fill="#2ec4b6" stroke="#1d1a39" stroke-width="3"/></g><circle cx="40" cy="12" r="6" fill="#ffd23f" stroke="#1d1a39" stroke-width="3"/></svg>`;
 
@@ -20,10 +21,10 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
  */
 export function FloatingHeads({ photos, count = 7 }: { photos: readonly string[]; count?: number }) {
   const ref = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion();
   useEffect(() => {
     const box = ref.current;
     if (!box || photos.length === 0) return;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const W = window.innerWidth;
     const H = window.innerHeight;
     const heads: Head[] = Array.from({ length: count }, (_, i) => {
@@ -75,6 +76,6 @@ export function FloatingHeads({ photos, count = 7 }: { photos: readonly string[]
       cancelAnimationFrame(raf);
       box.replaceChildren();
     };
-  }, [photos, count]);
+  }, [photos, count, still]);
   return <div ref={ref} className="dl-floaters" aria-hidden="true" />;
 }

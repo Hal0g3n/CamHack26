@@ -1,11 +1,10 @@
 // Dev-only tracker readout (?dev=pose). No calibration: angles are relative to the camera and
-// the default thresholds apply. The 3D scene runs beside it, for fps and latency checks.
+// the default thresholds apply.
 import { useEffect, useRef, useState } from 'react';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import type { InputHealth } from '../../input/DirectionInputProvider';
 import { poseFromRotation } from '../../input/webcam/pose';
 import { createWebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
-import GameCanvas from '../../scene/GameCanvas';
 import { directionText } from '../describe';
 import { CameraPermissionScreen } from '../screens/CameraPermissionScreen';
 import { useCamera } from '../useCamera';
@@ -66,16 +65,13 @@ function Readout({ stream }: { stream: MediaStream }) {
   }, [stream]);
 
   return (
-    <main className="grid min-h-dvh gap-4 bg-cobalt p-4 text-white md:grid-cols-2">
-      <div>
+    <main className="dl-root p-4">
+      <div className="mx-auto max-w-xl">
         <video ref={videoRef} className="w-full -scale-x-100" muted playsInline />
         <p ref={arrowRef} className="font-display text-5xl" />
         {/* NEEDS_CALIBRATION is expected here. */}
         <p>Health: {health}</p>
         <pre ref={textRef} className="mt-3 text-xl" />
-      </div>
-      <div className="h-96">
-        <GameCanvas face={null} />
       </div>
     </main>
   );
@@ -85,7 +81,7 @@ export default function PoseOverlay() {
   const { state, cameras, start } = useCamera();
   if (state.step === 'live') return <Readout stream={state.stream} />;
   return (
-    <div className="min-h-dvh bg-cobalt text-white">
+    <div className="dl-root">
       <CameraPermissionScreen
         status={state}
         cameras={cameras}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { GlossButton } from './GlossButton';
+import { Button } from './Button';
 
 /** A room code in large characters, with a copy button. */
 export function RoomCode({ code }: { code: string }) {
@@ -18,13 +18,13 @@ export function RoomCode({ code }: { code: string }) {
       <p
         role="img"
         aria-label={`Room code ${code.split('').join(' ')}`}
-        className="font-body text-[2.5rem] font-extrabold tracking-[0.3em] tabular-nums"
+        className="dl-card px-6 py-3 font-display text-[2.25rem] tracking-[0.3em]"
       >
         <span aria-hidden="true">{code}</span>
       </p>
-      <GlossButton variant="primary" size="sm" onClick={copy}>
+      <Button variant="plain" size="sm" onClick={copy}>
         Copy code
-      </GlossButton>
+      </Button>
       <p role="status">{message}</p>
     </div>
   );

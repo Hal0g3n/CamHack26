@@ -17,7 +17,6 @@ const APP_FOLDERS = [
   'input',
   'vision',
   'face',
-  'scene',
   'audio',
   'stores',
   'ui',

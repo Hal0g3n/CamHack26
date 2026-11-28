@@ -2,104 +2,47 @@
 
 @custom-variant short (@media (max-height: 500px));
 
+/* The main menu's palette and fonts. Raw colour values for the UI live here. */
 @theme {
   --color-*: initial;
-  --color-cyan: #00B8FF;          /* primary, gradient start */
-  --color-sky: #1E90FF;           /* primary, gradient end */
-  --color-cobalt: #0A2463;        /* depth, backgrounds */
-  --color-tangerine: #FF6B00;     /* attacker, CTA, beat tension */
-  --color-tangerine-hi: #FF8C1A;
-  --color-magenta: #FF2A6D;       /* hit, life lost, warnings */
-  --color-lime: #A3E635;          /* defender, safe */
-  --color-gold: #FFD60A;          /* dodge burst, victory */
-  --color-white: #FFFFFF;
-  --color-ink: #0F172A;           /* outlines, hard shadows, text */
+  --color-cream: #fdf3e1;         /* page ground */
+  --color-card: #fffaf0;          /* cards, pills */
+  --color-ink: #1d1a39;           /* outlines, hard shadows, text */
+  --color-pop: #ff4f6d;           /* main action, hit, warnings */
+  --color-mint: #2ec4b6;          /* defender, safe */
+  --color-yellow: #ffd23f;        /* arena, victory */
+  --color-orange: #ff9f1c;        /* attacker, beat cue */
+  --color-sky: #a9dcf7;           /* information */
+  --color-grape: #6c5ce7;         /* menu accent */
+  --color-skin: #ffcf9e;          /* the cartoon hand */
+  --color-danger: #b00020;        /* error text */
+  --color-white: #ffffff;
 
-  --font-display: "Lilita One", system-ui, sans-serif;
+  --font-display: "Bungee", Impact, sans-serif;
   --font-body: "Nunito", system-ui, sans-serif;
 
-  --radius-pill: 9999px;
-  --radius-panel: 1.5rem;
-  --shadow-hard: 0 6px 0 var(--color-ink);
-  --shadow-hard-sm: 0 3px 0 var(--color-ink);
+  --shadow-hard: 4px 4px 0 var(--color-ink);
+  --shadow-hard-sm: 3px 3px 0 var(--color-ink);
   --ease-squash: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 :root {
-  --sheen: rgba(255, 255, 255, 0.45);
-  --outline-w: 4px;
   --tilt: -4deg;
-  --dur-snap: 120ms;
   --dur-pop: 260ms;
-  --grad-primary: linear-gradient(180deg, var(--color-cyan), var(--color-sky));
-  --grad-action: linear-gradient(180deg, var(--color-tangerine-hi), var(--color-tangerine));
-  --grad-arena: radial-gradient(circle at 50% 35%, var(--color-sky), var(--color-cobalt) 70%);
 }
 
-/* UI kit (UI_AND_THEME §2, §3). Raw colour values stay above. */
 @layer base {
   :focus-visible {
-    outline: 4px solid var(--color-gold);
+    outline: 4px solid var(--color-pop);
     outline-offset: 3px;
   }
 }
 
+/* HUD cues (UI_AND_THEME §3). */
 @layer components {
   .safe-area {
     padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
       max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
-  }
-
-  .display-outline {
-    -webkit-text-stroke: 0.18em var(--color-ink);
-    paint-order: stroke fill;
-    filter: drop-shadow(0 0.08em 0 var(--color-ink));
-  }
-
-  /* Specular highlight over about the top 45%. Needs `position: relative`. */
-  .gloss::before {
-    content: "";
-    position: absolute;
-    inset: 2px 0.75rem auto;
-    height: 45%;
-    border-radius: var(--radius-pill);
-    background: linear-gradient(180deg, var(--sheen), transparent);
-    pointer-events: none;
-  }
-
-  .gloss-button {
-    position: relative;
-    border: var(--outline-w) solid var(--color-ink);
-    box-shadow: var(--shadow-hard);
-    margin-bottom: 6px;
-    transition:
-      transform var(--dur-snap) var(--ease-squash),
-      box-shadow var(--dur-snap);
-  }
-  .gloss-button:active:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: 0 2px 0 var(--color-ink);
-  }
-  .gloss-button:disabled {
-    opacity: 0.5;
-  }
-  .fill-action {
-    background: var(--grad-action);
-  }
-  .fill-primary {
-    background: var(--grad-primary);
-  }
-  .fill-plain {
-    background: var(--color-white);
-  }
-
-  .panel {
-    position: relative;
-    border: var(--outline-w) solid var(--color-ink);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-hard);
-    background: linear-gradient(180deg, var(--color-white) 60%, color-mix(in srgb, var(--color-cyan) 22%, var(--color-white)));
-    color: var(--color-ink);
   }
 
   .badge {
@@ -151,10 +94,10 @@
     animation: edge-pulse 360ms ease-out;
   }
   .edge-beat {
-    box-shadow: inset 0 0 2.5rem 0.25rem var(--color-tangerine);
+    box-shadow: inset 0 0 2.5rem 0.25rem var(--color-orange);
   }
   .edge-hit {
-    box-shadow: inset 0 0 5rem 1rem var(--color-magenta);
+    box-shadow: inset 0 0 5rem 1rem var(--color-pop);
     animation-duration: 800ms;
   }
   .star-burst {
@@ -177,9 +120,6 @@
   }
   [data-reduced-motion="true"] .edge-pulse {
     animation-name: edge-pulse-soft;
-  }
-  [data-reduced-motion="true"] .gloss-button {
-    transition: none;
   }
 }
 

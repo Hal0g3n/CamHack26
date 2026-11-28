@@ -6,6 +6,8 @@ export interface Profile {
   id: string;
   name: string;
   photo: string;
+  /** The photo is in the circular layout. Absent on photos saved as squares. */
+  circle?: boolean;
   best: number;
   plays: number;
 }
@@ -64,7 +66,7 @@ export const useProfileStore = create<ProfileStore>()(
       },
       select: (id) => set({ currentId: id }),
       setPhoto: (id, photo) =>
-        set(({ profiles }) => ({ profiles: profiles.map((p) => (p.id === id ? { ...p, photo } : p)) })),
+        set(({ profiles }) => ({ profiles: profiles.map((p) => (p.id === id ? { ...p, photo, circle: true } : p)) })),
       recordRun(score) {
         const { currentId, profiles } = get();
         const me = profiles.find((p) => p.id === currentId);

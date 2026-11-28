@@ -12,13 +12,14 @@ import { useSessionStore } from '../../stores/sessionStore';
 import { outcomeText, voidHint } from '../describe';
 import { Dialog } from '../Dialog';
 import { HealthNotice } from '../HealthNotice';
+import { Hand, type HandPose } from '../dl/Hand';
 import { ConnectionNotice } from '../hud/ConnectionNotice';
 import { Countdown } from '../hud/Countdown';
 import { BeatLines, EdgePulse } from '../hud/HudEffects';
 import { Choice, Reveal } from '../hud/Reveal';
 import { SelfView } from '../hud/SelfView';
 import { VersusTopBar } from '../hud/VersusTopBar';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { useDriftInReady } from '../useDriftInReady';
 import { useFocusOnMount } from '../useFocusOnMount';
 import { useRivalName } from '../useRivalName';
@@ -108,7 +109,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
   if (phase !== 'READY') return <Countdown beat={beat} />;
   return (
     <div className="flex flex-col items-center gap-3">
-      <p className="font-display text-3xl">Hold still, face front.</p>
+      <p className="font-display text-2xl">Hold still, face front.</p>
       {readySent && <WaitingHint rival={rival} />}
       {facePrompt && !readySent && (
         <div role="status" className="flex flex-col items-center gap-2">
@@ -117,9 +118,9 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
             After {DEFAULT_NET.readyForfeitMs / 1000} s without it, you forfeit.
           </p>
           {webcam && (
-            <GlossButton variant="primary" size="sm" onClick={onRecalibrate}>
+            <Button variant="plain" size="sm" onClick={onRecalibrate}>
               Recalibrate
-            </GlossButton>
+            </Button>
           )}
         </div>
       )}
@@ -127,18 +128,30 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
   );
 }
 
+/** The rival's cartoon hand, shown only while they attack. */
+function RivalHand() {
+  const beat = useMatchStore((s) => s.beat);
+  const role = useMatchStore((s) => s.role);
+  const result = useMatchStore((s) => s.lastResult);
+  const mySeat = useMatchStore((s) => s.mySeat);
+  if ((result?.myRole ?? role) !== 'DEFENDER') return null;
+  const reading = result?.readings[mySeat === 0 ? 1 : 0];
+  let pose: HandPose = 'fist';
+  if (reading?.kind === 'DIRECTION') pose = reading.direction;
+  else if (beat && !result) pose = 'shake';
+  return <Hand key={`${beat ?? ''}-${result ? 'r' : ''}`} pose={pose} />;
+}
+
 export function VersusScreen({
   input,
   tracker,
   host,
-  scene,
   recalibration,
   onLeave,
 }: {
   input: DirectionInputProvider;
   tracker: WebcamHeadTracker | null;
   host: MatchHost;
-  scene: ReactNode;
   /** The calibration screen, shown over the match. Absent in keyboard mode. */
   recalibration?: (props: RecalibrationProps) => ReactNode;
   /** Leaves the room, which forfeits the match. */
@@ -166,7 +179,7 @@ export function VersusScreen({
   return (
     <>
       {calibrating && recalibration && (
-        <div className="fixed inset-0 z-10 overflow-y-auto bg-cobalt">
+        <div className="dl-root fixed inset-0 z-10 overflow-y-auto pt-4">
           {recalibration({
             onDone: closeCalibration,
             onBack: closeCalibration,
@@ -184,11 +197,11 @@ export function VersusScreen({
         <div className="landscape:col-span-2">
           <VersusTopBar />
         </div>
-        <div className="relative min-h-0 flex-1 overflow-hidden landscape:row-span-2">
-          {scene}
+        <div className="dl-arena min-h-0 flex-1 landscape:row-span-2">
+          <RivalHand />
           <BeatLines />
         </div>
-        {/* A fixed height, so the 3D view does not resize during a round. */}
+        {/* A fixed height, so the arena does not resize during a round. */}
         <section className="flex h-[clamp(12rem,30dvh,15rem)] shrink-0 flex-col items-center justify-center overflow-y-auto landscape:h-auto landscape:min-h-0">
           <RoundStatus webcam={recalibration !== undefined} onRecalibrate={openCalibration} />
         </section>
@@ -199,7 +212,7 @@ export function VersusScreen({
             <SelfView input={input} />
             {/* The right-hand space is left for the mute button. */}
             <div className="flex grow flex-wrap justify-center gap-2 pr-14">
-              <GlossButton
+              <Button
                 ref={leaveButton}
                 variant="plain"
                 size="sm"
@@ -207,7 +220,7 @@ export function VersusScreen({
                 onClick={() => setLeaving(true)}
               >
                 Leave
-              </GlossButton>
+              </Button>
             </div>
           </div>
         </footer>
@@ -215,9 +228,9 @@ export function VersusScreen({
         {leaving && (
           <Dialog label="Leave the match?">
             <p>Leaving forfeits the match. It does not pause while you decide.</p>
-            <GlossButton onClick={onLeave}>Forfeit and leave</GlossButton>
-            <GlossButton
-              variant="primary"
+            <Button onClick={onLeave}>Forfeit and leave</Button>
+            <Button
+              variant="plain"
               onClick={() => {
                 setLeaving(false);
                 // The button is enabled again only after this render.
@@ -225,7 +238,7 @@ export function VersusScreen({
               }}
             >
               Keep playing
-            </GlossButton>
+            </Button>
           </Dialog>
         )}
       </main>

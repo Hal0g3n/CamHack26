@@ -1,6 +1,8 @@
-import '@fontsource/lilita-one';
+import '@fontsource/bungee';
+import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
+import '@fontsource/nunito/900.css';
 import './styles/theme.css';
 import './styles/dontlook.css';
 import { StrictMode } from 'react';
@@ -15,7 +17,7 @@ createRoot(root).render(
   <StrictMode>
     <ErrorBoundary
       fallback={
-        <div className="min-h-dvh bg-cobalt text-center font-body font-bold text-white">
+        <div className="dl-root text-center">
           <ReloadMessage text="Part of the game did not load. Check your connection, then reload." />
         </div>
       }

@@ -7,23 +7,22 @@ export function Reticle({ aligned }: { aligned: boolean }) {
       className="pointer-events-none absolute inset-0 h-full w-full"
       aria-hidden="true"
     >
-      <ellipse
+      <circle
         cx="50"
         cy="50"
-        rx="28"
-        ry="38"
+        r="38"
         fill="none"
         strokeWidth="2"
         strokeDasharray={aligned ? undefined : '6 5'}
-        className={aligned ? 'stroke-lime' : 'stroke-white'}
+        className={aligned ? 'stroke-mint' : 'stroke-white'}
       />
       <path
         d="M10 22V10H22 M78 10H90V22 M90 78V90H78 M22 90H10V78"
         fill="none"
         strokeWidth="3"
-        className={aligned ? 'stroke-lime' : 'stroke-white'}
+        className={aligned ? 'stroke-mint' : 'stroke-white'}
       />
-      {aligned && <path d="M42 88l6 6 11-12" fill="none" strokeWidth="4" className="stroke-lime" />}
+      {aligned && <path d="M42 88l6 6 11-12" fill="none" strokeWidth="4" className="stroke-mint" />}
     </svg>
   );
 }

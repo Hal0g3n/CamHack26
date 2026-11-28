@@ -15,8 +15,8 @@ function useShownLives(seat: Seat) {
 
 function Side({ name, lives }: { name: string; lives: number }) {
   return (
-    <div className="flex min-w-0 flex-col items-center rounded-2xl bg-ink/60 px-3 py-1">
-      <span className="max-w-32 truncate font-display text-xl">{name}</span>
+    <div className="flex min-w-0 flex-col items-center rounded-2xl border-3 border-ink bg-card px-3 py-1 shadow-hard-sm">
+      <span className="max-w-32 truncate font-display text-base">{name}</span>
       <Hearts lives={lives} />
     </div>
   );
@@ -37,8 +37,8 @@ export function VersusTopBar() {
       <div className="flex items-center justify-between gap-2">
         <Side name="YOU" lives={myLives} />
         <div className="text-center font-display">
-          <p className="text-2xl">Round {roundId}</p>
-          {suddenDeath && <p className="text-lg text-gold">Sudden death!</p>}
+          <p className="text-xl">Round {roundId}</p>
+          {suddenDeath && <p className="text-sm text-pop">Sudden death!</p>}
         </div>
         <Side name={rival} lives={rivalLives} />
       </div>

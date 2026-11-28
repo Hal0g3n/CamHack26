@@ -303,7 +303,7 @@ export function MatchScreen({
   return (
     <>
       {calibrating && recalibration && (
-        <div className="dl-root dl-legacy" style={{ position: 'fixed', inset: 0, zIndex: 10, overflowY: 'auto' }}>
+        <div className="dl-root" style={{ position: 'fixed', inset: 0, zIndex: 10, overflowY: 'auto' }}>
           {recalibration({
             onDone: calibrationDone,
             onBack: calibrationBack,

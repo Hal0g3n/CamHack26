@@ -1,4 +1,5 @@
 // Dev only (ARCHITECTURE §7.6). The marker must stay a load-time side effect.
+import { EYE_LEFT_X, EYE_RIGHT_X, EYE_Y, MOUTH_Y } from '../align';
 import { CANONICAL_SIZE, createCanvas, createFaceAsset } from '../compose';
 import type { FaceSource } from '../FaceSource';
 
@@ -30,26 +31,26 @@ export function createDummyFaceSource(): FaceSource {
       // Background, hair, then the head, framed like a captured photo.
       ctx.fillStyle = BACKGROUNDS[n % BACKGROUNDS.length]!;
       ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
-      ellipse(0.5, 0.43, 0.4, 0.42, HAIR);
-      ellipse(0.5, 0.545, 0.32, 0.39, skin);
+      ellipse(0.5, 0.37, 0.43, 0.38, HAIR);
+      ellipse(0.5, 0.53, 0.37, 0.45, skin);
 
       // Eyes sit where captured faces put them.
-      for (const x of [0.37, 0.63]) {
-        ellipse(x, 0.45, 0.065, 0.047, '#ffffff');
-        ellipse(x, 0.45, 0.026, 0.026, '#1b1b1b');
+      for (const x of [EYE_LEFT_X, EYE_RIGHT_X]) {
+        ellipse(x, EYE_Y, 0.075, 0.055, '#ffffff');
+        ellipse(x, EYE_Y, 0.03, 0.03, '#1b1b1b');
       }
       ctx.strokeStyle = '#5a2020';
       ctx.lineWidth = at(0.03);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(at(0.5), at(0.65), at(0.13), 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(at(0.5), at(MOUTH_Y - 0.08), at(0.15), 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
 
       // The initial also shows whether the texture is mirrored.
       ctx.fillStyle = SHIRTS[n % SHIRTS.length]!;
       ctx.font = `bold ${at(0.165)}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(INITIALS[n % INITIALS.length]!, at(0.5), at(0.36));
+      ctx.fillText(INITIALS[n % INITIALS.length]!, at(0.5), at(0.27));
       return createFaceAsset(canvas, skin);
     },
   };

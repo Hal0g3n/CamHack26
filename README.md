@@ -1,7 +1,7 @@
 # Look Away!
 
 A "Don't Look That Way" game in the browser. Your webcam reads which way you turn your head, and
-your face goes on a floating helmet. In **Endless** you dodge an AI's pointing finger. In **Online**
+your face photo becomes your player picture. In **Endless** you dodge an AI's pointing finger. In **Online**
 two players take turns to attack and dodge, joined by a room code.
 
 Camera video stays on your device. Online play sends one face snapshot, or a stock avatar, to your

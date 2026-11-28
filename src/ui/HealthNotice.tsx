@@ -7,7 +7,7 @@ import type {
 import { listCameras, openCamera, stopCamera } from '../vision/camera';
 import { FAULT_TEXT } from './cameraProblems';
 import { CameraSelect } from './kit/CameraSelect';
-import { GlossButton } from './kit/GlossButton';
+import { Button } from './kit/Button';
 
 const TEXT: Record<Exclude<InputHealth, 'OK' | 'ERROR'>, string> = {
   NO_FACE: 'No face found. Face the camera.',
@@ -40,13 +40,13 @@ function Fault({ input, fault }: { input: DirectionInputProvider; fault: InputFa
 
   return (
     <>
-      <p className="rounded-2xl border-2 border-ink bg-magenta px-3 py-1 text-ink">
+      <p className="rounded-2xl border-3 border-ink bg-pop px-3 py-1 font-extrabold text-ink">
         <span aria-hidden="true">⚠ </span>
         {FAULT_TEXT[fault].title}. {FAULT_TEXT[fault].help}
       </p>
-      <GlossButton variant="plain" size="sm" onClick={() => void input.start()}>
+      <Button variant="plain" size="sm" onClick={() => void input.start()}>
         Retry camera
-      </GlossButton>
+      </Button>
       {cameras.length > 1 && <CameraSelect cameras={cameras} onChoose={reselect} />}
     </>
   );
@@ -75,7 +75,7 @@ export function HealthNotice({
         <Fault input={input} fault={fault} />
       ) : (
         !hidden && (
-          <p className="rounded-2xl border-2 border-ink bg-magenta px-3 py-1 text-ink">
+          <p className="rounded-2xl border-3 border-ink bg-pop px-3 py-1 font-extrabold text-ink">
             <span aria-hidden="true">⚠ </span>
             {TEXT[health as keyof typeof TEXT]}
           </p>

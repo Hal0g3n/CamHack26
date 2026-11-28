@@ -22,7 +22,7 @@ export function ReloadMessage({ text }: { text: string }) {
   return (
     <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-4">
       <p>{text}</p>
-      <button type="button" className="min-h-12 underline" onClick={() => window.location.reload()}>
+      <button type="button" className="dl-btn sm" onClick={() => window.location.reload()}>
         Reload
       </button>
     </div>

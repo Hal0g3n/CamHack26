@@ -4,7 +4,7 @@ import type { DirectionInputProvider } from '../../input/DirectionInputProvider'
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import { startPractice, type PracticeView } from '../../match/practice';
 import { useSessionStore } from '../../stores/sessionStore';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { practiceText } from '../describe';
 import { HealthNotice } from '../HealthNotice';
@@ -33,18 +33,18 @@ export function PracticeScreen({ input }: { input: DirectionInputProvider }) {
 
   return (
     <Page title="Practice">
-      <p className="font-display text-3xl">Turn ON the beat!</p>
+      <p className="font-display text-2xl">Turn ON the beat!</p>
       <HealthNotice input={input} />
       <div className="flex h-60 items-center justify-center">
         <Countdown beat={view.beat} />
       </div>
       <Panel className="flex min-h-20 w-full flex-col items-center justify-center">
-        <p className="font-display text-3xl" aria-live="polite">
+        <p className="font-display text-2xl" aria-live="polite">
           {view.reading && practiceText(view.reading)}
         </p>
       </Panel>
       <SelfView input={input} />
-      <GlossButton onClick={() => goTo('endlessStart')}>Skip practice</GlossButton>
+      <Button variant="plain" onClick={() => goTo('endlessStart')}>Skip practice</Button>
     </Page>
   );
 }

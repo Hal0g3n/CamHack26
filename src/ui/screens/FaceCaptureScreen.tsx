@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CaptureRejected, createCameraFaceSource } from '../../face/cameraFaceSource';
 import type { FaceAsset } from '../../face/FaceSource';
 import { DEFAULT_TRACKING } from '../../input/webcam/config';
 import { useSessionStore } from '../../stores/sessionStore';
 import type { LoadedFaceLandmarker } from '../../vision/faceLandmarker';
 import { startFrameLoop } from '../../vision/frameLoop';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
+import { FacePhoto } from '../kit/FacePhoto';
 import { CameraPermissionScreen } from './CameraPermissionScreen';
 
 type Captured = FaceAsset & { offCentre: boolean };
@@ -74,13 +75,13 @@ function Viewfinder({
         {/* Only the preview is mirrored. The captured texture is not. */}
         <video
           ref={videoRef}
-          className="w-full -scale-x-100 rounded-panel border-4 border-ink"
+          className="w-full -scale-x-100 rounded-2xl border-4 border-ink shadow-hard"
           muted
           playsInline
         />
         <Reticle aligned={hint === null} />
         {count !== null && (
-          <p className="display-outline absolute inset-0 flex items-center justify-center font-display text-9xl">
+          <p className="absolute inset-0 flex items-center justify-center font-display text-9xl text-white [text-shadow:6px_6px_0_var(--color-ink)]">
             {count}
           </p>
         )}
@@ -89,7 +90,7 @@ function Viewfinder({
         <p role="status">{hint ?? 'Hold it there!'}</p>
       </Panel>
       {error && <p role="alert">{error}</p>}
-      <GlossButton
+      <Button
         disabled={hint !== null || count !== null}
         onClick={() => {
           setError(null);
@@ -97,17 +98,15 @@ function Viewfinder({
         }}
       >
         Take photo
-      </GlossButton>
+      </Button>
     </>
   );
 }
 
 export function FaceCaptureScreen({
-  preview,
   onDone,
   onBack,
 }: {
-  preview: (face: FaceAsset) => ReactNode;
   onDone: () => void;
   onBack: () => void;
 }) {
@@ -146,11 +145,11 @@ export function FaceCaptureScreen({
     <Page title="Your face">
       {captured ? (
         <>
-          {preview(captured)}
+          <FacePhoto face={captured} className="h-40 w-40" />
           {captured.offCentre && (
             <p role="status">Your face looks turned a little. A retake may look better.</p>
           )}
-          <GlossButton
+          <Button
             autoFocus
             onClick={() => {
               unsaved.current = null; // the session store owns it now
@@ -159,17 +158,17 @@ export function FaceCaptureScreen({
             }}
           >
             Use this face
-          </GlossButton>
-          <GlossButton variant="primary" onClick={() => hold.current(null)}>
+          </Button>
+          <Button variant="plain" onClick={() => hold.current(null)}>
             Retake
-          </GlossButton>
+          </Button>
         </>
       ) : (
         <Viewfinder stream={state.stream} loaded={state.loaded} onCapture={onCapture} />
       )}
-      <GlossButton variant="plain" size="sm" onClick={onBack}>
+      <Button variant="plain" size="sm" onClick={onBack}>
         Back
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

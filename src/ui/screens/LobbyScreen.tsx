@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react';
 import type { SeatView } from '../../protocol/messages';
 import { useOnlineStore } from '../../stores/onlineStore';
 import { ConnectionNotice } from '../hud/ConnectionNotice';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 import { RoomCode } from '../kit/RoomCode';
@@ -12,12 +11,9 @@ const status = (seat: SeatView) =>
   seat.ready ? 'Ready ✓' : seat.faceAcked ? 'Not ready yet' : 'Setting up…';
 
 export function LobbyScreen({
-  preview,
   onReady,
   onLeave,
 }: {
-  /** The opponent's head. */
-  preview: ReactNode;
   onReady: () => void;
   onLeave: () => void;
 }) {
@@ -28,10 +24,8 @@ export function LobbyScreen({
   return (
     <Page title="Lobby">
       {code && <RoomCode code={code} />}
-      {rival && rivalFace ? (
-        preview
-      ) : (
-        <p role="status" className="font-display text-2xl">
+      {!(rival && rivalFace) && (
+        <p role="status" className="font-display text-xl">
           {rival ? 'Receiving their face…' : 'Waiting for a rival. Share the code.'}
         </p>
       )}
@@ -43,13 +37,13 @@ export function LobbyScreen({
         </p>
       </Panel>
       <ConnectionNotice warnBad />
-      <GlossButton disabled={!canReady} onClick={onReady}>
+      <Button disabled={!canReady} onClick={onReady}>
         {mine?.ready ? 'Waiting for your rival' : 'Ready'}
-      </GlossButton>
+      </Button>
       <p>Keep this tab visible while you play.</p>
-      <GlossButton variant="plain" size="sm" onClick={onLeave}>
+      <Button variant="plain" size="sm" onClick={onLeave}>
         Leave
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

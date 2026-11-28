@@ -13,7 +13,7 @@ export async function faceFromDataUrl(url: string): Promise<FaceAsset> {
   ctx.drawImage(img, 0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
   // Mean colour of a patch between the eyes and mouth, as the skin tone.
   const s = Math.round(CANONICAL_SIZE * 0.1);
-  const { data } = ctx.getImageData(CANONICAL_SIZE / 2 - s / 2, CANONICAL_SIZE * 0.55, s, s);
+  const { data } = ctx.getImageData(CANONICAL_SIZE / 2 - s / 2, CANONICAL_SIZE * 0.47, s, s);
   let r = 0;
   let g = 0;
   let b = 0;
@@ -23,9 +23,14 @@ export async function faceFromDataUrl(url: string): Promise<FaceAsset> {
     b += data[i + 2]!;
   }
   const n = data.length / 4 || 1;
+  const skinColour = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
+  // The saved circle is transparent outside; the face canvas must be opaque.
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = skinColour;
+  ctx.fillRect(0, 0, CANONICAL_SIZE, CANONICAL_SIZE);
   return {
     opaque: canvas,
-    skinColour: `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`,
+    skinColour,
     dispose: () => {
       canvas.width = canvas.height = 0;
     },

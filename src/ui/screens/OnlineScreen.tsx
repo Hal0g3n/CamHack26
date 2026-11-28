@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { DEFAULT_NET } from '../../protocol/config';
 import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
-import { GlossButton } from '../kit/GlossButton';
+import { FacePhoto } from '../kit/FacePhoto';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 import { ONLINE_PRIVACY } from '../privacyText';
-
-const FIELD = 'min-h-12 rounded-pill border-4 border-ink bg-white px-4 text-ink';
 
 /** A typed or pasted room code, reduced to the characters codes use. */
 export const cleanCode = (text: string) =>
@@ -34,7 +33,8 @@ export function OnlineScreen({
   onCancel: () => void;
 }) {
   const goTo = useSessionStore((s) => s.goTo);
-  const hasPhoto = useSessionStore((s) => s.ownFace !== null);
+  const ownFace = useSessionStore((s) => s.ownFace);
+  const hasPhoto = ownFace !== null;
   const calibrated = useSessionStore((s) => s.calibrated);
   const { name, avatar, notice, connecting } = useOnlineStore();
   const [code, setCode] = useState(initialCode);
@@ -52,7 +52,7 @@ export function OnlineScreen({
     <Page title="Online">
       {notice && (
         <Panel role="alert" className="w-full">
-          <p className="font-display text-2xl">{notice}</p>
+          <p className="font-display text-xl">{notice}</p>
         </Panel>
       )}
       <Panel className="w-full text-left">
@@ -61,7 +61,7 @@ export function OnlineScreen({
       <label className="flex flex-col gap-1">
         Your name (optional)
         <input
-          className={FIELD}
+          className="dl-input"
           value={name}
           maxLength={DEFAULT_NET.nameMaxChars}
           autoComplete="off"
@@ -69,13 +69,13 @@ export function OnlineScreen({
         />
       </label>
       <fieldset className="flex flex-wrap justify-center gap-x-6">
-        <legend className="mx-auto font-display text-2xl">Your face</legend>
+        <legend className="mx-auto font-display text-xl">Your face</legend>
         {(['photo', 'stock'] as const).map((value) => (
           <label key={value} className="flex min-h-12 items-center gap-2">
             <input
               type="radio"
               name="avatar"
-              className="h-6 w-6 accent-tangerine"
+              className="h-6 w-6"
               checked={choice === value}
               onChange={() => useOnlineStore.setState({ avatar: value })}
             />
@@ -83,29 +83,30 @@ export function OnlineScreen({
           </label>
         ))}
       </fieldset>
+      {choice === 'photo' && ownFace && <FacePhoto face={ownFace} className="h-24 w-24" />}
       {choice === 'photo' && (
-        <GlossButton
-          variant="primary"
+        <Button
+          variant="plain"
           size="sm"
           disabled={connecting}
           onClick={() => goTo('faceCapture')}
         >
           {hasPhoto ? 'Retake photo' : 'Take your face photo'}
-        </GlossButton>
+        </Button>
       )}
       {needsCalibration && (
-        <GlossButton
-          variant={calibrated ? 'primary' : 'action'}
+        <Button
+          variant={calibrated ? 'plain' : 'go'}
           size="sm"
           disabled={connecting}
           onClick={() => goTo('calibration')}
         >
           {calibrated ? 'Recalibrate' : 'Calibrate'}
-        </GlossButton>
+        </Button>
       )}
-      <GlossButton disabled={!ready} onClick={onHost}>
+      <Button disabled={!ready} onClick={onHost}>
         Host a room
-      </GlossButton>
+      </Button>
       <form
         className="flex flex-wrap items-end justify-center gap-2"
         onSubmit={(e) => {
@@ -116,7 +117,7 @@ export function OnlineScreen({
         <label className="flex flex-col gap-1">
           Room code
           <input
-            className={`${FIELD} w-44 text-center text-2xl font-extrabold tracking-widest`}
+            className="dl-input w-44 text-center text-2xl tracking-widest"
             value={code}
             autoCapitalize="characters"
             autoComplete="off"
@@ -124,19 +125,19 @@ export function OnlineScreen({
             onChange={(e) => setCode(cleanCode(e.target.value))}
           />
         </label>
-        <GlossButton type="submit" disabled={!ready || !codeComplete}>
+        <Button type="submit" disabled={!ready || !codeComplete}>
           Join
-        </GlossButton>
+        </Button>
       </form>
       <p role="status">{connecting ? 'Connecting…' : ''}</p>
       {connecting ? (
-        <GlossButton variant="plain" size="sm" onClick={onCancel}>
+        <Button variant="plain" size="sm" onClick={onCancel}>
           Cancel
-        </GlossButton>
+        </Button>
       ) : (
-        <GlossButton variant="plain" size="sm" onClick={() => goTo('title')}>
+        <Button variant="plain" size="sm" onClick={() => goTo('home')}>
           Back
-        </GlossButton>
+        </Button>
       )}
     </Page>
   );

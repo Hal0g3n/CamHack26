@@ -2,7 +2,7 @@ import type { CameraProblem } from '../../vision/camera';
 import { FAULT_TEXT } from '../cameraProblems';
 import { ReloadMessage } from '../ErrorBoundary';
 import { CameraSelect } from '../kit/CameraSelect';
-import { GlossButton } from '../kit/GlossButton';
+import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
 
@@ -19,7 +19,7 @@ export function CameraPermissionScreen({
   onStart,
   onBack,
   title = 'Your face',
-  reason = 'We use your camera to put your face on the floating helmet.',
+  reason = 'We use your camera to take your face photo.',
 }: {
   title?: string;
   reason?: string;
@@ -40,7 +40,7 @@ export function CameraPermissionScreen({
             <p>{reason}</p>
             <p>The video stays on your device.</p>
           </Panel>
-          <GlossButton onClick={() => onStart()}>Allow camera</GlossButton>
+          <Button onClick={() => onStart()}>Allow camera</Button>
         </>
       )}
       {status.step === 'loading' && (
@@ -51,14 +51,14 @@ export function CameraPermissionScreen({
       )}
       {status.step === 'camera-failed' && (
         <Panel role="alert" className="w-full">
-          <p className="font-display text-3xl">{FAULT_TEXT[status.problem].title}</p>
+          <p className="font-display text-2xl">{FAULT_TEXT[status.problem].title}</p>
           <p>{FAULT_TEXT[status.problem].help}</p>
         </Panel>
       )}
       {status.step === 'model-failed' && (
         <>
           <Panel role="alert" className="w-full">
-            <p className="font-display text-3xl">{FAULT_TEXT.model.title}</p>
+            <p className="font-display text-2xl">{FAULT_TEXT.model.title}</p>
             <p>Check your connection, then retry.</p>
           </Panel>
           {/* Some browsers keep a failed download until the page is reloaded. */}
@@ -66,12 +66,12 @@ export function CameraPermissionScreen({
         </>
       )}
       {(canRetry || status.step === 'model-failed') && (
-        <GlossButton onClick={() => onStart()}>Retry</GlossButton>
+        <Button onClick={() => onStart()}>Retry</Button>
       )}
       {canRetry && cameras.length > 1 && <CameraSelect cameras={cameras} onChoose={onStart} />}
-      <GlossButton variant="plain" size="sm" onClick={onBack}>
+      <Button variant="plain" size="sm" onClick={onBack}>
         Back
-      </GlossButton>
+      </Button>
     </Page>
   );
 }

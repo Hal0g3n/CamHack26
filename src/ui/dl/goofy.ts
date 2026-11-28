@@ -1,5 +1,6 @@
 // Turns a player's face photo into a goofy "caught off guard" picture.
-// Photos are in the canonical face layout (face/align.ts): eyes at (0.37, 0.45) and (0.63, 0.45).
+// Photos are in the canonical face layout (face/align.ts).
+import { EYE_LEFT_X, EYE_RIGHT_X, EYE_Y, MOUTH_Y } from '../../face/align';
 
 const CAPTIONS = ['WAIT WHAT', 'HUH?!', 'NOOOO', "I WASN'T READY", 'BRO.', 'MY NECK!', 'RIGGED!', 'OH NO', 'WHY?!'];
 const INK = '#1d1a39';
@@ -96,11 +97,11 @@ export async function makeGoofy(photo: string): Promise<string> {
     }
   }
   const eyes = [
-    { x: 0.37 * S, y: 0.45 * S },
-    { x: 0.63 * S, y: 0.45 * S },
+    { x: EYE_LEFT_X * S, y: EYE_Y * S },
+    { x: EYE_RIGHT_X * S, y: EYE_Y * S },
   ];
-  const mouth = { x: 0.5 * S, y: 0.69 * S };
-  const er = 0.045 * S;
+  const mouth = { x: 0.5 * S, y: MOUTH_Y * S };
+  const er = 0.055 * S;
   let d = x.getImageData(0, 0, S, S);
   const googly = Math.random() < 0.35;
   if (!googly) for (const e of eyes) d = warp(d, e.x, e.y, er * rand(2.1, 2.9), 'bulge', rand(1.6, 2.7));
@@ -144,7 +145,7 @@ export async function makeGoofy(photo: string): Promise<string> {
   const q = rand(0.86, 1.16);
   o.scale(q, (1 / q) * rand(0.96, 1.08));
   o.beginPath();
-  o.roundRect(-195, -195, 390, 390, 60);
+  o.arc(0, 0, 195, 0, Math.PI * 2);
   o.save();
   o.clip();
   o.drawImage(c, -200, -200, 400, 400);
