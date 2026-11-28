@@ -74,6 +74,7 @@ work happens on `main`). Add a row when a card asks for it.
 | 2026-11-28 | 5.0 | Online hosting | The project owner chose peer-to-peer with PeerJS instead of a Cloudflare Worker ([MULTIPLAYER §1](MULTIPLAYER.md#1-decision)) | Not applicable |
 | 2026-11-28 | 5.1–5.5 | Agent checks, keyboard mode | Full matches and rematches over the public broker. One 23-round match with `?netdelay=250&jitter=50` on the guest had no voids. A closed window was noticed after 5.5–6 s. Both windows were on one machine, so this says nothing about NAT, TURN or beat skew | Headless Edge on Windows |
 | 2026-11-28 | 6.1 | Title-screen JS, `npm run build`, gzip -9 | 87.7 KB (target ≤ 200 KB): the entry chunk and its preloads. The 3D chunks (264 KB) load afterwards for the title scene; MediaPipe loads on first camera use. CSS 10.3 KB | WSL2 with Windows interop |
+| 2026-11-28 | 6.3, 6.4 | Agent checks on the production preview, fake camera | Retry recovered after blocking the model, WASM script, WASM file and MediaPipe chunk. Blocked chunks, lost or missing WebGL, denied camera and missing WebAssembly showed their messages. Under the CSP, tracking loaded, and (with calibration skipped by a temporary local patch) two windows reached round 1 online with no violations. Only the MediaPipe usage log was refused. The in-match camera-fault notice was not exercised | Headless Edge on Windows |
 
 ### Card 3.4 checklist (playtest gate)
 

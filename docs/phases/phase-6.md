@@ -27,9 +27,9 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 - **Read:** [MULTIPLAYER §1](../MULTIPLAYER.md#1-decision) (peer-to-peer; the client is on GitHub Pages).
 - **Do:**
-  - [ ] A `<meta>` CSP (Pages sets no custom headers). It must allow WASM (`'wasm-unsafe-eval'`)
+  - [x] A `<meta>` CSP (Pages sets no custom headers). It must allow WASM (`'wasm-unsafe-eval'`)
         and the PeerJS broker (`wss://0.peerjs.com`, `https://0.peerjs.com`).
-  - [ ] CI still runs typecheck, lint, build and the dev-exclusion check.
+  - [x] CI still runs typecheck, lint, build and the dev-exclusion check.
 
 ## 6.5 Release text
 

@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { DEFAULT_NET } from './config';
 import type { ClientMsg, ServerMsg } from './messages';
 
+// Zod otherwise probes for `eval`, which the Content Security Policy forbids.
+z.config({ jitless: true });
+
 const v = z.literal(1);
 const seat = z.union([z.literal(0), z.literal(1)]);
 const id = z.string().min(1).max(64);

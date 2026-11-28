@@ -538,6 +538,11 @@ Performance targets are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#targe
 allocations, use a low-cost outline and few lights, and avoid heavy post-processing. If frames drop,
 lower pixel ratio and effects before inference rate.
 
+**Content Security Policy:** a `<meta>` tag added to builds only (`vite.config.ts`). It allows this
+site, `'wasm-unsafe-eval'` and the PeerJS broker. It deliberately blocks the usage log that
+`@mediapipe/tasks-vision` tries to send to `odml.pa.googleapis.com`; the console shows the refusal.
+Check it with `npm run build` and `npm run preview`, not with the dev server.
+
 **Quality fallback** (settled on 2026-11-28 by the project owner; `QualityConfig`, §7.2). Each 3D
 view measures its frame times over 2 s windows, skipping its first 3 s and any frame over 250 ms (a
 hidden tab). Two windows in a row with a p95 over 22 ms step quality down once; so does each
