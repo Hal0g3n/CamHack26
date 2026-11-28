@@ -13,15 +13,15 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   `PointerFinger.tsx`, `directionRotation.ts`; `src/face/FaceSource.ts`;
   `src/face/dev/DummyFaceSource.ts`.
 - **Do:**
-  - [ ] Procedural shell (front opening, ear pods, antenna), inverted-hull outline, face plate from
+  - [x] Procedural shell (front opening, ear pods, antenna), inverted-hull outline, face plate from
         an ellipsoid cap with front-projection UVs computed once.
-  - [ ] `PointerFinger`: procedural glove from primitives; at rest it points at the viewer.
-  - [ ] `directionToRotation` and `directionToFingerRotation`: the table in ARCHITECTURE §4, in
+  - [x] `PointerFinger`: procedural glove from primitives; at rest it points at the viewer.
+  - [x] `directionToRotation` and `directionToFingerRotation`: the table in ARCHITECTURE §4, in
         radians, the only direction-to-rotation code in the app.
-  - [ ] `DummyFaceSource` (dev only, logs the dev marker): draws a distinct cartoon face on a 512×512
+  - [x] `DummyFaceSource` (dev only, logs the dev marker): draws a distinct cartoon face on a 512×512
         canvas per call (colour and initial vary) and returns a `FaceAsset` with a fitted oval.
-  - [ ] Lights and arena as UI §4; DPR capped at 2; dispose resources on unmount.
-  - [ ] Show the scene behind the Phase 1 match screen in keyboard mode.
+  - [x] Lights and arena as UI §4; DPR capped at 2; dispose resources on unmount.
+  - [x] Show the scene behind the Phase 1 match screen in keyboard mode.
 - **Done when:** standard checks; `npm run build` still passes the dev-exclusion check.
 - **Human check:** the head floats with a face, LEFT makes the finger point **screen-left**, and
   idle runs at 60 fps.
@@ -33,13 +33,13 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   ("Who moves on reveal").
 - **Files:** `src/scene/headAnimator.ts`, `src/scene/HeadRig.tsx`, `src/ui/dev/AnimPanel.tsx`.
 - **Do:**
-  - [ ] `createHeadAnimator()`: pure TS; `trigger(clip, dir?)`, `update(dtMs)` → pose. Base pose,
+  - [x] `createHeadAnimator()`: pure TS; `trigger(clip, dir?)`, `update(dtMs)` → pose. Base pose,
         additive bob, one-shot clips with damped springs and the durations in UI §4.1.
-  - [ ] `HeadRig` applies the pose in `useFrame` through refs (no React state per frame).
-  - [ ] Wire to match events: windup on beats; on reveal in Endless the finger plays `point` and the
+  - [x] `HeadRig` applies the pose in `useFrame` through refs (no React state per frame).
+  - [x] Wire to match events: windup on beats; on reveal in Endless the finger plays `point` and the
         head stays still; `smug` on a hit, `miss` on a dodge; `ko`/`victory` at the end.
-  - [ ] Reduced motion (from `settingsStore`): no bob, spin or overshoot (UI §7).
-  - [ ] Dev panel at `?dev=anim` (dev only) with a button per clip and direction.
+  - [x] Reduced motion (from `settingsStore`): no bob, spin or overshoot (UI §7).
+  - [x] Dev panel at `?dev=anim` (dev only) with a button per clip and direction.
 - **Done when:** standard checks.
 - **Human check:** every clip looks right in the dev panel; a keyboard-mode run animates correctly.
 - **Not in this card:** Versus head turning (Phase 5 uses `snap` on the same rig).
@@ -52,17 +52,17 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   `public/mediapipe/README.md`, `src/vision/camera.ts`, `src/vision/faceLandmarker.ts`,
   `src/vision/frameLoop.ts`, `src/ui/screens/CameraPermissionScreen.tsx`.
 - **Do:**
-  - [ ] Install `@mediapipe/tasks-vision` (not the legacy `@mediapipe/face_mesh`). Check its current
+  - [x] Install `@mediapipe/tasks-vision` (not the legacy `@mediapipe/face_mesh`). Check its current
         docs for `FilesetResolver.forVisionTasks` and `FaceLandmarker.createFromOptions`.
-  - [ ] `copy-mediapipe.mjs` copies the package's `wasm/` folder to `public/mediapipe/wasm/`; wire it
+  - [x] `copy-mediapipe.mjs` copies the package's `wasm/` folder to `public/mediapipe/wasm/`; wire it
         as `predev` and `prebuild`.
-  - [ ] Download `face_landmarker.task` from the URL in the current MediaPipe Face Landmarker docs;
+  - [x] Download `face_landmarker.task` from the URL in the current MediaPipe Face Landmarker docs;
         record the URL, version and licence in `public/mediapipe/README.md`.
-  - [ ] All asset URLs from `import.meta.env.BASE_URL`.
-  - [ ] `loadFaceLandmarker`: lazy, GPU delegate with CPU fallback, options from §5.1.
-  - [ ] `openCamera` / `stopCamera` with the constraints in §5.1; the permission screen covers every
+  - [x] All asset URLs from `import.meta.env.BASE_URL`.
+  - [x] `loadFaceLandmarker`: lazy, GPU delegate with CPU fallback, options from §5.1.
+  - [x] `openCamera` / `stopCamera` with the constraints in §5.1; the permission screen covers every
         row of §9 that concerns the camera.
-  - [ ] `startFrameLoop(video, onFrame)`: `requestVideoFrameCallback` with `captureTime`, the
+  - [x] `startFrameLoop(video, onFrame)`: `requestVideoFrameCallback` with `captureTime`, the
         `requestAnimationFrame` fallback skipping repeated frames, and strictly increasing
         timestamps to `detectForVideo`.
 - **Done when:** standard checks; `npm run build` copies the WASM into `dist/`.
@@ -75,8 +75,8 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 - **Read:** [ARCHITECTURE §5.3](../ARCHITECTURE.md#53-head-pose-and-classification) steps 1–4.
 - **Files:** `src/input/webcam/pose.ts`, `src/ui/dev/PoseOverlay.tsx`.
 - **Do:**
-  - [ ] `matrixToRotation(data)` and `poseFromRotation(R, Rneutral)` → `{ yawDeg, pitchDeg, rollDeg }`.
-  - [ ] Dev overlay (dev only) showing yaw, pitch, roll and inference fps.
+  - [x] `matrixToRotation(data)` and `poseFromRotation(R, Rneutral)` → `{ yawDeg, pitchDeg, rollDeg }`.
+  - [x] Dev overlay (dev only) showing yaw, pitch, roll and inference fps.
 - **Done when:** standard checks.
 - **Human check:** turning right gives positive yaw and looking up gives positive pitch. If not, fix
   the element order or the sign in the adapter only, and note which in the Results log.
@@ -89,10 +89,10 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 - **Files:** `src/face/align.ts`, `src/face/oval.ts`, `src/face/compose.ts`,
   `src/face/cameraFaceSource.ts`, `src/ui/screens/FaceCaptureScreen.tsx`.
 - **Do:**
-  - [ ] Mirrored viewfinder with reticle and the gates (angle magnitudes only).
-  - [ ] Snapshot the unmirrored frame; align; `orderOvalLoop`; `composeCanonical`; `applyOvalAlpha`.
-  - [ ] Show the face on the helmet with retake; in Endless the AI helmet uses this face.
-  - [ ] Retakes dispose the old texture and `ImageBitmap`s.
+  - [x] Mirrored viewfinder with reticle and the gates (angle magnitudes only).
+  - [x] Snapshot the unmirrored frame; align; `orderOvalLoop`; `composeCanonical`; `applyOvalAlpha`.
+  - [x] Show the face on the helmet with retake; in Endless the AI helmet uses this face.
+  - [x] Retakes dispose the old texture and `ImageBitmap`s.
 - **Done when:** standard checks.
 - **Human check:** several faces, with glasses, tilt and uneven light, fit the plate without manual
   adjustment. Hold up text to confirm the texture is not mirrored. No background shows. Twenty
@@ -101,6 +101,6 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 ## Phase 2 exit
 
-- [ ] All cards done; standard checks pass.
+- [x] All cards done; standard checks pass.
 - [ ] Human: the checks in 2.1, 2.5 and 60 fps with idle animation.
-- [ ] Update the CLAUDE.md Status line and Open Decision 9 if the head geometry changed.
+- [x] Update the CLAUDE.md Status line and Open Decision 9 if the head geometry changed.

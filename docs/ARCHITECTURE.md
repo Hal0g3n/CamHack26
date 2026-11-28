@@ -308,7 +308,8 @@ Type every object with `readonly` fields and export the defaults with `as const 
 | `neutralHoldMs` / `neutralSpreadMaxDeg` | 1500 / 2 |
 | `driftMaxDeg` | 5 |
 | `oneEuro` | `{ minCutoff: 1.0, beta: 0.05, dCutoff: 1.0 }`: starting values; tune with the dev overlay |
-| `captureGate` | `{ maxYawDeg: 8, maxPitchDeg: 8, maxRollDeg: 12, minEyeDistancePx: 90, minMeanLuma: 60 }` (`minMeanLuma` is a starting value, 0–255) |
+| `captureGate` | `{ maxYawDeg: 8, maxPitchDeg: 8, maxRollDeg: 12, minEyeDistancePx: 90, minMeanLuma: 60, maxCentreOffset: 0.15 }` (`minMeanLuma` is a starting value, 0–255; `maxCentreOffset`: eye midpoint from the frame centre, per axis, as a frame fraction) |
+| `captureCountMs` | 700 (each count of the 3-2-1 snap) |
 | `testHoldStillMs` | 5000 |
 
 ### 7.3 Input, host and round lifecycle
@@ -418,7 +419,7 @@ these.
 | `src/face/FaceSource.ts` | `FaceSource`, `FaceAsset` | 2 |
 | `src/face/dev/DummyFaceSource.ts` | `createDummyFaceSource()` (dev only) | 2 |
 | `src/vision/camera.ts` | `openCamera()`, `stopCamera()` | 2 |
-| `src/vision/faceLandmarker.ts` | `loadFaceLandmarker(): Promise<FaceLandmarker>` (lazy, GPU→CPU) | 2 |
+| `src/vision/faceLandmarker.ts` | `loadFaceLandmarker(): Promise<LoadedFaceLandmarker>` (landmarker and connection lists; lazy, GPU→CPU) | 2 |
 | `src/vision/frameLoop.ts` | `startFrameLoop(video, onFrame): () => void` | 2 |
 | `src/input/webcam/pose.ts` | `matrixToRotation(data)`, `poseFromRotation(R, Rneutral): { yawDeg, pitchDeg, rollDeg }` | 2 |
 | `src/face/align.ts`, `oval.ts`, `compose.ts` | `eyeAlignTransform()`, `fitOvalTransform()`, `orderOvalLoop(edges)`, `composeCanonical()`, `applyOvalAlpha()` | 2 |

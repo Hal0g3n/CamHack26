@@ -4,10 +4,10 @@ Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackat
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code.
 
-**Status:** Phase 2, card 2.1 next (`docs/phases/phase-2.md`). Keep this line as
+**Status:** Phase 3, card 3.1 next (`docs/phases/phase-3.md`). Keep this line as
 `Phase N, card N.k next` as cards finish.
 
-**Built so far** (human checks for Phases 0 and 1 are still open, as is the reference laptop and
+**Built so far** (human checks for Phases 0 to 2 are still open, as is the reference laptop and
 browser in the Results log):
 
 - Phase 0: scaffold, lint boundaries, theme tokens and fonts, `?dev=style` page, CI checks.
@@ -15,7 +15,12 @@ browser in the Results log):
   stores, keyboard input, beat clicks, plain Endless screens and practice, and the dev-code
   exclusion check (`postbuild`). The shared `readRound` contract is in `src/input/readRound.ts`;
   the webcam tracker should reuse it. The Phase 0 cube is now `src/scene/PlaceholderCube.tsx`,
-  lazy-loaded. There are no committed tests (Phase 7).
+  lazy-loaded (replaced in Phase 2). There are no committed tests (Phase 7).
+- Phase 2: lazy 3D scene (`scene/GameCanvas.tsx`) with helmet, face plate, pointing finger, arena and
+  `HeadAnimator`; dev pages `?dev=anim` and `?dev=pose`; self-hosted MediaPipe (`vision/`,
+  `public/mediapipe/`); webcam face capture (`face/`, `FaceCaptureScreen`). `TrackingConfig` already
+  exists in `input/webcam/config.ts`. **The signs and element order in `input/webcam/pose.ts` are not
+  verified on a real face** (card 2.4 human check): verify before relying on them in Phase 3.
 
 ## Stack
 
