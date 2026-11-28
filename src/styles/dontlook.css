@@ -144,9 +144,13 @@
 .dl-chant.pop { animation: dl-pop 0.22s ease-out; }
 @keyframes dl-pop { 0% { transform: scale(1.5) rotate(-6deg); } 100% { transform: scale(1); } }
 .dl-hint { font-weight: 900; font-size: clamp(16px, 2.4vw, 20px); max-width: 34ch; }
-.dl-hand { width: clamp(170px, 30vw, 280px); transition: transform 0.12s ease-out; }
-.dl-hand .finger { transform-origin: 95px 56px; transform: scaleX(0); transition: transform 0.08s; }
-.dl-hand.point .finger { transform: scaleX(1); }
+/* The hand remounts on every beat and on reveal, so the point uses keyframes (they play on mount), not transitions. */
+.dl-hand { width: clamp(170px, 30vw, 280px); }
+.dl-hand .finger { transform-box: view-box; transform-origin: 95px 56px; transform: scaleX(0); }
+.dl-hand.point .finger { transform: scaleX(1); animation: dl-finger 0.16s ease-out; }
+@keyframes dl-finger { from { transform: scaleX(0); } }
+.dl-hand.point .body { animation: dl-jab 0.22s ease-out; }
+@keyframes dl-jab { 0% { transform: translateX(-16px); } 55% { transform: translateX(10px); } 100% { transform: none; } }
 .dl-hand.shake { animation: dl-shake 0.25s ease-in-out; }
 @keyframes dl-shake { 0%, 100% { rotate: 0deg; } 30% { rotate: -14deg; } 70% { rotate: 10deg; } }
 .dl-hand.d-LEFT { transform: scaleX(-1); }
