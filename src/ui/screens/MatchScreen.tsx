@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { scheduleRoundBeats } from '../../audio/beatScheduler';
+import { DEFAULT_RULES } from '../../engine';
+import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
+import { performanceClock, timeoutScheduler } from '../../match/clock';
+import { createLocalMatchHost } from '../../match/LocalMatchHost';
+import type { MatchHost } from '../../match/MatchHost';
+import { createRoundController } from '../../match/roundController';
+import { useMatchStore } from '../../stores/matchStore';
+import { useSessionStore } from '../../stores/sessionStore';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { outcomeText, readingText } from '../describe';
+import { Button } from '../kit/Button';
+
+/** Creates the host and controller for one run. */
+function useEndlessRun(input: DirectionInputProvider): RefObject<MatchHost | null> {
+  const hostRef = useRef<MatchHost | null>(null);
+  const goTo = useSessionStore((s) => s.goTo);
+  useEffect(() => {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
+    const newHost = createLocalMatchHost({ seed, clock: performanceClock });
+    const controller = createRoundController({
+      host: newHost,
+      input,
+      clock: performanceClock,
+      scheduler: timeoutScheduler,
+      audio: { scheduleRoundBeats },
+    });
+    controller.start();
+    // Subscribed after the controller, whose start() resets the match store.
+    const offBest = newHost.subscribe((e) => {
+      if (e.type !== 'MATCH_OVER') return;
+      const newBest = useSettingsStore.getState().recordScore(e.state.score);
+      useMatchStore.setState({ newBest });
+    });
+    // Subscribed after start(), so a finished earlier run in the store cannot end this one.
+    const offOver = useMatchStore.subscribe((s) => {
+      if (s.phase === 'MATCH_OVER') goTo('results');
+    });
+    void input.start();
+    hostRef.current = newHost;
+    return () => {
+      offOver();
+      offBest();
+      controller.stop();
+      input.stop();
+    };
+  }, [input, goTo]);
+  return hostRef;
+}
+
+const hearts = (lives: number) =>
+  '♥'.repeat(lives) + '♡'.repeat(Math.max(0, DEFAULT_RULES.startingLives - lives));
+
+function Hud() {
+  const lives = useMatchStore((s) => s.lives[0]);
+  const score = useMatchStore((s) => s.score);
+  const beatMs = useMatchStore((s) => s.beatMs);
+  const best = useSettingsStore((s) => s.bestScore);
+  return (
+    <header className="flex w-full flex-wrap justify-between gap-2 text-xl">
+      <p aria-label={`${lives} lives`}>You {hearts(lives)}</p>
+      <p>
+        Score {score} · Best {Math.max(best, score)}
+      </p>
+      <p>♩ {Math.round(60000 / beatMs)} BPM</p>
+    </header>
+  );
+}
+
+function RoundStatus() {
+  const phase = useMatchStore((s) => s.phase);
+  const beat = useMatchStore((s) => s.beat);
+  const facePrompt = useMatchStore((s) => s.facePrompt);
+  const ownReading = useMatchStore((s) => s.ownReading);
+  const result = useMatchStore((s) => s.lastResult);
+  return (
+    <section className="flex flex-col items-center gap-2">
+      <p className="text-sm">Phase: {phase}</p>
+      <p className="font-display text-3xl text-lime">🛡 DODGE!</p>
+      <p className="min-h-24 font-display text-7xl">{beat}</p>
+      {phase === 'READY' && <p>Hold still, face front.</p>}
+      {facePrompt && <p role="status">Face front (release the arrow keys) to start.</p>}
+      {!result && ownReading && <p>You: {readingText(ownReading)}</p>}
+      <div className="min-h-20 text-xl" aria-live="polite">
+        {result && (
+          <>
+            <p>
+              You: {readingText(result.readings[0])} · AI: {readingText(result.readings[1])}
+            </p>
+            <p className="font-display text-3xl">{outcomeText(result.outcome)}</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MatchScreen({ input, placeholder }: { input: DirectionInputProvider; placeholder: ReactNode }) {
+  const host = useEndlessRun(input);
+  const phase = useMatchStore((s) => s.phase);
+  const pauseReason = useMatchStore((s) => s.pauseReason);
+  const [leaving, setLeaving] = useState(false);
+
+  const resume = () => {
+    setLeaving(false);
+    host.current?.resume();
+  };
+
+  return (
+    <main className="mx-auto flex max-w-xl flex-col items-center gap-4 p-4 text-center">
+      <Hud />
+      {placeholder}
+      <RoundStatus />
+      {leaving ? (
+        <div role="group" aria-label="Leave the run?" className="flex flex-col items-center gap-2">
+          <p>End this run? Your score counts.</p>
+          <Button onClick={() => host.current?.leave()}>End run</Button>
+          <Button onClick={resume}>Keep playing</Button>
+        </div>
+      ) : phase === 'PAUSED' ? (
+        <div className="flex flex-col items-center gap-2">
+          <p role="status">
+            {pauseReason === 'RECALIBRATE'
+              ? 'Paused: too many void rounds in a row. Recalibrate, then resume.'
+              : 'Paused'}
+          </p>
+          <Button onClick={resume}>Resume</Button>
+          <Button onClick={() => setLeaving(true)}>Leave</Button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <Button onClick={() => host.current?.pause()}>Pause</Button>
+          <Button
+            onClick={() => {
+              host.current?.pause();
+              setLeaving(true);
+            }}
+          >
+            Leave
+          </Button>
+        </div>
+      )}
+    </main>
+  );
+}
