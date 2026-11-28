@@ -25,11 +25,10 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 ## 6.4 Production config
 
-- **Read:** [MULTIPLAYER §1](../MULTIPLAYER.md#1-decision) (the hosting decision from 5.0).
+- **Read:** [MULTIPLAYER §1](../MULTIPLAYER.md#1-decision) (peer-to-peer; the client is on GitHub Pages).
 - **Do:**
-  - [ ] Security headers, or a `<meta>` CSP if hosted on Pages. The CSP must allow WASM
-        (`'wasm-unsafe-eval'`) and the room host.
-  - [ ] Durable Object migration, static assets and size limits, as the chosen hosting needs.
+  - [ ] A `<meta>` CSP (Pages sets no custom headers). It must allow WASM (`'wasm-unsafe-eval'`)
+        and the PeerJS broker (`wss://0.peerjs.com`, `https://0.peerjs.com`).
   - [ ] CI still runs typecheck, lint, build and the dev-exclusion check.
 
 ## 6.5 Release text

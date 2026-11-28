@@ -141,9 +141,10 @@ are no tells or feints.
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, preview on the helmet, retake |
 | Calibration | Step cards with arrows, live direction indicator, test step, practice beats |
 | Endless start | "Start run" button, best score, one-line rules ("Dodge the finger! Turn ON the beat.") |
-| Lobby | Host or join, room code, both players' status, opponent head preview, face-sharing notice |
+| Online | Face-sharing notice, optional name, "My photo" or "Stock avatar", calibration if needed, then Host or Join by code |
+| Lobby | Room code, both players' status, opponent head preview, connection warning, Ready, Leave |
 | Match | See below |
-| Results | Endless: score, best score, "New best!" when beaten, play again and exit. The AI plays its victory loop; a new best adds the win fanfare, gold confetti and a star burst, otherwise the lose motif plays with no confetti. Versus: winner, lives, short round recap, rematch and exit |
+| Results | Endless: score, best score, "New best!" when beaten, play again and exit. The AI plays its victory loop; a new best adds the win fanfare, gold confetti and a star burst, otherwise the lose motif plays with no confetti. Versus: winner and why, lives, rematch and exit |
 
 **Endless HUD:**
 
@@ -177,7 +178,7 @@ are no tells or feints.
 - The self view is small and mirrored, and shows tracking health.
 - During countdown, hide the live direction arrow if playtests show that it distracts.
 - Reveal shows both chosen directions as arrows with names ("You: ← LEFT"), then the outcome and any `NEUTRAL` or void reason.
-- Pause applies to Endless only. Online shows "Leave" and a reconnect overlay with a grace countdown.
+- Pause applies to Endless only. Online shows "Leave" (confirmed, as it forfeits). There is no reconnect overlay.
 - Layout must work in landscape and portrait, with controls inside safe areas.
 
 ## 6. Audio
@@ -198,7 +199,6 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 | Dizzy | Wobbly vibrato |
 | Win / lose | Major fanfare / descending motif |
 | Button | Bubble pop |
-| Countdown for reconnect | Quiet tick |
 
 - Create or resume the `AudioContext` on a user gesture. If it becomes suspended, show "Tap to enable sound".
 - Schedule beats ahead on the audio clock, never with `setTimeout` alone.

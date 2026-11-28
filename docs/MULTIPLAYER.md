@@ -4,91 +4,87 @@ Online 1v1 (Versus mode) between two browsers using a room code. Rules: [GAME_DE
 Client interfaces and engine types: [ARCHITECTURE.md](ARCHITECTURE.md#7-interfaces). All numbers
 here live in `NetConfig` (§10).
 
-Nothing in this file is built before Phase 5. Phase 5 starts with task 5.0: check the current
-Cloudflare and `partyserver` docs, then settle the hosting decision below **with the user**.
-
 ## 1. Decision
 
-**Referee (decided):** an authoritative Cloudflare Worker with one SQLite-backed Durable Object per
-room, using `partyserver` on the server and `partysocket` on the client. This is the PartyKit
-programming model running directly on Workers.
+**Peer-to-peer with PeerJS** (chosen by the project owner on 2026-11-28, replacing an earlier plan
+for a Cloudflare Worker referee). There is no server of ours. The client stays on GitHub Pages, and
+the **host's browser referees** with the shared engine.
 
-| Criterion | PeerJS (WebRTC) | **Workers + Durable Object** | Node WebSocket server |
-|---|---|---|---|
-| Cost and hosting | Free public broker has no guarantees; reliable relay needs TURN | Serverless, free-tier friendly | Always-on host, or free hosts that sleep |
-| NAT and firewalls | Direct links can fail on campus, mobile or corporate networks without TURN | WSS on 443; no NAT traversal | Same as Workers |
-| Fairness | A host peer is also referee; or needs commit–reveal | Neutral referee; hides commits until both arrive | Neutral referee |
-| Latency | Often lowest when direct | Via Cloudflare; the room has one location | Depends on region |
-| Operations | Broker, TURN and host migration | Little | Patching, TLS, scaling |
+- PeerJS's free public broker introduces the two browsers. Match data then goes over a WebRTC data
+  channel, directly or through a TURN relay.
+- **The host is trusted.** The normal game never shows the host the guest's reading early, but a
+  modified host could cheat. There is no commit–reveal. This is accepted for casual play with people
+  you know.
+- **There is no reconnect.** A dropped connection ends the match (§8).
 
-PeerJS's lower latency matters little here: windows are judged on each player's own capture
-timestamps, so network delay only affects when the result is revealed.
+**Checked in task 5.0** (PeerJS 1.5.5: its documentation and installed source):
 
-**Hosting of the client (open, [Open Decision 12](GAME_DESIGN.md#7-open-decisions)):** the client is
-currently built by `.github/workflows/deploy.yml` and published to GitHub Pages under
-`/<repo-name>/`. Choose one option in task 5.0, with the user:
-
-| | A: Pages + separate Worker | B: everything on Cloudflare |
-|---|---|---|
-| Client | GitHub Pages (as now) | Worker static assets |
-| Rooms | Worker on `*.workers.dev` (or a custom domain) | Same Worker, same origin |
-| Client config | `VITE_PARTY_HOST` names the Worker host | Relative URLs |
-| Cross-origin | WebSockets have no CORS, but `POST /api/rooms` needs CORS headers for the Pages origin; `Origin` allowlist includes the Pages origin | None |
-| CSP | `<meta>` tag only (Pages sets no custom headers) | Real response headers |
-| Deploys | CI for Pages + `wrangler deploy` for the Worker | `wrangler deploy` only; retire or change the Pages workflow; base path becomes `/` |
-
-Until this is decided, write client code that works with both: take the room host from
-`VITE_PARTY_HOST` with the current origin as the fallback, and build asset URLs from `BASE_URL`.
-
-**Verify in task 5.0, before coding:** current free-plan Durable Object limits and billing, the
-WebSocket hibernation API, current `partyserver` / `partysocket` setup (including the URL pattern in
-§3), Wrangler config format and Durable Object migrations, and per-IP rate limiting options
-([Open Decision 13](GAME_DESIGN.md#7-open-decisions)). These come from background knowledge and have
-not been checked against live documentation. Note the findings in this file.
+- The built-in ICE servers are Google's STUN server and PeerJS's own TURN relays
+  (`eu-0` and `us-0.turn.peerjs.com:3478`). The documentation lists only STUN; the source has both.
+  The game uses these defaults.
+- The documentation promises no uptime or limits for the public broker or relays. Some campus or
+  work networks may still block a connection. **Test on the network you will use.**
+- The default `binary` serialisation splits messages over 16,300 bytes into chunks, so the face fits.
+  `json` serialisation does not, so it is not used.
+- A peer ID that is taken gives `unavailable-id`; an unknown one gives `peer-unavailable`.
 
 ## 2. Topology
 
 ```
-Browser A ──WSS──┐
-                 ├── Worker ── MatchRoom DO (one per room code)
-Browser B ──WSS──┘
-  webcam and pose stay local        referee: shared engine + protocol
-  client served by Pages (A) or by the same Worker (B)
+ Host browser                                          Guest browser
+ RemoteMatchHost ── loopback ──> referee <── WebRTC ── RemoteMatchHost
+                                 (engine + protocol)
+            PeerJS public broker: introductions only
 ```
 
-- The server owns the seed, roles, lives, counters, schedule and results.
+- The referee (`src/match/referee.ts`) owns the seed, roles, lives, counters, schedule and results.
+- Both players use the same `RemoteMatchHost`, which only relays. The host's own player reaches the
+  referee through an in-memory, asynchronous loopback that carries the same messages.
 - Clients own sensing and send one reading per round. No live video, landmarks or pose are ever sent.
+- The client is served by GitHub Pages. A push to `main` is the only deploy.
 
 ## 3. Rooms and matchmaking
 
-- `POST /api/rooms` creates a room. The server draws a **5-character** code from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, asks that Durable Object to claim it, and retries on collision.
-- Clients connect to `/parties/match-room/{CODE}` (partyserver's default `/parties/:party/:room` pattern for a `MatchRoom` binding; confirm in task 5.0). Unclaimed codes return `ROOM_NOT_FOUND` and create no state.
-- Exactly 2 seats; further joins get `ROOM_FULL`. There is no public matchmaking.
-- Each seat gets a random `resumeToken` in `welcome`. It goes in `sessionStorage` and is sent in `hello`, **never in the URL** or logs.
-- If the same token connects twice, the new socket wins and the old one gets `SUPERSEDED`.
-- Expire a room after 10 idle minutes (alarm), or 2 minutes after both players leave.
-- Check `Origin` against an allowlist (the production client origin and `localhost`), cap message
-  sizes and rates, and close on repeated invalid input. Per-IP limits on creation and joins depend
-  on Open Decision 13.
+- **Host:** draws a **5-character** code from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` and registers the
+  PeerJS ID `peerIdPrefix + CODE`. If the ID is taken, it tries a new code, up to 5 times.
+- **Guest:** connects to that ID over a reliable data channel. An unknown ID is `ROOM_NOT_FOUND`.
+  Joining gives up after 15 s.
+- The host is seat `0` and the guest is seat `1`. A further joiner gets `ROOM_FULL`. There is no
+  public matchmaking.
+- `?room=CODE` opens the Online screen with the code filled in.
+- If the host loses the broker while waiting, it reconnects, so that a guest can still join.
+- The room lives only in the host's page. It closes when the host leaves or reloads.
 
-**Lobby:** create or join → `hello` → send face → receive opponent face and confirm decode (`face_ack`) → calibration done → each sends `ready` → server picks the first attacker with its seeded RNG and schedules.
+**Setup before the room:** privacy notice, optional name, "My photo" or "Stock avatar", then face
+capture and calibration if needed. Then Host or Join. There is no practice step online.
+
+**Lobby:** `hello` → `welcome` → send face → receive the opponent's face and confirm it decodes
+(`face_ack`) → each presses **Ready** (`lobby_ready`) → the referee picks the first attacker with its
+seeded RNG and sends `match_start`. The first countdown starts once both hold neutral (`ready`).
+
+**Lobby drop:** if the guest leaves or drops before a match, the host keeps the same code for a new
+guest. If the host does, the guest returns to the Online screen.
+
+**Limits** (both ends check what they receive): text messages up to 4096 bytes; the connection closes
+after 5 invalid messages. There are no message-rate or per-IP limits.
 
 ## 4. Clock sync
 
-NTP-style estimate with the client clock `performance.now()` and a monotonic-in-practice server time:
+NTP-style estimate. The client clock is `performance.now()`; "server time" is the **host's**
+`performance.now()`.
 
 ```
-client sends ping {id, c0}; server replies pong {id, c0, s}; client receives at c1
+client sends ping {id, c0}; referee replies pong {id, c0, s}; client receives at c1
 rtt = c1 - c0
 offset = s - (c0 + c1) / 2          // serverTime ≈ clientTime + offset
 ```
 
 - Take **8 samples** on join (about 100 ms apart) and use the offset from the lowest-RTT sample.
 - Take **3 more** between rounds. Keep a rolling set of the last 20, discarding samples older than 60 s.
-- After each batch, send the lowest recent RTT as `rtt_report`. The server uses it for scheduling, within the clamp below.
+- After each batch, send the lowest recent RTT as `rtt_report`. The referee uses it for scheduling,
+  within the clamp below.
 - Do not change the offset during a round.
 - Offset error is bounded by about half the RTT, and comes from path asymmetry.
-- Workers freeze `Date.now()` between I/O events. Read it while handling the incoming message, and test the sync accuracy in Phase 5.
 
 **Scheduling:** `t0Server = now + 3·beatMs + maxOneWay + scheduleMarginMs`, where `maxOneWay` is half
 the larger recent RTT, clamped to 50–500 ms. Versus always uses `beatMs` 600. Each client computes
@@ -99,11 +95,13 @@ arrival, submit `VOID / SCHEDULE_MISSED`.
 |---|---|
 | ≤ 150 ms | Normal |
 | 150–400 ms | "Slow connection" badge |
-| > 400 ms, or repeated `SCHEDULE_MISSED` | Warn before the match; allow play with longer reveal delay |
+| > 400 ms | Also warn in the lobby; play is allowed |
+
+After 2 `SCHEDULE_MISSED` rounds of your own in a match, warn in the match too.
 
 **Fairness:** both see "LOOK!" at about the same moment (target skew under 50 ms), and each window is
-measured on the player's own clock from `t0Local`. Latency never shortens the 300 ms window. Because
-commits are hidden, clock error cannot reveal the opponent's choice.
+measured on the player's own clock from `t0Local`. Latency never shortens the 300 ms window. The
+host has no network delay to the referee, but its window and deadline are the same as the guest's.
 
 ## 5. Round protocol
 
@@ -116,53 +114,75 @@ S       : holds the first commit; reveals nothing
 S → A,B : round_result {matchId, roundId, readings, outcome, match}   (both in, or deadline)
 ```
 
-- The server sends `commit_ack` to the sender only. The other client learns nothing, not even that a commit arrived.
-- **Deadline:** `t0Server + serverCommitDeadlineMs` (1500), set as a Durable Object alarm. A missing commit is passed to `resolveRound` as `null`, which gives a `NET_TIMEOUT` void, never `NEUTRAL`.
-- **One commit per seat per round.** An identical resend is acknowledged again; a different one is rejected. Match, round and seat identify it.
-- **Plausibility:** reject stale match or round IDs; `DIRECTION` onsets outside [−100, +300]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal client sends after +450; the margin covers clock error). A rejected commit counts as missing.
-- When both commits are in (or at the deadline), call the shared `resolveRound`. Persist the new state **before** broadcasting.
-- A mid-round disconnect calls `applyVoid` with cause `DISCONNECT` (not counted; see §8).
-- **Ready limits:** between rounds, after 10 s show "waiting for opponent". After 30 s, the side that never sent `ready` forfeits.
+`S` is the referee in the host's browser.
+
+- The referee sends `commit_ack` to the sender only. The other client learns nothing, not even that a
+  commit arrived.
+- **Deadline:** `t0Server + serverCommitDeadlineMs` (1500). A missing commit is passed to
+  `resolveRound` as `null`, which gives a `NET_TIMEOUT` void, never `NEUTRAL`.
+- **One commit per seat per round.** An identical resend is acknowledged again; a different one is
+  rejected. Match, round and seat identify it.
+- **Plausibility:** reject stale match or round IDs (`STALE_ROUND`); `DIRECTION` onsets outside
+  [−100, +300]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal
+  client sends after +450; the margin covers clock error). A rejected commit counts as missing, and
+  that seat cannot send another for the round.
+- When both commits are in (or at the deadline), the referee calls the shared `resolveRound`.
+- A result that ends the match carries it in `match.over`. `match_over` is sent only when the referee
+  ends a match outside a result (leave, ready limit or drop).
+- **Ready limit, every round:** the 30 s starts at `match_start` for the first round and at each
+  `round_result` after that. A side that has not sent `ready` by then forfeits (`FORFEIT_STALL`); if
+  neither has, the match is `ABANDONED`. A client that has waited 10 s since sending `ready` shows
+  "waiting for opponent". Recalibrating counts within the 30 s, and no `ready` is sent meanwhile.
 - The client shows its own lock at once, but the outcome only from `round_result`.
 
-**Trust limit:** a modified client can invent its own reading. It cannot see the opponent's reading
-before committing. A hash commit–reveal adds nothing while the server is trusted.
+**Trust limit:** a modified guest can invent its own reading, but cannot see the host's reading
+before committing. A modified host can do anything (§1).
 
-## 6. Face texture transfer
+## 6. Face transfer
 
-Sent once per match in the lobby; kept for rematches.
+Sent once per room in the lobby; kept for rematches.
 
-1. Start from the **opaque** canonical canvas from `composeCanonical` ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): the aligned photo, including hair and some background, as shown on the helmet. Nothing else from the camera leaves the device.
-2. Encode **512×512 WebP** at quality 0.85. Check the resulting `blob.type`: some browsers silently return PNG. If it is not WebP, use JPEG.
-3. Cap at **96 KB** (98,304 bytes). Over the cap, try quality 0.75, then 0.6; then repeat at 384, then 256. If all fail, report an error and do not send.
-4. Send `face_meta`, followed by one binary frame. The server matches the binary frame to that socket's pending metadata.
-5. The server checks declared size, byte length, magic bytes, image header dimensions and one pending upload per seat.
-6. The server relays both to the opponent. The receiver decodes with `createImageBitmap`, builds the texture and sends `face_ack`.
+1. Start from the **opaque** canonical canvas from `composeCanonical`
+   ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): the aligned photo, including
+   hair and some background, as shown on the helmet. Nothing else from the camera leaves the device.
+   The **stock avatar** is a drawn cartoon face on a canvas of the same size.
+2. Encode **512×512 WebP** at quality 0.85. Check the resulting `blob.type`: some browsers silently
+   return PNG. If it is not WebP, use JPEG.
+3. Cap at **96 KB** (98,304 bytes). Over the cap, try quality 0.75, then 0.6; then repeat at 384,
+   then 256. If all fail, report an error and do not send.
+4. Send `face_meta`, followed by one binary frame. The referee matches the binary frame to that
+   seat's pending metadata.
+5. The referee checks declared size, byte length, magic bytes, image header dimensions and one
+   pending upload per seat. The receiver repeats the byte checks.
+6. The referee relays both to the opponent. The receiver decodes with `createImageBitmap`, builds the
+   face and sends `face_ack`.
 
-The server keeps the face only in the room's storage, so reconnects and late joiners can receive it.
-Delete all storage when the room ends or expires. Never log images.
+Faces are held only in memory and dropped when the room closes. Never log images.
 
-**Privacy notice (shown before joining):** "Your face snapshot, including your hair and some of the background,
-is sent through our game server to your opponent and deleted when the room closes. Live camera video never leaves your device." An opponent
-can screenshot a face they can see, so share codes only with people you know. Offer a stock avatar instead.
+**Privacy notice (shown before joining):** "Your face snapshot, including your hair and some of the
+background, is sent to your opponent, directly or through a PeerJS relay, and dropped when the room
+closes. We store no copy. Your opponent may be able to see your IP address. Live camera video never
+leaves your device. Share codes only with people you know: they can screenshot your face." Offer the
+stock avatar instead.
 
-## 7. Message schemas
+## 7. Messages
 
 All text frames are JSON with `v: 1` and a type field `t`. Validate at both ends with Zod schemas in
-`src/protocol/schemas.ts` (`parseClientMsg`, `parseServerMsg`), built from the types below.
-`RoundReading`, `RoundOutcome`, `MatchState`, `MatchOverReason` and `Seat` are the engine types in
-[ARCHITECTURE.md §7.1](ARCHITECTURE.md#71-engine-types-srcenginetypests).
+`src/protocol/schemas.ts` (`parseClientMsg`, `parseServerMsg`), which match the types in
+`src/protocol/messages.ts`. `RoundReading`, `RoundOutcome`, `MatchState`, `MatchOverReason` and
+`Seat` are the engine types in [ARCHITECTURE.md §7.1](ARCHITECTURE.md#71-engine-types-srcenginetypests).
+"Client" and "server" mean a player and the referee.
 
 ```ts
-type FaceMeta = { size: 256 | 384 | 512; mime: 'image/webp' | 'image/jpeg';
-                  bytes: number };
+type FaceMeta = { size: 256 | 384 | 512; mime: 'image/webp' | 'image/jpeg'; bytes: number };
 
 type ClientMsg = { v: 1 } & (
-  | { t: 'hello'; name: string; resumeToken?: string; build: string }
+  | { t: 'hello'; name: string; build: string }
   | { t: 'ping'; id: number; c0: number }
   | { t: 'rtt_report'; rttMs: number }
   | { t: 'face_meta'; face: FaceMeta }            // binary frame follows
   | { t: 'face_ack' }
+  | { t: 'lobby_ready' }
   | { t: 'ready'; matchId: string; roundId: number }
   | { t: 'round_commit'; matchId: string; roundId: number; reading: RoundReading }
   | { t: 'rematch' }
@@ -170,94 +190,90 @@ type ClientMsg = { v: 1 } & (
 
 type MatchSnapshot = MatchState & { matchId: string };   // mode is always 'VERSUS'
 
-type SeatView = { name: string; connected: boolean; hasFace: boolean; faceAcked: boolean; ready: boolean };
+type SeatView = { name: string; hasFace: boolean; faceAcked: boolean;
+                  ready: boolean;      // pressed Ready in the lobby
+                  rematch: boolean };  // asked for a rematch
 type RoomView = {
   code: string;
   phase: 'LOBBY' | 'IN_MATCH' | 'MATCH_OVER';
-  matchId: string;                 // current match; needed for the first `ready`
-  nextRoundId: number;             // needed for the first `ready`
   seats: [SeatView | null, SeatView | null];
 };
 
 type ServerMsg = { v: 1 } & (
-  | { t: 'welcome'; seat: Seat; resumeToken: string; room: RoomView }
+  | { t: 'welcome'; seat: Seat; room: RoomView }
   | { t: 'room_state'; room: RoomView }
   | { t: 'pong'; id: number; c0: number; s: number }
   | { t: 'face_meta'; seat: Seat; face: FaceMeta } // binary frame follows
+  | { t: 'match_start'; match: MatchSnapshot }     // also after a rematch
   | { t: 'round_schedule'; matchId: string; roundId: number; t0Server: number; attackerSeat: Seat }
   | { t: 'commit_ack'; roundId: number }
   | { t: 'round_result'; matchId: string; roundId: number;
       readings: [RoundReading | null, RoundReading | null];   // null: no commit arrived
       outcome: RoundOutcome; match: MatchSnapshot }
-  | { t: 'match_paused'; seat: Seat; graceEndsServer: number }
-  | { t: 'match_resumed'; match: MatchSnapshot; lastResult?: RoundResultView }
   | { t: 'match_over'; winnerSeat: Seat | null; reason: MatchOverReason }
+  | { t: 'room_closed'; reason: 'OPPONENT_LEFT' | 'OPPONENT_DISCONNECTED' }
   | { t: 'error'; code: ErrorCode; fatal: boolean });
 
-type RoundResultView = Omit<Extract<ServerMsg, { t: 'round_result' }>, 'v' | 't'>;
-
-type ErrorCode = 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'BAD_MESSAGE' | 'VERSION_MISMATCH'
-  | 'RATE_LIMITED' | 'FACE_REJECTED' | 'STALE_ROUND' | 'COMMIT_REJECTED' | 'SUPERSEDED';
+type ErrorCode = 'ROOM_FULL' | 'BAD_MESSAGE' | 'VERSION_MISMATCH' | 'FACE_REJECTED'
+  | 'STALE_ROUND' | 'COMMIT_REJECTED';
 ```
 
-- Display names: trim, limit to 16 characters, and render only as text.
+- Display names are optional: trim, limit to 16 characters, and render only as text. A blank name
+  shows as "RIVAL" to the opponent. You are always "YOU".
+- `build` is `NetConfig.protocolBuild`. If it differs, the referee sends `VERSION_MISMATCH`, which
+  asks the player to reload. Change it whenever messages or rules change.
 
-## 8. Disconnects and recovery
+## 8. Disconnects and leaving
 
-**Detection:** socket close, or silence. During a match, clients ping every 2 s and the server treats
-6 s without traffic as disconnected (checked by alarm). In an idle lobby, stop frequent pings so the
-object can hibernate.
+**Detection:** the data channel closes, or nothing arrives for 6 s. The guest pings every 2 s in the
+lobby and in a match, and the referee's pongs keep the other direction alive.
 
 | Case | Behaviour |
 |---|---|
-| Drop in match | Pause; **15 s** grace per drop; at most **45 s** total per player per match |
-| Active round, result not yet decided | Void with `DISCONNECT` (`applyVoid`, not counted); discard commits |
-| Result already decided | It stands; include it in `match_resumed` |
-| Reconnect in time | `hello` with token → snapshot and opponent face → new clock sync → `ready` |
-| Grace or budget runs out | Connected player wins (`FORFEIT_DISCONNECT`) |
-| Both gone past grace | `ABANDONED` |
-| **Leave** button | Immediate `FORFEIT_LEAVE` |
-| Tab closed | Treated as a drop: forfeit after grace. Do not send `leave` on `pagehide`, since refresh fires it too |
-| Refresh | Token and own face come from `sessionStorage`; the server resends the opponent face. Camera and audio need setup again within grace, which Phase 5 must time |
+| Drop in a match (network loss, closed tab or refresh) | The match ends at once as `ABANDONED`, with no winner. The player still there sees "Opponent disconnected" ("Connection lost" if their own browser is offline) and can go back to start a new room. No grace, pause or resume |
+| Drop during the reveal of the deciding round | The result stands |
+| **Leave** in a match (after confirmation) | The other side wins (`FORFEIT_LEAVE`), then the room closes |
+| Leave or drop after a match | The room closes: "Opponent left" or "Opponent disconnected" |
+| Guest leaves or drops in the lobby | The host keeps the room for a new guest |
+| Host leaves or drops in the lobby | The guest returns to the Online screen |
 | Tab hidden, still connected | `TAB_HIDDEN` void and anti-stall counts |
-| Object restart or deployment | Reload persisted state, void the open round, clients reconnect |
-| Lobby disconnect | Hold the seat for 60 s, then free it |
 
-- **Hibernation safety:** persist room phase, snapshot, tokens, faces, commits and deadlines. Do not rely on memory or `setTimeout`. Store socket-to-seat data in the connection attachment. A Durable Object has one alarm, so keep a deadline list and always set the earliest.
-- `partysocket` reconnects automatically, but only the `hello` token restores a seat. Disable buffering or replaying of stale round messages.
-- `VERSION_MISMATCH` asks the player to reload.
-- **Rematch:** both send `rematch`; create a new `matchId`, reset counters and keep faces.
+- The host tab runs the referee. If it is hidden, browsers slow its timers, so keep both tabs
+  visible.
+- **Rematch:** both send `rematch`; the referee creates a new `matchId`, resets counters, keeps the
+  faces and picks the first attacker again. The ready limit applies to its first round.
 
 ## 9. Manual checks
 
 These are the Phase 5 checks; automated room tests are optional and belong to Phase 7.
 
-- Run locally with two visible windows in keyboard mode.
-- Add artificial delay and jitter in a dev-only transport wrapper. Browser network throttling may not delay WebSocket frames.
+- Run locally with two visible windows in keyboard mode. This needs internet access for the broker.
+- Add artificial delay and jitter with the dev-only wrapper
+  ([ARCHITECTURE §7.6](ARCHITECTURE.md#76-dev-keyboard-mode-phase-1)). Browser network throttling
+  does not delay WebRTC data.
 - Test two real devices on different networks, including a phone hotspot and a campus network.
-- Inspect traffic: no opponent reading appears before both commits or the deadline.
+- Inspect the guest's messages: no host reading appears before both commits or the deadline.
 
 ## 10. NetConfig
 
-`src/protocol/config.ts`, shared by client and server. Values marked *proposed* had no number in the
-original spec; confirm them with the user in task 5.0.
+`src/protocol/config.ts`. Confirmed by the project owner on 2026-11-28.
 
 | Key | Default |
 |---|---|
-| `syncJoinSamples` / `syncJoinIntervalMs` | 8 / 100 |
+| `protocolBuild` | `versus-1` |
+| `syncJoinSamples` / `syncJoinIntervalMs` | 8 / 100 (also the spacing between rounds) |
 | `syncBetweenRounds` / `syncWindowSize` / `syncMaxAgeMs` | 3 / 20 / 60000 |
 | `maxOneWayClampMs` | [50, 500] |
 | `scheduleMarginMs` | 200 |
 | `commitEarlyMarginMs` | 200 |
 | `rttSlowMs` / `rttBadMs` | 150 / 400 |
+| `scheduleMissedWarnCount` | 2 |
 | `readyHintMs` / `readyForfeitMs` | 10000 / 30000 |
 | `heartbeatMs` / `silenceTimeoutMs` | 2000 / 6000 |
-| `graceMs` / `graceBudgetMs` | 15000 / 45000 |
-| `lobbySeatHoldMs` | 60000 |
-| `roomIdleExpiryMs` / `roomEmptyExpiryMs` | 600000 / 120000 |
-| `roomCodeLength` / `roomCodeAlphabet` | 5 / `ABCDEFGHJKMNPQRSTUVWXYZ23456789` |
+| `joinTimeoutMs` | 15000 |
+| `roomCodeLength` / `roomCodeAlphabet` / `roomCodeTries` | 5 / `ABCDEFGHJKMNPQRSTUVWXYZ23456789` / 5 |
+| `peerIdPrefix` | `camhack26-lookaway-` |
 | `faceMaxBytes` / `faceQualities` / `faceSizes` | 98304 / [0.85, 0.75, 0.6] / [512, 384, 256] |
 | `nameMaxChars` | 16 |
-| `maxTextFrameBytes` | 4096 (*proposed*) |
-| `maxMessagesPerSecond` | 20 per socket (*proposed*) |
-| `maxInvalidMessages` | 5, then close (*proposed*) |
+| `maxTextFrameBytes` | 4096 |
+| `maxInvalidMessages` | 5, then close |

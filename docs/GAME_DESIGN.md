@@ -174,7 +174,7 @@ Show the reason on the result screen, so a player can tell a rules loss from a t
 | `TAB_HIDDEN` | Page hidden from `−3·beatMs` to +450 | That side | Yes |
 | `SCHEDULE_MISSED` | Online schedule arrived after the "3" beat was due | That side | Yes |
 | `NET_TIMEOUT` | No commit by the server deadline | The missing side | Yes, unless **both** sides are missing: then neither is counted |
-| `DISCONNECT` | Connection lost mid-round | Handled by the grace budget | No |
+| `DISCONNECT` | Connection lost mid-round (unused: online, a drop abandons the match) | Not applicable | No |
 | `FALSE_START_WARNING` | Issued by the engine (§3, rule 2) | The warned side(s) | No |
 
 **`TRACKING_LOST` rule.** Look at tracked frames captured from −100 to +450.
@@ -210,8 +210,7 @@ After each resolved round, check in this order:
 3. `resolvedRounds` has just reached **40** → if one side has more lives, it wins (`ROUND_CAP`).
    If lives are level, enter **sudden death**: the next life lost decides it.
 
-Voids do not count towards 40. If both players disconnect past grace, the match is **abandoned**
-with no winner.
+Voids do not count towards 40. Online, a dropped connection **abandons** the match with no winner.
 
 Endless has no round cap.
 
@@ -221,7 +220,7 @@ Endless has no round cap.
 |---|---|
 | No face during `READY` | Wait and prompt; no countdown |
 | Several faces | Track one face only; show a "one player in frame" hint |
-| Player moves their seat | `READY` fails to reach neutral → offer recalibration. Online time limits are in [MULTIPLAYER.md](MULTIPLAYER.md) |
+| Player moves their seat | `READY` fails to reach neutral → offer recalibration. Online, the 30 s ready limit keeps running ([§6.2](#62-online-1v1)) |
 | Leave button | Endless: end the run after confirmation (the score counts). Versus: immediate forfeit after confirmation |
 
 ## 6. Modes
@@ -278,6 +277,13 @@ face** on the floating head. On reveal, the Defender's head turns; the Attacker'
 pointing finger shows the direction. A rematch needs both players to accept; lives, counters and
 warnings reset.
 
+- Both players press **Ready** in the lobby to start a match.
+- **Ready limit, every round** (the first one too): a side that has not held neutral and become ready
+  within 30 s of the match start, or of the last result, forfeits (`FORFEIT_STALL`). If neither side
+  has, the match is `ABANDONED`.
+- A dropped connection ends the match as `ABANDONED`; there is no reconnect. Details:
+  [MULTIPLAYER §8](MULTIPLAYER.md#8-disconnects-and-leaving).
+
 ### 6.3 Practice
 
 Calibration ends with unlimited practice beats showing the detected direction and onset offset
@@ -296,14 +302,14 @@ Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 3 | Camera latency offset when capture time is unavailable | Constant 60 ms. A per-device calibration would mix in human anticipation | Phase 3 |
 | 4 | Is keep-attack-on-hit too swingy (Versus)? | Keep (chosen by the project owner) | Revisit after online playtests |
 | 5 | Defender auto-hit on `NEUTRAL` with imperfect tracking | Keep; void rules and reason text reduce unfairness | Phase 3 playtest |
-| 6 | Void caps and round cap | 3 consecutive and 8 total / 40 | Phase 5 |
+| 6 | Void caps and round cap | **Decided:** keep 3 consecutive and 8 total / 40 | Decided in Phase 5 |
 | 7 | Client trust | A modified client can fake its own input but cannot see the opponent's early. Accepted for casual play | Revisit only if ranked play is added |
 | 8 | Inference on main thread or worker | Main thread behind an adapter | Phase 3 profiling |
 | 9 | Head geometry | Procedural helmet and face plate; a custom GLB or MediaPipe canonical face mesh are later options | Phase 2 |
 | 10 | Shipped title | Codename "Look Away!". Do not use "Face Raiders", "3DS" or other Nintendo names or assets in the product | Before deployment |
 | 11 | Endless ramp values | Table in §6.1 | Phase 3 playtests |
-| 12 | Multiplayer hosting | The client is on GitHub Pages now. Choose between Pages + a separate Cloudflare Worker for rooms, or moving everything to one Cloudflare origin ([MULTIPLAYER.md](MULTIPLAYER.md#1-decision)) | Phase 5, task 5.0 |
-| 13 | Per-IP rate limiting for room creation and joins | A per-room Durable Object cannot see other rooms; needs a Cloudflare rate-limiting binding or a shared object | Phase 5, task 5.0 |
+| 12 | Multiplayer hosting | **Decided:** peer-to-peer with PeerJS; the client stays on GitHub Pages ([MULTIPLAYER.md](MULTIPLAYER.md#1-decision)) | Decided in Phase 5 |
+| 13 | Per-IP rate limiting for room creation and joins | **Closed:** there is no server of ours to limit | Decided in Phase 5 |
 | 14 | Stalling by repeated forfeits in Versus | Accepted; bounded by the 40-round cap | Revisit after online playtests |
 
 ### 7.1 Settled decisions (2026-11-28, by the project owner)
@@ -323,3 +329,8 @@ Do not change these without asking. They can look unusual, so they are listed on
 - The face photo includes hair and some background and fills the helmet opening. Online sends that
   same photo, and the sharing notice says so.
 - Attackers are shown with a pointing finger. Online, the attacker's head also turns.
+- Online play is peer-to-peer (PeerJS). The host's browser referees and is trusted.
+- Online, a dropped connection ends the match with no winner. There is no reconnect.
+- Void caps stay 3 consecutive and 8 total; the round cap stays 40.
+- Online: an optional display name; a Ready button in the lobby; the 30 s ready limit on every
+  round; the room closes if either player leaves after a match; no round recap on Results.

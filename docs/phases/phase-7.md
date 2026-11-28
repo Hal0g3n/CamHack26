@@ -22,11 +22,11 @@ Card format: [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md#how-to-use-a-tas
 - **Do:** [ ] A fake `Clock` and `Scheduler` (`advanceTo(t)`) for `readRound`, `phaseAt`,
   `LocalMatchHost` and the round controller, including stale-event handling.
 
-## 7.4 Protocol and room tests
+## 7.4 Protocol and referee tests
 
 - **Read:** [MULTIPLAYER §5, §8](../MULTIPLAYER.md#5-round-protocol).
-- **Do:** [ ] Room logic with a fake clock: duplicate, late and early commits, deadlines, grace budget,
-  recovery from storage; invalid and oversized payloads.
+- **Do:** [ ] Referee logic with a fake clock: duplicate, late and early commits, deadlines, the ready
+  limit, drops and rematch; invalid and oversized payloads.
 
 ## 7.5 Pose fixtures
 

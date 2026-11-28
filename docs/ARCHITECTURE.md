@@ -8,18 +8,17 @@ Network protocol: [MULTIPLAYER.md](MULTIPLAYER.md).
 React 19, TypeScript (strict), Vite, Tailwind CSS v4 (via `@tailwindcss/vite`), `three` with
 `@react-three/fiber` v9 and `@react-three/drei` v10, Zustand 5, `@mediapipe/tasks-vision`, Zod 4
 (protocol schemas), ESLint 9 flat config with typescript-eslint and react-hooks, Prettier,
-Fontsource fonts. Vitest is added only in Phase 7. Server (Phase 5): Cloudflare Workers and Durable
-Objects with `partyserver` / `partysocket`. Confirm compatible versions when scaffolding, then pin
-them in the lockfile.
+Fontsource fonts. Vitest is added only in Phase 7. Online play uses PeerJS (peer-to-peer); there is
+no server of ours. Confirm compatible versions when scaffolding, then pin them in the lockfile.
 
 ## 2. Layers and directory map
 
 ```
 src/
   engine/      Pure TS: types, config, rules, judgeWindow, AI, seeded RNG
-  protocol/    Message types, Zod schemas, NetConfig (shared with server)
-  match/       MatchHost, LocalMatchHost, RemoteMatchHost, round controller, clock
-  net/         partysocket wrapper and clock sync (Phase 5)
+  protocol/    Message types, Zod schemas, face byte checks, NetConfig
+  match/       MatchHost, LocalMatchHost, RemoteMatchHost, referee, online session, round controller, clock
+  net/         PeerJS wrapper, links and clock sync (Phase 5); dev/ delay wrapper
   input/       DirectionInputProvider, SampleBuffer; webcam/ (tracker, pose, classifier, calibration); dev/
   vision/      MediaPipe loader, camera stream, frame loop
   face/        FaceSource, capture, alignment, oval, compose, encode; dev/ dummy face
@@ -29,7 +28,6 @@ src/
   ui/          screens/, hud/, kit/
   styles/      theme.css
   app/         App shell, screen switching, lazy boundaries
-server/        Worker entry and MatchRoom Durable Object (Phase 5)
 scripts/       Node .mjs helpers run by npm scripts (cross-platform file work)
 public/        mediapipe/ (self-hosted WASM and model)
 tests/         fixtures/ (Phase 7); unit tests sit beside source
@@ -42,10 +40,11 @@ docs/          specs; phases/ holds the task cards
   calls no `Math.random`. Time and RNG are passed in. ESLint bans `Math.random`, `Date`,
   `performance`, `window` and `document` there.
 - `protocol/` depends only on `engine/` and `zod`.
-- `server/` imports only `engine/` and `protocol/`.
+- `match/referee.ts` imports only `engine/`, `protocol/` and the clock, and decides online results.
+  Only `net/socket.ts` imports `peerjs`.
 - `scene/` and `ui/` observe stores and events. They never decide outcomes.
 - `match/` sees input only through `DirectionInputProvider`.
-- Only `app/` may import from `input/dev/` or `face/dev/`, and only by dynamic import (§7.6).
+- Only `app/` may import from a `dev/` folder, and only by dynamic import (§7.6).
 
 ## 3. Runtime loops
 
@@ -209,7 +208,7 @@ numbers are `TrackingConfig` keys (§7.2).
 6. **Texture:** the canvas becomes the `CanvasTexture`. Preview on the helmet with retake.
 
 The **preview** is mirrored; the **texture** is not, so others see the face as it looks to them.
-Encoding for network transfer is in [MULTIPLAYER.md](MULTIPLAYER.md#6-face-texture-transfer).
+Encoding for network transfer is in [MULTIPLAYER.md](MULTIPLAYER.md#6-face-transfer).
 In Endless, the AI's helmet shows **the player's own** face. With no camera (dev), `DummyFaceSource`
 supplies generated faces.
 
@@ -226,7 +225,7 @@ type Phase =
 
 | From | Event / guard | To |
 |---|---|---|
-| `LOBBY` | Endless: face and calibration (or keyboard mode) ready; Versus: both sides ready | `READY` |
+| `LOBBY` | Endless: face and calibration (or keyboard mode) ready; Versus: both pressed Ready | `READY` |
 | `READY` | Round scheduled (needs every side ready) and the clock reaches `T0 − 3·beatMs` | `BEAT_COUNTDOWN` |
 | `BEAT_COUNTDOWN` | Clock reaches `T0` | `ACTIVE_WINDOW` |
 | `ACTIVE_WINDOW` | Clock reaches `T0 + 300` | `LOCK_IN` |
@@ -240,9 +239,9 @@ type Phase =
 | `ROLE_SWAP` | Done; round cap decided the match | `MATCH_OVER` |
 | `VOID` | Notice done | `READY`, or `PAUSED` when the result says `recalibrate` |
 | `VOID` | Notice done; anti-stall ended the match | `MATCH_OVER` |
-| any in-match | Pause (Endless), disconnect or recalibration | `PAUSED` |
+| any in-match | Pause (Endless) or recalibration | `PAUSED` |
 | `PAUSED` | Resume | `READY` |
-| any | Leave, disconnect forfeit or abandonment | `MATCH_OVER` |
+| any | Leave, ready-limit forfeit or abandonment (a dropped connection) | `MATCH_OVER` |
 | `MATCH_OVER` | Play again / rematch accepted / exit | `READY` / `READY` / `LOBBY` |
 
 The final hit passes through `HIT_FEEDBACK` so the knockout is shown. Events carry `roundId`; stale
@@ -316,7 +315,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 |---|---|---|---|
 | `TimingConfig`, `DEFAULT_TIMING` | `src/engine/config.ts` | Round timeline and judging | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
-| `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, grace, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
+| `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
 
 Type every object with `readonly` fields and export the defaults with `as const satisfies`.
@@ -365,9 +364,10 @@ type HostEvent =
   | { type: 'ROUND_SCHEDULED'; roundId: number; t0Ms: number; attackerSeat: Seat; timing: TimingConfig }
   | { type: 'ROUND_RESULT'; roundId: number; readings: SeatPair<RoundReading | null>;
       outcome: RoundOutcome; state: MatchState; recalibrate: boolean }
-  | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' | 'DISCONNECT'; graceEndsMs?: number }
+  | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' }
   | { type: 'RESUMED'; state: MatchState }
-  | { type: 'MATCH_OVER'; over: MatchOver; state: MatchState }
+  // immediate: the match ended outside a round result, so no result phases play first
+  | { type: 'MATCH_OVER'; over: MatchOver; state: MatchState; immediate?: boolean }
   | { type: 'ERROR'; code: string; fatal: boolean };
 
 interface MatchHost {                  // implemented locally and over the network
@@ -397,13 +397,15 @@ Examples: TEST_VECTORS §2 (RD).
 1. `READY`: watch provider samples. After `readyHoldMs` of continuous tracked `NEUTRAL`, call
    `host.markReady(roundId)`. After `readyPromptMs`, show the "face front" prompt.
 2. On `ROUND_SCHEDULED`: build the `RoundWindow` (role from `attackerSeat` and `mySeat`), call
-   `readRound`, and schedule the beat sounds. Online, if `now > t0Ms − 3·beatMs` already, submit
-   `VOID / SCHEDULE_MISSED` instead.
+   `readRound`, and schedule the beat sounds. Online (`voidLateSchedule`), if `now > t0Ms − 3·beatMs`
+   already, submit `VOID / SCHEDULE_MISSED` instead.
 3. Derive the phase from `phaseAt(now, t0Ms, timing)` on every tick; never count timers.
 4. If the page becomes hidden between `T0 − 3·beatMs` and `T0 + 450`, abort the read and submit
    `VOID / TAB_HIDDEN`.
 5. When the reading is final, show the player's own lock at once and call `host.submit`.
 6. On `ROUND_RESULT`, play the result phases from §6, then go back to step 1.
+
+`setHeld(true)` stops `markReady` while a calibration is open over the match.
 
 **`LocalMatchHost`** (Endless):
 
@@ -416,7 +418,8 @@ Examples: TEST_VECTORS §2 (RD).
   update the history with `appendDodge`, emit `ROUND_RESULT`, then `PAUSED` (reason `RECALIBRATE`)
   if `recalibrate`, or `MATCH_OVER` if `over`. Ignore other `roundId`s.
 - The best score is saved by the session layer on `MATCH_OVER`, not by the host.
-- `RemoteMatchHost` (Phase 5) only relays server messages and never resolves a round itself.
+- `RemoteMatchHost` (Phase 5) only relays referee messages and never resolves a round itself. On
+  `subscribe` it replays the current match as `RESUMED`.
 
 ### 7.4 Module map
 
@@ -460,11 +463,14 @@ these.
 | `src/input/webcam/config.ts` | `TrackingConfig`, `DEFAULT_TRACKING` | 3 |
 | `src/input/webcam/oneEuro.ts`, `classifier.ts`, `calibration.ts` | `createOneEuroFilter()`, `createClassifier(cfg)`, `computeThresholds()`, `neutralFromSamples()` | 3 |
 | `src/input/webcam/WebcamHeadTracker.ts` | `createWebcamHeadTracker(deps): DirectionInputProvider` | 3 |
-| `src/protocol/config.ts`, `messages.ts`, `schemas.ts` | `NetConfig`, `DEFAULT_NET`, message types, `parseClientMsg`, `parseServerMsg` | 5 |
-| `src/face/encode.ts` | `encodeFace(canvas): Promise<FaceAsset>` | 5 |
-| `src/net/socket.ts`, `src/net/clockSync.ts` | `connectRoom(code, opts)`, `createClockSync(socket, clock)` | 5 |
+| `src/protocol/config.ts`, `messages.ts`, `schemas.ts` | `NetConfig`, `DEFAULT_NET`, message and `Link` types, `parseClientMsg`, `parseServerMsg` | 5 |
+| `src/protocol/faceCheck.ts` | `checkFaceBytes(bytes, meta)` | 5 |
+| `src/face/encode.ts`, `stockAvatar.ts` | `encodeFace(canvas): Promise<EncodedFace>`, `decodeFace(bytes, meta): Promise<FaceAsset>`, `createStockAvatar()` | 5 |
+| `src/net/socket.ts`, `link.ts`, `clockSync.ts` | `hostRoom(opts)`, `connectRoom(code, opts)`, `createRoomSocket(link)`, `createLoopback()`, `createClockSync(socket, clock)` | 5 |
+| `src/match/referee.ts` | `createReferee({ code, clock, scheduler, seed })` | 5 |
 | `src/match/RemoteMatchHost.ts` | `createRemoteMatchHost(socket, clockSync)` | 5 |
-| `server/index.ts`, `server/MatchRoom.ts` | Worker entry, `MatchRoom` | 5 |
+| `src/match/onlineSession.ts` | `createOnlineSession(options)` | 5 |
+| `src/net/dev/delayLink.ts` | `delayLink(link, { delayMs, jitterMs })` (dev only) | 5 |
 | `scripts/copy-mediapipe.mjs`, `scripts/check-dev-exclusion.mjs` | npm script helpers | 0 / 1 |
 
 ### 7.5 KIV: hand-pointing input (design only)
@@ -487,9 +493,12 @@ Enabled by `VITE_INPUT_MODE=keyboard` in `.env.development.local`.
   window in turn.
 - Dev shortcuts: `F` emits the armed (or `LEFT`) direction from `T0 − 300` for 100 ms (false start);
   `T` marks every frame of the current round untracked (tracking loss).
-- Optional `?bot=random` auto-arms and readies one window (Phase 5).
+- Optional `?bot=random` makes one window arm a random arrow each round and press Ready and Rematch
+  by itself (Phase 5).
+- Optional `?netdelay=250&jitter=50` delays that window's PeerJS messages by `netdelay` ms plus 0 to
+  `jitter` ms in each direction, keeping their order, so the round trip grows by about twice that. On
+  the host it delays the guest's link, not the host's own loopback (Phase 5).
 - Keep both windows **visible**. Hidden tabs are throttled and trigger `TAB_HIDDEN`.
-- Resume tokens are per tab. Open a new tab; duplicating a tab copies `sessionStorage`.
 - **Exclusion from production:** load dev modules only through
   `if (import.meta.env.DEV) { await import('../input/dev/KeyboardProvider') }`. Each dev module runs
   `console.info('__LOOKAWAY_DEV_ONLY__ <name>')` at load (a side effect, so it cannot be
@@ -500,11 +509,12 @@ Enabled by `VITE_INPUT_MODE=keyboard` in `.env.development.local`.
 
 | Store | Holds | Persisted |
 |---|---|---|
-| `sessionStore` | screen, mode, room, connection, own and opponent face handles | per tab (`sessionStorage`): resume token and own face |
+| `sessionStore` | screen, mode, own face handle | no |
+| `onlineStore` | name, avatar choice, room view, connection, opponent face handle | no |
 | `matchStore` | phase, roles, lives, score, round, last result | no |
 | `settingsStore` | mute, volume, reduced motion, AR toggle, calibration, best score | `localStorage` |
 
-Face images are never written to `localStorage`. Version persisted data and discard invalid values.
+Face images are never written to storage. Version persisted data and discard invalid values.
 Screens are switched by `sessionStore.screen`; there is no router library. An online room code
 arrives as `?room=CODE` (works under the Pages sub-path and its `404.html` fallback).
 

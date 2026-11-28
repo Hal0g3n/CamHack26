@@ -2,9 +2,9 @@
 
 Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackathon: webcam head
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
-(the AI always attacks; you dodge) and online **Versus** 1v1 by room code.
+(the AI always attacks; you dodge) and online **Versus** 1v1 by room code (peer-to-peer; the host's browser referees).
 
-**Status:** Phase 5, card 5.0 next (`docs/phases/phase-5.md`). Keep this line as
+**Status:** Phase 5, card 5.1 next (`docs/phases/phase-5.md`). Keep this line as
 `Phase N, card N.k next` as cards finish.
 
 **Built so far** (human checks for Phases 0 to 4 are still open, including card 3.4 and its playtest
@@ -32,8 +32,8 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - React 19, TypeScript (strict), Vite, Tailwind CSS v4 (`@tailwindcss/vite`)
 - `three`, `@react-three/fiber` v9, `@react-three/drei` v10, Zustand
 - `@mediapipe/tasks-vision` (Face Landmarker, self-hosted assets)
-- ESLint 9 flat config, Prettier; Zod 4 (Phase 5); Vitest (Phase 7, optional)
-- Cloudflare Workers + Durable Objects, `partyserver` / `partysocket` (Phase 5)
+- ESLint 9 flat config, Prettier; Zod 4; Vitest (Phase 7, optional)
+- PeerJS (WebRTC) with its public broker. There is no server of ours
 - Web Audio API (synthesised sound)
 
 ## Toolchain (verified 2026-11-28)
@@ -56,13 +56,14 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Dev server (from Phase 5 also the local Worker, as decided in card 5.0) |
+| `npm run dev` | Dev server (online play also needs internet access, for the PeerJS broker) |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint, including import boundaries |
 | `npm run build` / `npm run preview` | Production build (runs the dev-code exclusion check from card 1.5) and preview |
 | `npm run format` | Prettier |
 | `npm run test` | Vitest: **Phase 7 only** |
-| `npm run deploy` | Defined in card 5.0. **Ask before running** |
+
+There is no deploy command: a push to `main` publishes the client to GitHub Pages.
 
 Dev mode without a webcam: `VITE_INPUT_MODE=keyboard` in `.env.development.local` (from Phase 1).
 
@@ -97,8 +98,8 @@ Never tick them. List them under "Needs human".
   `@mediapipe/face_mesh` or `@mediapipe/solutions`. Verify the transformation-matrix element order.
 - **ESLint 9:** flat config (`eslint.config.js`), not `.eslintrc`.
 - **Zod 4** (Phase 5): some v3 APIs changed.
-- **Cloudflare** (Phase 5): `partyserver` / `partysocket` on Workers, not the `partykit` CLI or its
-  hosting.
+- **PeerJS:** use the default `binary` serialisation (it chunks the face; `json` does not). Only
+  `src/net/socket.ts` imports it. Its docs list only STUN, but the source also sets TURN relays.
 - **GitHub Pages base path:** CI builds with `--base=/<repo-name>/`. Build public asset URLs from
   `import.meta.env.BASE_URL`, never `/mediapipe/...`. Keep `vite build` **last** in the `build`
   script, because CI appends `--base`.
@@ -108,9 +109,9 @@ Never tick them. List them under "Needs human".
 
 ```
 src/engine/    pure rules, timing, window judging, AI, RNG
-src/protocol/  shared message types, schemas, NetConfig
-src/match/     MatchHost (local, remote), round controller, clock
-src/net/       socket and clock sync (Phase 5)
+src/protocol/  message types, schemas, face byte checks, NetConfig
+src/match/     MatchHost (local, remote), referee, online session, round controller, clock
+src/net/       PeerJS wrapper, links, clock sync; dev/
 src/input/     DirectionInputProvider; webcam/ and dev/
 src/vision/    camera, MediaPipe loader, frame loop
 src/face/      capture, align, oval, compose, encode; dev/
@@ -120,7 +121,6 @@ src/stores/    Zustand stores
 src/ui/        screens, HUD, UI kit
 src/styles/    theme.css (design tokens)
 src/app/       shell, screen switching, lazy loading
-server/        Worker and MatchRoom Durable Object (Phase 5)
 scripts/       cross-platform .mjs helpers for npm scripts
 public/mediapipe/  WASM (copied at build) and model
 docs/phases/   task cards
@@ -129,11 +129,12 @@ docs/phases/   task cards
 ## Architectural invariants
 
 1. **Pure engine.** `src/engine/` has no DOM, React, Three, MediaPipe, wall clock or `Math.random`.
-   Client and server share its rules. `server/` imports only `engine/` and `protocol/`.
+   Endless and the online referee share its rules.
 2. **No per-frame React state.** Inference, rendering and beats use refs, `useFrame`, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
 3. **Privacy.** Live video, landmarks and pose never leave the device or reach logs. Online sends one
-   face snapshot, including hair and some background, after notice, and deletes it with the room.
+   face snapshot, including hair and some background, to the opponent after notice, keeps it only in
+   memory and drops it when the room closes.
 4. **Input is pluggable.** Game code uses `DirectionInputProvider`, never MediaPipe directly.
 5. **Egocentric directions.** `LEFT` is the player's own left everywhere. Mirror only in rendering and
    the camera preview. The face texture is not mirrored.
@@ -141,8 +142,10 @@ docs/phases/   task cards
 7. **One home for numbers.** Timing, rules, network and tracking numbers live in `TimingConfig`,
    `RulesConfig`, `NetConfig` and `TrackingConfig` ([ARCHITECTURE §7.2](docs/ARCHITECTURE.md#72-config-objects)).
    Do not scatter numbers.
-8. **Server authority online.** Only the server resolves online rounds. Never reveal one reading
-   before both commits or the deadline. A missing or untracked reading is a void, not `NEUTRAL`.
+8. **Referee authority online.** Only the referee (`match/referee.ts`, in the host's browser)
+   resolves online rounds; `RemoteMatchHost` only relays. Never reveal one reading before both
+   commits or the deadline. A missing or untracked reading is a void, not `NEUTRAL`. The host is
+   trusted (owner's decision).
 9. **Fair AI.** The AI commits at scheduling time, without current-round input.
 10. **Dev inputs never ship.** Keyboard and dummy-face code load only by a `DEV`-guarded dynamic
     import; the build fails if `dist/` contains `__LOOKAWAY_DEV_ONLY__`.
@@ -167,7 +170,7 @@ docs/phases/   task cards
 | `docs/TEST_VECTORS.md` | Worked examples with exact expected results |
 | `docs/UI_AND_THEME.md` | Tokens, type, components, head and finger animation, HUD, audio, accessibility |
 | `docs/ARCHITECTURE.md` | Layers, 3D and vision pipelines, state machine, types, config objects, module map |
-| `docs/MULTIPLAYER.md` | Hosting decision, transport, rooms, clock sync, messages, face transfer, recovery |
+| `docs/MULTIPLAYER.md` | Peer-to-peer decision, rooms, clock sync, messages, face transfer, disconnects |
 | `docs/IMPLEMENTATION_PLAN.md` | Phase order, card format, targets, **Results log** |
 | `docs/phases/phase-N.md` | Task cards for each phase |
 
