@@ -71,6 +71,8 @@ work happens on `main`). Add a row when a card asks for it.
 | | 0.1 | Reference laptop and browser | *to fill* | |
 | 2026-11-28 | 3.4 | Quick webcam check by the project owner | Calibration "works decently". No counts or measurements reported. The 3.4 checks and playtest gate are still open | Not reported |
 | 2026-11-28 | 3.4 / 4 | Playtest gate deferred | The project owner chose to start Phase 4 with the gate still open. No defaults changed; the 3.4 checks stay open | Not applicable |
+| 2026-11-28 | 5.0 | Online hosting | The project owner chose peer-to-peer with PeerJS instead of a Cloudflare Worker ([MULTIPLAYER §1](MULTIPLAYER.md#1-decision)) | Not applicable |
+| 2026-11-28 | 5.1–5.5 | Agent checks, keyboard mode | Full matches and rematches over the public broker. One 23-round match with `?netdelay=250&jitter=50` on the guest had no voids. A closed window was noticed after 5.5–6 s. Both windows were on one machine, so this says nothing about NAT, TURN or beat skew | Headless Edge on Windows |
 
 ### Card 3.4 checklist (playtest gate)
 
