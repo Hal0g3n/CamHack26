@@ -8,12 +8,16 @@ Rules and timings are in [GAME_DESIGN.md](GAME_DESIGN.md).
 
 ## 1. Colour tokens
 
-`src/styles/theme.css` is the only place for raw colour values. It uses Tailwind v4 CSS-first config.
+`src/styles/theme.css` is the only place for raw colour values. It uses Tailwind v4 CSS-first config
+(`@tailwindcss/vite`; there is no `tailwind.config.js`). `--color-*: initial` removes Tailwind's
+default palette, so only these colours exist as utilities (`bg-cyan`, `text-ink`, …) and stray
+`bg-red-500`-style classes do nothing.
 
 ```css
 @import "tailwindcss";
 
 @theme {
+  --color-*: initial;
   --color-cyan: #00B8FF;          /* primary, gradient start */
   --color-sky: #1E90FF;           /* primary, gradient end */
   --color-cobalt: #0A2463;        /* depth, backgrounds */
@@ -41,9 +45,9 @@ Rules and timings are in [GAME_DESIGN.md](GAME_DESIGN.md).
   --tilt: -4deg;
   --dur-snap: 120ms;
   --dur-pop: 260ms;
-  --grad-primary: linear-gradient(180deg, #00B8FF, #1E90FF);
-  --grad-action: linear-gradient(180deg, #FF8C1A, #FF6B00);
-  --grad-arena: radial-gradient(circle at 50% 35%, #1E90FF, #0A2463 70%);
+  --grad-primary: linear-gradient(180deg, var(--color-cyan), var(--color-sky));
+  --grad-action: linear-gradient(180deg, var(--color-tangerine-hi), var(--color-tangerine));
+  --grad-arena: radial-gradient(circle at 50% 35%, var(--color-sky), var(--color-cobalt) 70%);
 }
 ```
 
@@ -78,8 +82,10 @@ Display text uses an outline with `paint-order: stroke fill` and a hard drop sha
 |---|---|
 | `GlossButton` | Pill, vertical gradient, Ink outline, hard shadow. Top specular `::before` covering about 45% of the height with `--sheen`. Press moves it down 4px and shrinks the shadow. Minimum height 48px |
 | `Panel` | Glossy rounded card, Ink outline, faint top sheen |
-| `Badge` | Tilted by `--tilt`; straightens briefly on change. Used for roles and tier |
+| `Badge` | Tilted by `--tilt`; straightens briefly on change. Used for roles |
 | `Hearts` | 3 chunky hearts per side. Lost heart cracks, drops and leaves an outlined empty slot. Text alternative "2 of 3 lives" |
+| `ScoreCounter` | Endless: dodge count with a pop on change, best score beside it. Text alternative "Score 12, best 30" |
+| `TempoMeter` | Endless: small metronome badge showing the current BPM (`60000 / beatMs`), pulsing on each beat |
 | `Reticle` | Lock-on ring and corner brackets. Used in capture and calibration; turns from dashed to solid with a check when aligned |
 | `DirectionArrow` | One chunky arrow shape, rotated, with a text label |
 | `SpeedLines` | Radial comic lines, pulsed on each beat; canvas or SVG overlay with `pointer-events: none` |
@@ -90,41 +96,69 @@ Display text uses an outline with `paint-order: stroke fill` and a hard drop sha
 
 - **Shell:** a rounded, toy-like helmet with high gloss (clearcoat), a front opening, ear pods and a small antenna.
 - **Face:** a curved plate set into the opening, showing the captured face with a feathered edge and a thin rim to hide the seam.
-- **Outline:** Ink cartoon outline using an inverted hull on the shell only, never over the face.
+- **Outline:** Ink cartoon outline using an inverted hull on the shell and finger, never over the face.
+- **Pointing finger:** an original cartoon glove (white, Ink outline, tangerine cuff) beside the
+  Attacker's head. It points at the viewer while waiting and swings to the chosen direction on
+  reveal ([ARCHITECTURE.md](ARCHITECTURE.md#4-3d-pipeline)). Endless: only the finger moves. Versus:
+  the Attacker's head turns too.
 - **Lighting:** bright key, cyan rim light, soft fill and a cheap environment for highlights. Keep the face near-unlit so skin tones stay true.
 - **Identity:** side accent (tangerine or lime) follows the current role, plus a role icon on the helmet crest.
+- **Face:** Endless shows the player's own captured face on the AI's helmet. Versus shows the opponent's face.
 - **Arena:** glossy floor disc, cobalt gradient sky, floating rings and sparkles. The optional AR layer replaces the backdrop with the local webcam ([ARCHITECTURE.md](ARCHITECTURE.md#4-3d-pipeline)).
 
 ### 4.1 Head animations
 
-All are procedural. Angles are the on-screen mirrored pose.
+All are procedural. Angles are the on-screen mirrored pose. Durations fit inside the phase lengths in
+[GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline).
 
-| Animation | Trigger | Motion |
-|---|---|---|
-| `idle` | Default | Bob ±0.06 units at about 0.5 Hz, slight roll |
-| `windup` | Beats 3, 2, 1 | Pull back and squash, growing each beat |
-| `tell` | AI only, beat "1" | Lean about 10° towards the tell direction |
-| `snap` | Reveal | Ease with overshoot to ±35° yaw or ±25° pitch in 120 ms |
-| `impact` | Taking a hit | Squash and stretch, knock-back, magenta flash |
-| `dizzy` | After impact | Spin and orbiting stars until the next `READY` |
-| `smug` | Scoring a hit | Two bounces and a head tilt |
-| `dodge` | `SAFE` | Quick sidestep with lime and gold sparkle |
-| `ko` / `victory` | Match end | Tumble away / loop with confetti |
+| Animation | Trigger | Motion | Duration |
+|---|---|---|---|
+| `idle` | Default | Bob ±0.06 units at about 0.5 Hz, slight roll | loop |
+| `windup` | Beats 3, 2, 1 | Pull back and squash, growing each beat | 150 ms per beat |
+| `point` | Reveal, Attacker's finger | Swing with overshoot to ±60° yaw or ±45° pitch, then hold | 120 ms, hold to end of `RESOLVE` |
+| `snap` | Reveal, a head that turns | Ease with overshoot to ±35° yaw or ±25° pitch | 120 ms, hold to end of `RESOLVE` |
+| `impact` | Versus: taking a hit | Squash and stretch, knock-back, magenta flash | 400 ms |
+| `dizzy` | After `impact` | Spin and orbiting stars | until the next `READY` |
+| `smug` | Scoring a hit | Two bounces and a head tilt | 600 ms |
+| `dodge` | Versus: Defender on `SAFE` | Quick sidestep with lime and gold sparkle | 400 ms |
+| `miss` | Endless: AI on `SAFE` | Finger droops, small head shake | 500 ms |
+| `ko` / `victory` | Match end | Tumble away / loop with confetti | 1200 ms / loop |
 
-The opponent's head never moves with their live pose during a round. It moves only on reveal.
+**Endless** has no player head on screen. A hit shows the heart breaking, a camera shake (none with
+reduced motion) and a magenta edge pulse within the flash limits; the AI head plays `smug`. A dodge
+shows `miss`, a gold sparkle and the score pop.
+
+No head moves with a player's live pose during a round. Heads and fingers move only on reveal. There
+are no tells or feints.
 
 ## 5. Screens and HUD
 
 | Screen | Contents |
 |---|---|
-| Title | Logo, "Solo" and "Online" buttons, settings, privacy line. First click unlocks audio |
+| Title | Logo, "Endless" and "Online" buttons, best score, settings, privacy line. First click unlocks audio |
 | Camera permission | Why the camera is needed; retry and fix-it states |
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, preview on the helmet, retake |
 | Calibration | Step cards with arrows, live direction indicator, test step, practice beats |
-| Solo setup | Three tier cards |
+| Endless start | "Start run" button, best score, one-line rules ("Dodge the finger! Turn ON the beat.") |
 | Lobby | Host or join, room code, both players' status, opponent head preview, face-sharing notice |
 | Match | See below |
-| Results | Winner, lives, short round recap, rematch and exit |
+| Results | Endless: score, best score, "New best!" when beaten, play again and exit. Versus: winner, lives, short round recap, rematch and exit |
+
+**Endless HUD:**
+
+```
+┌──────────────────────────────────────────────────┐
+│ [YOU ♥♥♡]      SCORE 12  BEST 30      [♩ 120 BPM]│
+│                  ⟨DODGE!⟩                        │
+│                                                  │
+│      ( floating head with your face + finger )   │
+│                      "2"                         │
+│                                                  │
+│ [self view + live arrow]      [mute] [pause/leave]│
+└──────────────────────────────────────────────────┘
+```
+
+**Versus HUD:**
 
 ```
 ┌──────────────────────────────────────────────────┐
@@ -134,7 +168,7 @@ The opponent's head never moves with their live pose during a round. It moves on
 │              ( floating rival head )             │
 │                      "2"                         │
 │                                                  │
-│ [self view + live arrow]      [mute] [pause/leave]│
+│ [self view + live arrow]             [mute] [leave]│
 └──────────────────────────────────────────────────┘
 ```
 
@@ -142,7 +176,7 @@ The opponent's head never moves with their live pose during a round. It moves on
 - The self view is small and mirrored, and shows tracking health.
 - During countdown, hide the live direction arrow if playtests show that it distracts.
 - Reveal shows both chosen directions as arrows with names ("You: ← LEFT"), then the outcome and any `NEUTRAL` or void reason.
-- Pause applies to solo only. Online shows "Leave" and a reconnect overlay with a grace countdown.
+- Pause applies to Endless only. Online shows "Leave" and a reconnect overlay with a grace countdown.
 - Layout must work in landscape and portrait, with controls inside safe areas.
 
 ## 6. Audio

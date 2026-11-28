@@ -1,13 +1,50 @@
 # Implementation Plan
 
-Do phases in order. A phase is done only when every exit criterion passes. Record measurements and
-decisions in the pull request, and update [Open Decisions](GAME_DESIGN.md#7-open-decisions).
+This is a hackathon build: ship a playable game fast, in order. Do phases in order. Inside a phase,
+do the task cards in order. Each card lives in `docs/phases/` and names exactly what to read, what to
+create and how to tell it is done.
 
-Specs: [Game](GAME_DESIGN.md) · [UI](UI_AND_THEME.md) · [Architecture](ARCHITECTURE.md) · [Multiplayer](MULTIPLAYER.md)
+Specs: [Game](GAME_DESIGN.md) · [UI](UI_AND_THEME.md) · [Architecture](ARCHITECTURE.md) ·
+[Multiplayer](MULTIPLAYER.md) · [Worked examples](TEST_VECTORS.md)
+
+## Phases
+
+| Phase | Card file | Delivers | Needs a camera? |
+|---|---|---|---|
+| 0 | [phase-0.md](phases/phase-0.md) | Scaffold, tooling, lint boundaries, theme, CI checks | No |
+| 1 | [phase-1.md](phases/phase-1.md) | Engine, keyboard input and a plain but complete Endless run | No |
+| 2 | [phase-2.md](phases/phase-2.md) | 3D helmet, pointing finger, animations, face capture | Yes (from 2.3) |
+| 3 | [phase-3.md](phases/phase-3.md) | Head tracking, calibration, practice; **playtest gate** | Yes |
+| 4 | [phase-4.md](phases/phase-4.md) | Full look, HUD, effects, sound and accessibility | Yes |
+| 5 | [phase-5.md](phases/phase-5.md) | Online Versus by room code | Yes |
+| 6 | [phase-6.md](phases/phase-6.md) | Optimisation, error flows, production deploy | Yes |
+| 7 | [phase-7.md](phases/phase-7.md) | **Optional, last:** automated tests | No |
+
+The playtest gate at the end of Phase 3 must pass (or have a recorded decision) before Phases 4 and 5.
+
+## How to use a task card
+
+Every card has the same fields:
+
+| Field | Meaning |
+|---|---|
+| **Read** | The only spec sections needed. Read them before writing code |
+| **Files** | Paths to create or change. Names and exports follow the [module map](ARCHITECTURE.md#74-module-map) |
+| **Do** | The work, in order. Rules are not restated here: the linked spec is the authority |
+| **Done when** | Agent-checkable: commands that must pass, and what to look at |
+| **Human check** | Things only a person can check (a camera, other people, devices, feel). **An agent never ticks these.** It lists them under "Needs human" in its report |
+| **Not in this card** | Scope fence. Do not build these yet |
+
+Tests are **not** required to finish any card or phase. They are Phase 7. Use the
+[worked examples](TEST_VECTORS.md) to check behaviour by reasoning or by playing.
+
+Standard "Done when" for every card, unless the card says otherwise: `npm run typecheck`,
+`npm run lint` and `npm run build` pass, and the card's checkboxes are ticked.
 
 ## Targets
 
-These are goals to check, not measured results. Name the reference laptop and browser in Phase 0.
+These are goals to check, not measured results. Record the reference laptop and browser in the
+Results log during Phase 0.
 
 | Area | Target |
 |---|---|
@@ -23,132 +60,16 @@ These are goals to check, not measured results. Name the reference laptop and br
 Browsers: current Chrome and Edge first, then Firefox and Safari. Test mobile Safari and Android
 Chrome before claiming mobile support.
 
-## Phase 0: Scaffolding and theme tokens
+## Results log
 
-**Deliverables:** runnable app shell, tooling, folder layout and theme.
+The one home for measurements, playtest results and phase decisions (there are no pull requests:
+work happens on `main`). Add a row when a card asks for it.
 
-- [ ] Choose one toolchain. At planning time, WSL had no `node` and Windows had Node v24.13.0, with the repo on `/mnt/c`. Default: run commands from Windows. WSL use needs a Linux Node install and probably Vite polling for file changes
-- [ ] Vite + React + strict TypeScript; Tailwind v4; R3F and drei; Zustand; Vitest; lint and format
-- [ ] Scripts: `dev`, `build`, `preview`, `test`, `typecheck`, `lint`
-- [ ] Directory map from [Architecture](ARCHITECTURE.md#2-layers-and-directory-map), with a lint rule enforcing `engine/` and `server/` imports
-- [ ] `theme.css` tokens, self-hosted fonts, `.gitignore`, `.gitattributes` for line endings
-- [ ] Dev-only style page and a spinning R3F placeholder
-
-**Verify:** run all scripts from a fresh install; check tokens and fonts in the browser with no third-party requests.
-**Exit:** `typecheck`, `lint`, `test` and `build` pass; paths containing spaces work.
-
-## Phase 1: 3D helmet and face capture
-
-**Deliverables:** a captured face on an animated helmet.
-
-- [ ] Camera stream with basic permission errors
-- [ ] Self-hosted MediaPipe assets with lazy loading and GPU→CPU fallback
-- [ ] Viewfinder, reticle and capture gates
-- [ ] Alignment, background removal, feathered mask, `CanvasTexture`, retake
-- [ ] Procedural shell, face plate and front-projection UVs; outline; arena
-- [ ] `HeadAnimator` with every clip, and a dev panel to trigger them
-- [ ] `FaceSource` and `DummyFaceSource`
-- [ ] Unit tests for alignment maths, oval ordering and direction-to-rotation mapping
-
-**Verify:** capture with several faces, glasses, tilt and uneven light. Check that the texture is unmirrored (hold up text), no background shows, and 20 retakes do not grow GPU resources.
-**Exit:** face fits the plate without manual adjustment in the test set; 60 fps with idle animation; `LEFT` snaps screen-left.
-
-## Phase 2: Head-pose tracking and calibration
-
-**Deliverables:** `WebcamHeadTracker` implementing `DirectionInputProvider`.
-
-- [ ] Frame loop, capture timestamps and latency fallback
-- [ ] Matrix-to-yaw/pitch adapter, smoothing, classifier with hysteresis and dominance
-- [ ] Calibration flow, test step, sliders, persistence
-- [ ] Health states and a dev overlay (fps, latency, angles, state)
-- [ ] Consent-based fixture recorder storing **pose numbers only**; fixtures for signs, noise, flicks and diagonals
-- [ ] Unit tests for pose maths and classifier
-
-**Verify:** run the classifier, stability, fps and latency targets in bright, dim and backlit rooms, with high and low cameras. Measure with the 3D scene running. Confirm in the network panel that no camera data leaves.
-**Exit:** targets pass on the reference laptop; axis signs confirmed by fixtures; main-thread or worker decision recorded.
-
-## Phase 3: Core engine and single-player
-
-**Deliverables:** a full playable solo match with plain UI.
-
-- [ ] `TimingConfig`, `judgeWindow`, `resolveRound`, match state, seeded RNG
-- [ ] Round controller with the [state machine](ARCHITECTURE.md#6-state-machine); `LocalMatchHost`
-- [ ] Minimal audio-clock beat scheduler (clicks only)
-- [ ] AI tiers, tells and escalation
-- [ ] `KeyboardProvider` with pre-arm and bot; production exclusion check
-- [ ] Practice mode with onset feedback
-
-**Unit tests (fake clock, no browser):**
-- [ ] Every row of the outcome table and every step of the resolution order
-- [ ] Keep-attack on hit; swap on safe and forfeit
-- [ ] Onsets at −601, −600, −101, −100, 0, +300 and +301; confirmation during drain
-- [ ] One-sample flick, rapid reversal, diagonal
-- [ ] First and second false start, including both sides at once
-- [ ] Forfeit streak, reset, third-forfeit penalty including a knockout
-- [ ] Tracking gap before and after lock; void counting; recalibration pause
-- [ ] Round cap with a leader and with sudden death
-- [ ] Every state transition; stale events ignored
-- [ ] AI determinism and no access to current-round input; tier frequencies over many seeds
-
-**Verify:** play complete matches at each tier with webcam and keyboard.
-**Exit:** all tests pass.
-**Playtest gate (before Phases 4 and 5):** with at least 5 people, each doing 20 beats after practice, at least 90% of deliberate turns lock correctly. If not, tune guidance, grace and latency offset, then consider a 400 ms window. Record the decision.
-
-## Phase 4: UI, HUD and audio
-
-**Deliverables:** the complete look, sound and accessibility for solo play.
-
-- [ ] UI kit and all non-lobby screens
-- [ ] HUD, hearts, role banners, reveal arrows, reason text
-- [ ] Speed lines, particles, shake, role-swap and results effects
-- [ ] All synthesised sounds, audio unlock, persistent mute and volume
-- [ ] Reduced motion, live-region announcements, keyboard navigation
-- [ ] AR backdrop toggle
-
-**Verify:** play muted, with sound only plus numerals, in greyscale, with reduced motion and by keyboard in menus. Check contrast, flash limits, portrait and landscape.
-**Exit:** every event in the sound table is wired; AA contrast for text; 60 fps holds during effects with tracking on; no Nintendo assets or names ship.
-
-## Phase 5: Online 1v1
-
-**Deliverables:** room-code play between two browsers.
-
-- [ ] **First:** check current Cloudflare and `partyserver` docs and free-plan limits; note findings in [Multiplayer](MULTIPLAYER.md)
-- [ ] Worker and `MatchRoom` sharing `engine/` and `protocol/`; local dev with one command
-- [ ] Rooms, seats, tokens, limits, expiry
-- [ ] Lobby, privacy notice, stock avatar, face encode and transfer
-- [ ] Clock sync, scheduling, commits, deadlines, `RemoteMatchHost`
-- [ ] Heartbeat, pause and grace, resume, refresh, forfeit, abandonment, rematch
-- [ ] Persistence and alarms; dev delay/jitter wrapper
-- [ ] Tests for [every protocol and recovery case](MULTIPLAYER.md#9-testing), plus invalid and oversized payloads
-- [ ] Early preview deployment for HTTPS testing
-
-**Verify:**
-- [ ] Two visible windows in keyboard mode play a full match and rematch
-- [ ] Two devices on different networks, including a hotspot and a campus network
-- [ ] 100, 250 and 500 ms delay with jitter
-- [ ] Close, refresh, hide, network off and server restart at each phase
-- [ ] No early opponent reading in traffic
-- [ ] Beat skew measured, for example by filming both screens and speakers at 120 fps or higher
-
-**Exit:** 10 consecutive cross-network matches finish without desync; sync and payload targets pass; every disconnect row behaves as written; room data is deleted on expiry.
-
-## Phase 6: Polish, optimisation and deployment
-
-**Deliverables:** a public production build.
-
-- [ ] Split bundles; lazy-load 3D and MediaPipe; cache versioned assets; check static asset size limits
-- [ ] Profile frame time, allocations, GPU memory and thermals over a 10-minute session
-- [ ] Quality fallback for slow devices
-- [ ] All [error flows](ARCHITECTURE.md#9-errors-and-performance)
-- [ ] `wrangler` config with Durable Object migration, static assets and security headers (including a CSP that allows WASM)
-- [ ] CI: typecheck, lint, test, build, dev-code exclusion check
-- [ ] Privacy text, licences and attributions, final original title, README
-- [ ] Browser and device matrix
-
-**Verify:** use a fresh profile on the production URL; deny then grant the camera; simulate model-load failure and context loss.
-**Exit:** all targets pass or have a recorded exception; two outside players can finish a match using only the link and room code; rollback steps are documented.
+| Date | Card | What | Result | Device / browser |
+|---|---|---|---|---|
+| | 0.1 | Reference laptop and browser | *to fill* | |
 
 ## Later (not scheduled)
 
-- Finger-pointing attacker input ([KIV design](ARCHITECTURE.md#71-kiv-finger-pointing-design-only)).
-- The dev keyboard mode is scheduled in Phase 3; a player-facing alternative input would need its own design.
+- Hand-pointing attacker input ([KIV design](ARCHITECTURE.md#75-kiv-hand-pointing-input-design-only)).
+- A player-facing alternative to head input would need its own design.

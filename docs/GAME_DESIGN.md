@@ -1,7 +1,8 @@
 # Game Design
 
 A beat-driven "Don't Look That Way" (*Acchi Muite Hoi*) duel played with your head.
-This file is the source of truth for **rules and timing**. State machine: [ARCHITECTURE.md](ARCHITECTURE.md#6-state-machine).
+This file is the source of truth for **rules and timing**. Worked examples with exact results:
+[TEST_VECTORS.md](TEST_VECTORS.md). State machine: [ARCHITECTURE.md](ARCHITECTURE.md#6-state-machine).
 Networking: [MULTIPLAYER.md](MULTIPLAYER.md). Presentation: [UI_AND_THEME.md](UI_AND_THEME.md).
 
 ## 1. Terms
@@ -10,76 +11,110 @@ Networking: [MULTIPLAYER.md](MULTIPLAYER.md). Presentation: [UI_AND_THEME.md](UI
 |---|---|
 | Direction | `UP`, `DOWN`, `LEFT`, `RIGHT`, in the player's **own** frame (`LEFT` = the player's left) |
 | `NEUTRAL` | No valid turn was locked |
-| Void | The round could not be judged fairly. It is replayed and changes no lives or roles |
+| Frame / sample | One classified camera frame: capture time, tracked or not, and a `DirectionState` |
+| Candidate | A possible turn that has started but is not yet confirmed (§4.1) |
+| Lock | A confirmed turn. Its **onset** is the capture time of its first frame |
+| Void | The round could not be judged fairly. It is replayed and changes no lives, roles or score |
 | Resolved round | A round ending in `HIT`, `SAFE` or `FORFEIT` |
+| Seat | `0` or `1`. In Endless, the player is seat `0` and the AI is seat `1` |
 
-Directions are compared as canonical labels. Rendering mirrors the opponent's head so that their
-`LEFT` appears on screen-left. "Same direction" then looks the same as it is judged. Mirroring never
-reaches the engine or the network.
+Directions are compared as canonical labels. Rendering mirrors heads so that a `LEFT` turn appears on
+screen-left. "Same direction" then looks the same as it is judged. Mirroring never reaches the engine
+or the network.
 
-## 2. Core loop
+## 2. Modes and core loop
 
-- Two sides with **3 lives** each: player vs. AI, or player vs. player.
-- One side is Attacker and the other Defender. The match seed (local) or server picks the first Attacker.
+There are two match modes. Both use the same engine, rules and timeline.
+
+| Mode | Where | Attacker | Ends when |
+|---|---|---|---|
+| **Versus** | Online 1v1 by room code ([§6.2](#62-online-1v1)) | Alternates by the table below | A side reaches 0 lives, the round cap (§5.3), or a forfeit/abandon rule |
+| **Endless** | Solo vs. AI ([§6.1](#61-endless-solo)) | **Always the AI.** The player always defends | The player reaches 0 lives |
+
+- Each side starts with **3 lives**. One side is Attacker and the other Defender.
 - Both turn on the same beat. Neither sees the other's choice until both are locked.
-- The first side to reduce the opponent to 0 lives wins.
+- The Attacker's choice is shown as a pointing finger ([UI](UI_AND_THEME.md#41-head-animations)).
 
-| Attacker | Defender | Outcome | Lives | Next Attacker |
-|---|---|---|---|---|
-| Direction D | Direction D | `HIT` | Defender −1 | **Same Attacker** |
-| Direction D | Different direction | `SAFE` | none | Roles swap |
-| Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Same Attacker |
-| `NEUTRAL` | anything | `FORFEIT` | see §5.2 | Roles swap |
+| Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
+|---|---|---|---|---|---|
+| Direction D | Direction D | `HIT` | Defender −1 | **Same Attacker** | Player −1 life |
+| Direction D | Different direction | `SAFE` | none | Roles swap | Score +1 (a dodge) |
+| Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Same Attacker | Player −1 life |
+| `NEUTRAL` | anything | `FORFEIT` | none | Roles swap | Cannot happen (the AI always turns); if it does, nothing changes |
 
-A successful attack keeps the initiative, so combos are possible. With uniformly random choices, each
-attack hits with probability 1/4, and a given streak sweeps all 3 lives with probability 1/64.
+- A successful attack keeps the initiative, so combos are possible. With uniformly random choices,
+  each attack hits with probability 1/4.
+- A `FORFEIT` never costs a life and has **no streak penalty**. In Versus, stalling by forfeiting is
+  bounded only by the round cap (§5.3).
+- Only Defenders lose lives, and each round removes at most one life.
+
+| `RulesConfig` key | Default | Used in |
+|---|---|---|
+| `startingLives` | 3 | Both |
+| `roundCap` | 40 resolved rounds | Versus |
+| `voidConsecutiveLimit` | 3 | Versus: forfeits the match. Endless: pauses for recalibration (§5.2) |
+| `voidTotalLimit` | 8 per match | Versus |
+| `ramp.dodgesPerStep` / `ramp.predictorStep` / `ramp.predictorMax` | 5 / 0.05 / 0.75 | Endless (§6.1) |
+| `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 450 | Endless (§6.1) |
 
 ## 3. Resolution order
 
-The engine applies the first matching rule:
+The engine applies the first matching rule. A missing reading (`null`, Versus only) is treated as a
+`VOID` with reason `NET_TIMEOUT` for that seat.
 
-1. Either reading is `VOID` → void.
-2. Either side has a `FALSE_START` and has not yet been warned → warn each such side, then void.
-3. Attacker is `NEUTRAL` → `FORFEIT` (this also covers both being `NEUTRAL`).
-4. Defender is `NEUTRAL` → `HIT`.
+1. Either reading is `VOID` → void. Every seat with a `VOID` (or `null`) reading is a cause.
+2. Either side has a `FALSE_START` and has not yet been warned this match → mark each such side
+   warned, then void with `FALSE_START_WARNING`.
+3. Attacker is `NEUTRAL` (any reason) → `FORFEIT`. This also covers both being `NEUTRAL`.
+4. Defender is `NEUTRAL` (any reason) → `HIT`.
 5. Directions match → `HIT`; otherwise `SAFE`.
 
 A Defender must auto-lose on `NEUTRAL`: otherwise holding still is always "different" and always safe.
 
+After a resolved round: `resolvedRounds` +1 and both sides' consecutive void counts reset to 0.
+After every round, resolved or void, `roundId` +1.
+
 ## 4. Round timeline
 
 All times are milliseconds relative to **`T0`**, the "LOOK!" beat. All values live in one
-`TimingConfig` object that is shared by client and server.
+`TimingConfig` object that is shared by client and server ([ARCHITECTURE.md](ARCHITECTURE.md#72-config-objects)).
+`beatMs` is 600 in Versus; in Endless it shrinks with the score (§6.1), and every value written
+below as `beatMs` moves with it.
 
 | Phase | Time | What happens |
 |---|---|---|
-| `READY` | before −1800 | Role banner. Each side must hold neutral for **500**. After **4000**, show a "face front" prompt with a recalibrate option. No countdown starts until ready |
-| `BEAT_COUNTDOWN` | −1800 / −1200 / −600 | "3", "2", "1" at a 600 beat (100 BPM) |
-| `ACTIVE_WINDOW` | 0 to +300 | "LOOK!" at 0. A movement **onset** is valid from **−100** to **+300** |
-| `LOCK_IN` | +300 to +450 | Process late frames, judged by capture time. Then emit one reading |
-| `RESOLVE` | local: from +450; online: when the result arrives (server deadline +1500) | Reveal both directions; **500** |
+| `READY` | before `−3·beatMs` | Role banner. The player must hold neutral for **500** (`readyHoldMs`). After **4000**, show a "face front" prompt with a recalibrate option. No countdown starts until ready |
+| `BEAT_COUNTDOWN` | `−3·beatMs`, `−2·beatMs`, `−beatMs` | "3", "2", "1" (−1800 / −1200 / −600 at 100 BPM) |
+| `ACTIVE_WINDOW` | 0 to +300 | "LOOK!" at 0. A turn **onset** is valid from **−100 to +300, both included** |
+| `LOCK_IN` | +300 to +450 | A candidate may still be confirmed by a frame captured up to **+450, included**. The reading is final when the first frame captured after +450 arrives, or at **+550** wall clock (`lateFrameGraceMs`), whichever is first |
+| `RESOLVE` | local: once the reading is final; online: when the result arrives (server deadline +1500) | Reveal both directions; **500** |
 | `HIT_FEEDBACK` | 1500 | Impact, life loss, dizzy stars, smug bounce |
-| `ROLE_SWAP` | 1000 | After `SAFE` or `FORFEIT`: badges exchange |
+| `ROLE_SWAP` | 1000 | Versus only, after `SAFE` or `FORFEIT`: badges exchange |
 | void notice | 1200 | Reason banner (`VOID` phase), then `READY` |
 
 ```
  -1800     -1200     -600      -100   0 "LOOK!"      +300    +450
    "3"       "2"      "1"        |    |               |       |
    |---------|---------|---------|----|== window =====|-drain-|--> RESOLVE
-   |<------- false-start zone ------->|
-                       ^ -600        ^ onsets accepted from here
+                       |<- false-start ->|
+                       ^ -beatMs        ^ onsets accepted from here (inclusive)
 ```
 
-| `TimingConfig` key | Default |
-|---|---|
-| `readyHoldMs` / `readyPromptMs` | 500 / 4000 |
-| `beatMs` | 600 |
-| `earlyGraceMs` | 100 |
-| `windowMs` | 300 |
-| `lockInDrainMs` | 150 |
-| `resolveRevealMs` | 500 |
-| `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 |
-| `serverCommitDeadlineMs` | 1500 (after `T0`) |
+| `TimingConfig` key | Default | Meaning |
+|---|---|---|
+| `readyHoldMs` / `readyPromptMs` | 500 / 4000 | Neutral hold needed in `READY` / when to show the prompt |
+| `localScheduleLeadMs` | 200 | Solo: gap between scheduling a round and beat "3" |
+| `beatMs` | 600 | Countdown beat; the false-start zone starts at `−beatMs` |
+| `earlyGraceMs` | 100 | Valid onsets start at `−earlyGraceMs` |
+| `windowMs` | 300 | Valid onsets end at `+windowMs` (inclusive) |
+| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+450, inclusive) |
+| `lateFrameGraceMs` | 100 | Wall-clock wait after +450 for late frames |
+| `confirmFrames` | 2 | Consecutive same-direction tracked frames that confirm a candidate |
+| `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
+| `minTrackedFrames` | 4 | Fewer tracked frames than this in −100 to +450 voids (§5.2) |
+| `resolveRevealMs` | 500 | |
+| `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
+| `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
 The window is accurate only if players move **on the rhythm**. Reacting to the "LOOK!" cue takes
 longer than 300 ms for many people once head travel is included. Tutorial copy must say
@@ -87,20 +122,38 @@ longer than 300 ms for many people once head travel is included. Tutorial copy m
 
 ### 4.1 Lock rules
 
-- A **candidate** starts at the first sample classified as a direction after a `NEUTRAL` sample.
-- It is **confirmed** by 2 consecutive samples with the same direction. **Onset** is the capture time of the first.
-- The confirming sample may fall just after +300, within the drain period, if the onset was in the window.
-- **First confirmed direction wins.** Later flicks, returns and reversals are ignored.
-- A one-sample flick is noise and does not lock.
-- Diagonals use the dominant axis only if it leads by the classifier margin; otherwise the sample is `NEUTRAL`.
+These rules are applied by `judgeWindow` to the classified frames of one round. Frames come from the
+classifier, which already turns diagonals into a direction
+([ARCHITECTURE.md](ARCHITECTURE.md#53-head-pose-and-classification)), so judging never sees a diagonal.
+
+1. **Untracked frames are skipped.** A frame with no face neither starts, confirms nor breaks a
+   candidate. Long gaps are handled by the void rule in §5.2.
+2. **A candidate starts only straight after a `NEUTRAL` frame**: the first tracked frame with a
+   direction whose previous tracked frame was `NEUTRAL`. Going from one direction straight to another
+   (for example `LEFT` then `RIGHT`) does **not** start a candidate. The head must return to neutral
+   first; it may then turn again, still inside the window.
+3. **Confirmation:** the candidate is confirmed by `confirmFrames` (2) consecutive tracked frames with
+   the same direction, the first of them included. The onset is the capture time of the first.
+   A `NEUTRAL` frame or a different direction cancels the candidate.
+4. The confirming frame may fall after +300, up to +450 inclusive, if the onset was in the window.
+   Frames captured after +450 are ignored.
+5. **First lock wins.** Later flicks, returns and reversals are ignored.
+6. A one-frame flick is noise and does not lock.
+7. A candidate whose onset is after +300 can never lock, so the reading is `NO_TURN`.
 
 ### 4.2 False starts
 
-A false start is a direction confirmed with onset in **[−600, −100)**. It applies even if the head
-returns to neutral. Earlier movement is ignored.
+A false start is either of these, and it applies even if the head later returns to neutral:
 
-- A side's **first** false start in a match voids the round with a warning.
-- Every later one is read as `NEUTRAL` (rules 3 to 5 apply).
+- A lock with onset in **`[−beatMs, −100)`** (−600 up to but not including −100).
+- **A turn already held as the zone opens:** the first tracked frame at or after `−beatMs` shows a
+  direction, and so does the tracked frame just before it. (The head was already turned at the start
+  of the zone.)
+
+Movement that starts and returns to neutral before `−beatMs` is ignored.
+
+- A side's **first** false start in a match voids the round with a warning (§3, rule 2).
+- Every later one is read as `NEUTRAL` with reason `FALSE_START` (rules 3 to 5 apply).
 
 ## 5. Edge cases
 
@@ -108,103 +161,162 @@ returns to neutral. Earlier movement is ignored.
 
 | Reason | Meaning |
 |---|---|
-| `NO_TURN` | No direction confirmed with a valid onset |
-| `AMBIGUOUS` | The head moved but stayed in the diagonal margin |
+| `NO_TURN` | No lock with a valid onset (including late turns, flicks and direct reversals) |
 | `FALSE_START` | See §4.2 |
 
 Show the reason on the result screen, so a player can tell a rules loss from a tracking problem.
 
-### 5.2 Forfeit limit
+### 5.2 Voids
 
-Count each side's consecutive forfeits **across its own attack turns**. A confirmed attack direction
-resets the count. On the **third**, that Attacker loses 1 life and the count resets. Roles still swap.
-This stops endless stalling and is the only way an Attacker loses a life.
+| Void reason | Trigger | Attributed to | Counted |
+|---|---|---|---|
+| `TRACKING_LOST` | See the rule below | That side | Yes |
+| `TAB_HIDDEN` | Page hidden from `−3·beatMs` to +450 | That side | Yes |
+| `SCHEDULE_MISSED` | Online schedule arrived after the "3" beat was due | That side | Yes |
+| `NET_TIMEOUT` | No commit by the server deadline | The missing side | Yes, unless **both** sides are missing: then neither is counted |
+| `DISCONNECT` | Connection lost mid-round | Handled by the grace budget | No |
+| `FALSE_START_WARNING` | Issued by the engine (§3, rule 2) | The warned side(s) | No |
 
-### 5.3 Voids
+**`TRACKING_LOST` rule.** Look at tracked frames captured from −100 to +450.
 
-| Void reason | Trigger | Attributed to |
-|---|---|---|
-| `TRACKING_LOST` | Before any lock: a face gap over 150 ms within −100 to +450, or fewer than 4 tracked samples there | That side |
-| `TAB_HIDDEN` | Page hidden during countdown, window or lock-in | That side |
-| `SCHEDULE_MISSED` | Online schedule arrived after the "3" beat was due | That side |
-| `NET_TIMEOUT` | No commit by the server deadline | The missing side |
-| `DISCONNECT` | Connection lost mid-round | Handled by the grace budget, not void counts |
-| `FALSE_START_WARNING` | Issued by the engine (§3, rule 2) | Not counted |
+- If a turn locked, check only up to its confirming frame. If the time from −100 to the first
+  tracked frame, or between consecutive tracked frames, is **more than 150 ms**, the reading is
+  `TRACKING_LOST` instead of the lock. A lock that finished before tracking was lost still counts,
+  since turning far can hide landmarks.
+- If nothing locked: the reading is `TRACKING_LOST` if there are fewer than 4 tracked frames, or if
+  any gap (from −100 to the first frame, between frames, or from the last frame to +450) is more
+  than 150 ms. Otherwise it is `NO_TURN`.
+- A false start (§4.2) stands whatever happens to tracking afterwards.
 
-- A lock confirmed before tracking is lost still counts, since turning far can hide landmarks.
+**Counting.**
+
 - A void is **never** converted to `NEUTRAL`.
-- Local: 3 consecutive voids pause the match for recalibration.
-- Online anti-stall: a side with 3 consecutive attributed voids, or 8 in one match, forfeits the match.
-  The counts include `TRACKING_LOST`, `TAB_HIDDEN`, `SCHEDULE_MISSED` and `NET_TIMEOUT`.
-  A resolved round resets the consecutive count. The first two consecutive voids show a fix-it hint.
+- "Counted" voids add 1 to that side's consecutive and total void counts. A resolved round resets
+  both sides' consecutive counts to 0. Uncounted voids change no counts.
+- **Endless:** when the player's consecutive count reaches 3, the match pauses for recalibration.
+  Resuming after recalibration resets the count to 0. The total is not used.
+- **Versus anti-stall:** a side whose consecutive count reaches 3, or whose total reaches 8, forfeits
+  the match (`FORFEIT_STALL`). If both sides reach a limit in the same round, the match is
+  `ABANDONED` with no winner. The first two consecutive voids show a fix-it hint.
 
-### 5.4 Ties and long matches
+### 5.3 Round cap and sudden death (Versus only)
 
-- Each round removes at most one life from one side (a hit or a forfeit penalty), so both sides cannot be eliminated at once.
-- After **40 resolved rounds**, the side with more lives wins.
-- If lives are level, enter **sudden death**: the next life lost decides it. Voids do not count towards 40.
-- If both players disconnect past grace, the match is **abandoned** with no winner.
+After each resolved round, check in this order:
 
-### 5.5 Other cases
+1. **In sudden death** and a life was lost → the other side wins (`SUDDEN_DEATH`), even if that
+   life was the last one.
+2. A side has 0 lives → the other side wins (`LIVES`), including on round 40.
+3. `resolvedRounds` has just reached **40** → if one side has more lives, it wins (`ROUND_CAP`).
+   If lives are level, enter **sudden death**: the next life lost decides it.
+
+Voids do not count towards 40. If both players disconnect past grace, the match is **abandoned**
+with no winner.
+
+Endless has no round cap.
+
+### 5.4 Other cases
 
 | Case | Handling |
 |---|---|
 | No face during `READY` | Wait and prompt; no countdown |
 | Several faces | Track one face only; show a "one player in frame" hint |
 | Player moves their seat | `READY` fails to reach neutral → offer recalibration. Online time limits are in [MULTIPLAYER.md](MULTIPLAYER.md) |
-| Leave button | Immediate forfeit after confirmation |
+| Leave button | Endless: end the run after confirmation (the score counts). Versus: immediate forfeit after confirmation |
 
 ## 6. Modes
 
-### 6.1 Single-player
+### 6.1 Endless (solo)
 
-The same rules, timeline and engine as online. A local host plays the server's role.
+The AI attacks every round and the player always dodges. A local host plays the server's role with
+the same engine and timeline.
 
-**Fairness invariant:** the AI fixes its direction and tell when the round is **scheduled**, using only
-the seed, match state and **earlier** rounds. It never reads the current round's samples.
+- **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. The **score** is the
+  number of `SAFE` rounds (dodges). The best score is saved on the device.
+- **Face:** the floating helmet shows **the player's own captured face**. The AI attacks with a
+  pointing finger; its head does not turn.
+- No role swaps, no round cap, no forfeits, no tells or feints.
 
-**AI goal:** when attacking, match the player's likely dodge. When defending, avoid the player's likely
-attack. Each prediction therefore keeps separate attack and dodge histories.
+**Difficulty ramp.** With `step = floor(score / 5)`:
 
-**Tells:** on beat "1" the AI head leans towards a "tell" direction. A truthful tell matches the real
-choice; a feint does not. A tell is useful to the player in both roles.
+| Value | Formula | Score 0 | 5 | 25 | 30 | 75+ |
+|---|---|---|---|---|---|---|
+| Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
+| `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
 
-| Tier | Name | Tell rate | Truthful when shown | Predictor weight | Predictor |
-|---|---|---|---|---|---|
-| 1 | Rookie | 0.80 | 0.90 | 0.00 | none (uniform) |
-| 2 | Raider | 0.50 | 0.70 | 0.40 | direction frequency, last 10 |
-| 3 | Boss | 0.30 | 0.50 | 0.65 | order-2 Markov, falling back to frequency |
+The countdown and the false-start zone follow `beatMs`. The −100 grace, the 300 ms window and the
+drain never change. Timing for each round is fixed when it is scheduled.
 
-- With probability = predictor weight the AI uses its prediction; otherwise it picks uniformly.
-- **Escalation:** for each life the AI has lost, tell rate −0.05 and predictor weight +0.05 (Rookie's stays 0).
-  The uniform share never drops below 0.25.
-- The AI never false-starts, voids or returns `NEUTRAL` in v1.
-- Values are starting points for playtests. Use a seeded RNG so tests are deterministic.
+**Fairness invariant:** the AI fixes its direction when the round is **scheduled**, using only the
+seed, match state and **earlier** rounds. It never reads the current round's frames.
+
+**AI choice.** Each round draws exactly two random numbers `r1`, then `r2`, from the seeded RNG, in
+that order, always:
+
+1. With `w` = the predictor weight: if `r1 < w` and a prediction exists, use the predicted
+   distribution; otherwise use uniform (0.25 each).
+2. Pick the direction with `r2` from that distribution, using cumulative order `UP`, `DOWN`, `LEFT`,
+   `RIGHT` (a weighted roll, not the most likely direction).
+
+**Prediction** of the player's next dodge, from the **history**: the player's `DIRECTION` readings
+from resolved rounds, oldest first. `NEUTRAL` readings and voided rounds are not recorded.
+
+1. Empty history → no prediction.
+2. **Order-2 Markov:** take the last two entries as the context. Count what followed that same pair
+   earlier in the history. If there are at least 2 such observations, return
+   `(count[d] + 1) / (observations + 4)` for each direction.
+3. **Otherwise, frequency** over the last 10 entries (or fewer):
+   `(count[d] + 1) / (entries + 4)`.
+
+The AI never false-starts, voids or returns `NEUTRAL`. Ramp values are starting points for
+playtests (Open Decisions).
 
 ### 6.2 Online 1v1
 
 Two browsers join by room code. There is no local hotseat. Each player sees the **opponent's captured
-face** on the floating head. A rematch needs both players to accept; lives, counters and warnings reset.
+face** on the floating head. On reveal, the Defender's head turns; the Attacker's head turns **and** a
+pointing finger shows the direction. A rematch needs both players to accept; lives, counters and
+warnings reset.
 
 ### 6.3 Practice
 
 Calibration ends with unlimited practice beats showing the detected direction and onset offset
-(for example "+120 ms" or "too early"). No lives are involved. Offer a skip button.
+(for example "+120 ms", "too early" for a false start, "no turn" for `NO_TURN`). No lives are involved.
+Practice uses `beatMs` 600. Offer a skip button.
 
 ## 7. Open Decisions
 
-Defaults below are assumptions. Change them here first, then in `TimingConfig` or rules config.
+Defaults below are assumptions. Change them here first, then in the config objects.
+Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 | # | Question | Current default | Decide by |
 |---|---|---|---|
 | 1 | Is a 300 ms window playable? | 300. Playtest gate: if under 90% of deliberate turns lock after practice, tune grace and offsets first, then consider 400 | Phase 3 exit |
-| 2 | Early grace and false-start zone | −100; [−600, −100) | Phase 3 |
-| 3 | Camera latency offset when capture time is unavailable | Constant 60 ms. A per-device calibration would mix in human anticipation | Phase 2 |
-| 4 | Is keep-attack-on-hit too swingy? | Keep (chosen by the project owner) | Revisit after playtests |
-| 5 | Defender auto-hit on `NEUTRAL` with imperfect tracking | Keep; void rules and reason text reduce unfairness | Phase 3 |
-| 6 | Forfeit limit, void caps, 40-round cap | 3 / 3 consecutive and 8 total / 40 | Phase 5 |
+| 2 | Early grace and false-start zone | −100; `[−beatMs, −100)` | Phase 3 playtest |
+| 3 | Camera latency offset when capture time is unavailable | Constant 60 ms. A per-device calibration would mix in human anticipation | Phase 3 |
+| 4 | Is keep-attack-on-hit too swingy (Versus)? | Keep (chosen by the project owner) | Revisit after online playtests |
+| 5 | Defender auto-hit on `NEUTRAL` with imperfect tracking | Keep; void rules and reason text reduce unfairness | Phase 3 playtest |
+| 6 | Void caps and round cap | 3 consecutive and 8 total / 40 | Phase 5 |
 | 7 | Client trust | A modified client can fake its own input but cannot see the opponent's early. Accepted for casual play | Revisit only if ranked play is added |
-| 8 | Inference on main thread or worker | Main thread behind an adapter | Phase 2 profiling |
-| 9 | Head geometry | Procedural helmet and face plate; a custom GLB or MediaPipe canonical face mesh are later options | Phase 1 |
+| 8 | Inference on main thread or worker | Main thread behind an adapter | Phase 3 profiling |
+| 9 | Head geometry | Procedural helmet and face plate; a custom GLB or MediaPipe canonical face mesh are later options | Phase 2 |
 | 10 | Shipped title | Codename "Look Away!". Do not use "Face Raiders", "3DS" or other Nintendo names or assets in the product | Before deployment |
-| 11 | AI tier values | Table in §6.1 | Phase 3 playtests |
+| 11 | Endless ramp values | Table in §6.1 | Phase 3 playtests |
+| 12 | Multiplayer hosting | The client is on GitHub Pages now. Choose between Pages + a separate Cloudflare Worker for rooms, or moving everything to one Cloudflare origin ([MULTIPLAYER.md](MULTIPLAYER.md#1-decision)) | Phase 5, task 5.0 |
+| 13 | Per-IP rate limiting for room creation and joins | A per-room Durable Object cannot see other rooms; needs a Cloudflare rate-limiting binding or a shared object | Phase 5, task 5.0 |
+| 14 | Stalling by repeated forfeits in Versus | Accepted; bounded by the 40-round cap | Revisit after online playtests |
+
+### 7.1 Settled decisions (2026-11-28, by the project owner)
+
+Do not change these without asking. They can look unusual, so they are listed on purpose.
+
+- Valid onsets include both ends: −100 and +300.
+- A candidate starts only after a `NEUTRAL` frame; direct reversals never lock (§4.1).
+- Untracked frames are skipped inside a candidate (§4.1).
+- A turn already held when the false-start zone opens is a false start (§4.2).
+- Diagonals continue the previous direction or take the larger axis; there is no `AMBIGUOUS` reason.
+- Forfeits carry no penalty.
+- A both-missing `NET_TIMEOUT` counts for neither side; both sides stalling at once → `ABANDONED`.
+- Sudden-death wins report `SUDDEN_DEATH`.
+- Solo is Endless: the AI always attacks; weighted-roll prediction; ramp of prediction **and** tempo;
+  no tells; the player's own face on the AI's helmet.
+- Attackers are shown with a pointing finger. Online, the attacker's head also turns.

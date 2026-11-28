@@ -1,14 +1,17 @@
 # Multiplayer
 
-Online 1v1 between two browsers using a room code. Rules: [GAME_DESIGN.md](GAME_DESIGN.md).
-Client interfaces: [ARCHITECTURE.md](ARCHITECTURE.md#7-interfaces).
+Online 1v1 (Versus mode) between two browsers using a room code. Rules: [GAME_DESIGN.md](GAME_DESIGN.md).
+Client interfaces and engine types: [ARCHITECTURE.md](ARCHITECTURE.md#7-interfaces). All numbers
+here live in `NetConfig` (§10).
+
+Nothing in this file is built before Phase 5. Phase 5 starts with task 5.0: check the current
+Cloudflare and `partyserver` docs, then settle the hosting decision below **with the user**.
 
 ## 1. Decision
 
-**Use an authoritative Cloudflare Worker with one SQLite-backed Durable Object per room, using
-`partyserver` on the server and `partysocket` on the client.** The same Worker deployment serves the
-static app, so there is one deploy and one origin. This is the PartyKit programming model running
-directly on Workers.
+**Referee (decided):** an authoritative Cloudflare Worker with one SQLite-backed Durable Object per
+room, using `partyserver` on the server and `partysocket` on the client. This is the PartyKit
+programming model running directly on Workers.
 
 | Criterion | PeerJS (WebRTC) | **Workers + Durable Object** | Node WebSocket server |
 |---|---|---|---|
@@ -21,17 +24,36 @@ directly on Workers.
 PeerJS's lower latency matters little here: windows are judged on each player's own capture
 timestamps, so network delay only affects when the result is revealed.
 
-**Verify in Phase 5, before coding:** current free-plan Durable Object limits and billing, the
-WebSocket hibernation API, and current `partyserver` / `partysocket` setup. These come from background
-knowledge and have not been checked against live documentation.
+**Hosting of the client (open, [Open Decision 12](GAME_DESIGN.md#7-open-decisions)):** the client is
+currently built by `.github/workflows/deploy.yml` and published to GitHub Pages under
+`/<repo-name>/`. Choose one option in task 5.0, with the user:
+
+| | A: Pages + separate Worker | B: everything on Cloudflare |
+|---|---|---|
+| Client | GitHub Pages (as now) | Worker static assets |
+| Rooms | Worker on `*.workers.dev` (or a custom domain) | Same Worker, same origin |
+| Client config | `VITE_PARTY_HOST` names the Worker host | Relative URLs |
+| Cross-origin | WebSockets have no CORS, but `POST /api/rooms` needs CORS headers for the Pages origin; `Origin` allowlist includes the Pages origin | None |
+| CSP | `<meta>` tag only (Pages sets no custom headers) | Real response headers |
+| Deploys | CI for Pages + `wrangler deploy` for the Worker | `wrangler deploy` only; retire or change the Pages workflow; base path becomes `/` |
+
+Until this is decided, write client code that works with both: take the room host from
+`VITE_PARTY_HOST` with the current origin as the fallback, and build asset URLs from `BASE_URL`.
+
+**Verify in task 5.0, before coding:** current free-plan Durable Object limits and billing, the
+WebSocket hibernation API, current `partyserver` / `partysocket` setup (including the URL pattern in
+§3), Wrangler config format and Durable Object migrations, and per-IP rate limiting options
+([Open Decision 13](GAME_DESIGN.md#7-open-decisions)). These come from background knowledge and have
+not been checked against live documentation. Note the findings in this file.
 
 ## 2. Topology
 
 ```
-Browser A ──WSS──┐                                    ┌── static assets
-                 ├── Worker ── MatchRoom DO (per code)│
-Browser B ──WSS──┘      └─────────────────────────────┘
+Browser A ──WSS──┐
+                 ├── Worker ── MatchRoom DO (one per room code)
+Browser B ──WSS──┘
   webcam and pose stay local        referee: shared engine + protocol
+  client served by Pages (A) or by the same Worker (B)
 ```
 
 - The server owns the seed, roles, lives, counters, schedule and results.
@@ -40,14 +62,16 @@ Browser B ──WSS──┘      └──────────────�
 ## 3. Rooms and matchmaking
 
 - `POST /api/rooms` creates a room. The server draws a **5-character** code from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, asks that Durable Object to claim it, and retries on collision.
-- Clients connect to `/parties/match-room/{CODE}`. Unclaimed codes return `ROOM_NOT_FOUND` and create no state.
+- Clients connect to `/parties/match-room/{CODE}` (partyserver's default `/parties/:party/:room` pattern for a `MatchRoom` binding; confirm in task 5.0). Unclaimed codes return `ROOM_NOT_FOUND` and create no state.
 - Exactly 2 seats; further joins get `ROOM_FULL`. There is no public matchmaking.
 - Each seat gets a random `resumeToken` in `welcome`. It goes in `sessionStorage` and is sent in `hello`, **never in the URL** or logs.
 - If the same token connects twice, the new socket wins and the old one gets `SUPERSEDED`.
 - Expire a room after 10 idle minutes (alarm), or 2 minutes after both players leave.
-- Check `Origin`, rate-limit creation and join attempts per IP, cap message sizes and rates, and close on repeated invalid input.
+- Check `Origin` against an allowlist (the production client origin and `localhost`), cap message
+  sizes and rates, and close on repeated invalid input. Per-IP limits on creation and joins depend
+  on Open Decision 13.
 
-**Lobby:** create or join → `hello` → send face → receive opponent face and confirm decode (`face_ack`) → calibration done → each sends `ready` → server picks the first attacker and schedules.
+**Lobby:** create or join → `hello` → send face → receive opponent face and confirm decode (`face_ack`) → calibration done → each sends `ready` → server picks the first attacker with its seeded RNG and schedules.
 
 ## 4. Clock sync
 
@@ -66,9 +90,10 @@ offset = s - (c0 + c1) / 2          // serverTime ≈ clientTime + offset
 - Offset error is bounded by about half the RTT, and comes from path asymmetry.
 - Workers freeze `Date.now()` between I/O events. Read it while handling the incoming message, and test the sync accuracy in Phase 5.
 
-**Scheduling:** `t0Server = now + 1800 + maxOneWay + 200`, where `maxOneWay` is half the larger recent
-RTT, clamped to 50–500 ms. Each client computes `t0Local = t0Server - offset`, then schedules beats on
-the audio clock. If "3" is already past on arrival, submit `VOID / SCHEDULE_MISSED`.
+**Scheduling:** `t0Server = now + 3·beatMs + maxOneWay + scheduleMarginMs`, where `maxOneWay` is half
+the larger recent RTT, clamped to 50–500 ms. Versus always uses `beatMs` 600. Each client computes
+`t0Local = t0Server - offset`, then schedules beats on the audio clock. If "3" is already past on
+arrival, submit `VOID / SCHEDULE_MISSED`.
 
 | Best RTT | Response |
 |---|---|
@@ -83,19 +108,20 @@ commits are hidden, clock error cannot reveal the opponent's choice.
 ## 5. Round protocol
 
 ```
-A,B → S : ready {roundId}
-S → A,B : round_schedule {roundId, t0Server, attackerSeat}
+A,B → S : ready {matchId, roundId}
+S → A,B : round_schedule {matchId, roundId, t0Server, attackerSeat}
             ... countdown, window, lock-in ...
-A,B → S : round_commit {roundId, reading}
+A,B → S : round_commit {matchId, roundId, reading}
 S       : holds the first commit; reveals nothing
-S → A,B : round_result {roundId, both readings, outcome, state}   (both in, or deadline)
+S → A,B : round_result {matchId, roundId, readings, outcome, match}   (both in, or deadline)
 ```
 
 - The server sends `commit_ack` to the sender only. The other client learns nothing, not even that a commit arrived.
-- **Deadline:** `t0Server + 1500`, set as a Durable Object alarm. A missing commit gives a `NET_TIMEOUT` void, never `NEUTRAL`.
+- **Deadline:** `t0Server + serverCommitDeadlineMs` (1500), set as a Durable Object alarm. A missing commit is passed to `resolveRound` as `null`, which gives a `NET_TIMEOUT` void, never `NEUTRAL`.
 - **One commit per seat per round.** An identical resend is acknowledged again; a different one is rejected. Match, round and seat identify it.
-- **Plausibility:** reject stale match or round IDs; `DIRECTION` onsets outside [−100, +300]; and non-void commits arriving before `t0Server + 200` (a normal client sends after +450; the margin covers clock error). A rejected commit counts as missing.
-- When both commits are in, call the shared `resolveRound`. Persist the new state **before** broadcasting.
+- **Plausibility:** reject stale match or round IDs; `DIRECTION` onsets outside [−100, +300]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal client sends after +450; the margin covers clock error). A rejected commit counts as missing.
+- When both commits are in (or at the deadline), call the shared `resolveRound`. Persist the new state **before** broadcasting.
+- A mid-round disconnect calls `applyVoid` with cause `DISCONNECT` (not counted; see §8).
 - **Ready limits:** between rounds, after 10 s show "waiting for opponent". After 30 s, the side that never sent `ready` forfeits.
 - The client shows its own lock at once, but the outcome only from `round_result`.
 
@@ -106,12 +132,12 @@ before committing. A hash commit–reveal adds nothing while the server is trust
 
 Sent once per match in the lobby; kept for rematches.
 
-1. Start from the canonical face canvas ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)). It is **opaque**, with everything outside the face oval already replaced by flat skin colour. The background never leaves the device.
+1. Start from the **opaque** canonical canvas from `composeCanonical` ([ARCHITECTURE.md](ARCHITECTURE.md#55-face-capture-and-projection)): everything outside the face oval is already flat skin colour. The background never leaves the device.
 2. Encode **512×512 WebP** at quality 0.85. Check the resulting `blob.type`: some browsers silently return PNG. If it is not WebP, use JPEG.
 3. Cap at **96 KB** (98,304 bytes). Over the cap, try quality 0.75, then 0.6; then repeat at 384, then 256. If all fail, report an error and do not send.
 4. Send `face_meta`, followed by one binary frame. The server matches the binary frame to that socket's pending metadata.
 5. The server checks declared size, byte length, magic bytes, image header dimensions, polygon length (3–64 points, values in 0–1) and one pending upload per seat.
-6. The server relays both to the opponent. The receiver decodes with `createImageBitmap`, applies the feathered polygon alpha, builds the texture and sends `face_ack`.
+6. The server relays both to the opponent. The receiver decodes with `createImageBitmap`, runs `applyOvalAlpha`, builds the texture and sends `face_ack`.
 
 The server keeps the face only in the room's storage, so reconnects and late joiners can receive it.
 Delete all storage when the room ends or expires. Never log images.
@@ -122,11 +148,12 @@ can screenshot a face they can see, so share codes only with people you know. Of
 
 ## 7. Message schemas
 
-All text frames are JSON with `v: 1` and a type field `t`. Validate at both ends with a schema
-library, using the shared definitions in `src/protocol/`.
+All text frames are JSON with `v: 1` and a type field `t`. Validate at both ends with Zod schemas in
+`src/protocol/schemas.ts` (`parseClientMsg`, `parseServerMsg`), built from the types below.
+`RoundReading`, `RoundOutcome`, `MatchState`, `MatchOverReason` and `Seat` are the engine types in
+[ARCHITECTURE.md §7.1](ARCHITECTURE.md#71-engine-types-srcenginetypests).
 
 ```ts
-type Seat = 0 | 1;
 type FaceMeta = { size: 256 | 384 | 512; mime: 'image/webp' | 'image/jpeg';
                   bytes: number; oval: [number, number][] };
 
@@ -141,12 +168,15 @@ type ClientMsg = { v: 1 } & (
   | { t: 'rematch' }
   | { t: 'leave' });
 
-type MatchSnapshot = {
-  matchId: string; roundId: number; attackerSeat: Seat;
-  lives: [number, number]; forfeitStreak: [number, number];
-  falseStartWarned: [boolean, boolean];
-  voidConsecutive: [number, number]; voidTotal: [number, number];
-  resolvedRounds: number; suddenDeath: boolean;
+type MatchSnapshot = MatchState & { matchId: string };   // mode is always 'VERSUS'
+
+type SeatView = { name: string; connected: boolean; hasFace: boolean; faceAcked: boolean; ready: boolean };
+type RoomView = {
+  code: string;
+  phase: 'LOBBY' | 'IN_MATCH' | 'MATCH_OVER';
+  matchId: string;                 // current match; needed for the first `ready`
+  nextRoundId: number;             // needed for the first `ready`
+  seats: [SeatView | null, SeatView | null];
 };
 
 type ServerMsg = { v: 1 } & (
@@ -156,22 +186,20 @@ type ServerMsg = { v: 1 } & (
   | { t: 'face_meta'; seat: Seat; face: FaceMeta } // binary frame follows
   | { t: 'round_schedule'; matchId: string; roundId: number; t0Server: number; attackerSeat: Seat }
   | { t: 'commit_ack'; roundId: number }
-  | { t: 'round_result'; roundId: number; readings: [CommitReading | null, CommitReading | null];
+  | { t: 'round_result'; matchId: string; roundId: number;
+      readings: [RoundReading | null, RoundReading | null];   // null: no commit arrived
       outcome: RoundOutcome; match: MatchSnapshot }
   | { t: 'match_paused'; seat: Seat; graceEndsServer: number }
   | { t: 'match_resumed'; match: MatchSnapshot; lastResult?: RoundResultView }
-  | { t: 'match_over'; winnerSeat: Seat | null;
-      reason: 'LIVES' | 'ROUND_CAP' | 'FORFEIT_LEAVE' | 'FORFEIT_DISCONNECT'
-            | 'FORFEIT_STALL' | 'ABANDONED' }
+  | { t: 'match_over'; winnerSeat: Seat | null; reason: MatchOverReason }
   | { t: 'error'; code: ErrorCode; fatal: boolean });
+
+type RoundResultView = Omit<Extract<ServerMsg, { t: 'round_result' }>, 'v' | 't'>;
 
 type ErrorCode = 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'BAD_MESSAGE' | 'VERSION_MISMATCH'
   | 'RATE_LIMITED' | 'FACE_REJECTED' | 'STALE_ROUND' | 'COMMIT_REJECTED' | 'SUPERSEDED';
 ```
 
-- `RoundReading` is defined in [ARCHITECTURE.md](ARCHITECTURE.md#7-interfaces). `CommitReading` is the same union. `null` means no commit arrived.
-- `RoundOutcome` is `{ kind: 'HIT' | 'SAFE' | 'FORFEIT'; lifeLostSeat: Seat | null }` or `{ kind: 'VOID'; reason: VoidReason; seats: Seat[] }`. `VoidReason` lists every reason in [GAME_DESIGN.md](GAME_DESIGN.md#53-voids).
-- `RoomView` holds code, phase, the current `matchId`, the next `roundId` (both needed for the first `ready`) and each seat's name, connection, face and ready flags. `RoundResultView` is the `round_result` payload.
 - Display names: trim, limit to 16 characters, and render only as text.
 
 ## 8. Disconnects and recovery
@@ -183,7 +211,7 @@ object can hibernate.
 | Case | Behaviour |
 |---|---|
 | Drop in match | Pause; **15 s** grace per drop; at most **45 s** total per player per match |
-| Active round, result not yet decided | Void with `DISCONNECT`; discard commits |
+| Active round, result not yet decided | Void with `DISCONNECT` (`applyVoid`, not counted); discard commits |
 | Result already decided | It stands; include it in `match_resumed` |
 | Reconnect in time | `hello` with token → snapshot and opponent face → new clock sync → `ready` |
 | Grace or budget runs out | Connected player wins (`FORFEIT_DISCONNECT`) |
@@ -200,10 +228,36 @@ object can hibernate.
 - `VERSION_MISMATCH` asks the player to reload.
 - **Rematch:** both send `rematch`; create a new `matchId`, reset counters and keep faces.
 
-## 9. Testing
+## 9. Manual checks
 
-- Unit-test the room logic with a fake clock: duplicates, late or early commits, deadlines, grace budget and recovery from storage.
+These are the Phase 5 checks; automated room tests are optional and belong to Phase 7.
+
 - Run locally with two visible windows in keyboard mode.
 - Add artificial delay and jitter in a dev-only transport wrapper. Browser network throttling may not delay WebSocket frames.
 - Test two real devices on different networks, including a phone hotspot and a campus network.
 - Inspect traffic: no opponent reading appears before both commits or the deadline.
+
+## 10. NetConfig
+
+`src/protocol/config.ts`, shared by client and server. Values marked *proposed* had no number in the
+original spec; confirm them with the user in task 5.0.
+
+| Key | Default |
+|---|---|
+| `syncJoinSamples` / `syncJoinIntervalMs` | 8 / 100 |
+| `syncBetweenRounds` / `syncWindowSize` / `syncMaxAgeMs` | 3 / 20 / 60000 |
+| `maxOneWayClampMs` | [50, 500] |
+| `scheduleMarginMs` | 200 |
+| `commitEarlyMarginMs` | 200 |
+| `rttSlowMs` / `rttBadMs` | 150 / 400 |
+| `readyHintMs` / `readyForfeitMs` | 10000 / 30000 |
+| `heartbeatMs` / `silenceTimeoutMs` | 2000 / 6000 |
+| `graceMs` / `graceBudgetMs` | 15000 / 45000 |
+| `lobbySeatHoldMs` | 60000 |
+| `roomIdleExpiryMs` / `roomEmptyExpiryMs` | 600000 / 120000 |
+| `roomCodeLength` / `roomCodeAlphabet` | 5 / `ABCDEFGHJKMNPQRSTUVWXYZ23456789` |
+| `faceMaxBytes` / `faceQualities` / `faceSizes` | 98304 / [0.85, 0.75, 0.6] / [512, 384, 256] |
+| `nameMaxChars` | 16 |
+| `maxTextFrameBytes` | 4096 (*proposed*) |
+| `maxMessagesPerSecond` | 20 per socket (*proposed*) |
+| `maxInvalidMessages` | 5, then close (*proposed*) |

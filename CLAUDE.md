@@ -1,53 +1,109 @@
 # CLAUDE.md
 
-Browser "Don't Look That Way" duel (codename **Look Away!**): webcam head tracking, a captured face on
-a 3D floating helmet, 3 lives each, solo vs. AI or online 1v1 by room code.
+Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackathon: webcam head
+tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
+(the AI always attacks; you dodge) and online **Versus** 1v1 by room code.
 
-**Status:** planning only. No application code or scaffolding yet. Start at Phase 0 in
-`docs/IMPLEMENTATION_PLAN.md` and update this line as phases finish.
+**Status:** docs ready; no application code yet. Next: Phase 0, card 0.1
+(`docs/phases/phase-0.md`). Keep this line as `Phase N, card N.k next` as cards finish.
 
 ## Stack
 
-- React, TypeScript (strict), Vite, Tailwind CSS v4
-- `three`, `@react-three/fiber`, `@react-three/drei`, Zustand
+- React 19, TypeScript (strict), Vite, Tailwind CSS v4 (`@tailwindcss/vite`)
+- `three`, `@react-three/fiber` v9, `@react-three/drei` v10, Zustand
 - `@mediapipe/tasks-vision` (Face Landmarker, self-hosted assets)
-- Cloudflare Workers + Durable Objects, `partyserver` / `partysocket`
-- Web Audio API (synthesised sound), Vitest
+- ESLint 9 flat config, Prettier; Zod 4 (Phase 5); Vitest (Phase 7, optional)
+- Cloudflare Workers + Durable Objects, `partyserver` / `partysocket` (Phase 5)
+- Web Audio API (synthesised sound)
 
-## Commands (available only after Phase 0)
+## Toolchain (verified 2026-11-28)
+
+- WSL has **no Linux Node**. `npm` and `npx` on the WSL PATH are the **Windows** ones
+  (`/mnt/c/Program Files/nodejs`, npm 11.6.2, Node v24.13.0), run through interop. This works.
+  `node` is not on the PATH: use `node.exe` for one-off scripts, or an npm script.
+- Never install Node or npm inside WSL, and never install from both sides. Native packages (rollup,
+  esbuild, lightningcss, Tailwind oxide) are per-platform, and mixing breaks `node_modules`.
+- npm scripts run in **cmd.exe**: no `VAR=value cmd`, `rm -rf`, `cp`, single quotes or shell globs.
+  `&&` is fine. Put file work in `scripts/*.mjs`.
+- The repo path contains spaces: always quote it.
+- Vite runs as a Windows process, so file watching works without polling. `npm run dev` uses port
+  5173 with `--strictPort`. A server started in the background can outlive the shell; if the port is
+  busy, ask before killing processes.
+- CI (`.github/workflows/deploy.yml`) runs on Linux with the Node version from `.nvmrc`. It builds
+  `main` and publishes to GitHub Pages under `/<repo-name>/` via the `deploy` branch.
+
+## Commands (available from Phase 0)
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Dev server (includes the local Worker from Phase 5) |
-| `npm run test` | Vitest |
+| `npm run dev` | Dev server (from Phase 5 also the local Worker, as decided in card 5.0) |
 | `npm run typecheck` | TypeScript check |
-| `npm run lint` | Lint, including import boundaries |
-| `npm run build` / `npm run preview` | Production build and preview |
-| `npm run deploy` | Deploy with Wrangler (added in Phase 5; ask before running) |
+| `npm run lint` | ESLint, including import boundaries |
+| `npm run build` / `npm run preview` | Production build (runs the dev-code exclusion check from card 1.5) and preview |
+| `npm run format` | Prettier |
+| `npm run test` | Vitest: **Phase 7 only** |
+| `npm run deploy` | Defined in card 5.0. **Ask before running** |
 
-Environment: WSL had no `node` at planning time (Windows had v24.13.0) and the repo is under
-`/mnt/c`. See Phase 0 before installing. The path contains spaces, so quote it.
+Dev mode without a webcam: `VITE_INPUT_MODE=keyboard` in `.env.development.local` (from Phase 1).
 
-Dev mode without a webcam: `VITE_INPUT_MODE=keyboard` in `.env.development.local` (from Phase 3).
+## How to do a task
+
+1. Find the next unticked card in `docs/phases/phase-N.md` (the Status line says which).
+2. Read the card's **Read** list, and only that. Check the version-sensitive APIs below against
+   current docs before using them.
+3. Do the card's **Do** list, using the file and export names in the
+   [module map](docs/ARCHITECTURE.md#74-module-map).
+4. Run `npm run typecheck`, `npm run lint` and `npm run build`, and fix failures. **Tests are not
+   required** (Phase 7 is optional and last). Use `docs/TEST_VECTORS.md` to check behaviour.
+5. Tick the card's boxes and update the Status line. Report briefly: what changed, check results,
+   and a **"Needs human"** list.
+6. Go on to the next card in the same phase unless the user said otherwise. Stop at the end of a
+   phase. Commit only when the user asks.
+
+**Spec gaps:** if a spec is silent or contradictory, or a needed number is missing, **stop and ask
+the user**, with a recommended answer. Never invent a rule, change a default, or "fix" a settled
+decision ([GAME_DESIGN §7.1](docs/GAME_DESIGN.md#71-settled-decisions-2026-11-28-by-the-project-owner)).
+If the code disagrees with `TEST_VECTORS.md`, the vector wins unless the user says otherwise.
+
+**Human checks:** items marked "Human check" need a person (camera, other players, devices, feel).
+Never tick them. List them under "Needs human".
+
+## Version-sensitive APIs and known traps
+
+- **Tailwind v4:** CSS-first `@theme` in `src/styles/theme.css` with `@tailwindcss/vite`. There is no
+  `tailwind.config.js` and no `@tailwind base` directive.
+- **R3F v9** needs React 19; drei v10 pairs with it. Do not copy R3F v8 examples blindly.
+- **MediaPipe:** use `@mediapipe/tasks-vision` (`FaceLandmarker`, `FilesetResolver`), not the legacy
+  `@mediapipe/face_mesh` or `@mediapipe/solutions`. Verify the transformation-matrix element order.
+- **ESLint 9:** flat config (`eslint.config.js`), not `.eslintrc`.
+- **Zod 4** (Phase 5): some v3 APIs changed.
+- **Cloudflare** (Phase 5): `partyserver` / `partysocket` on Workers, not the `partykit` CLI or its
+  hosting.
+- **GitHub Pages base path:** CI builds with `--base=/<repo-name>/`. Build public asset URLs from
+  `import.meta.env.BASE_URL`, never `/mediapipe/...`. Keep `vite build` **last** in the `build`
+  script, because CI appends `--base`.
+- `npm create vite` is interactive in a non-empty folder: write scaffold files by hand.
 
 ## Directory map
 
 ```
 src/engine/    pure rules, timing, window judging, AI, RNG
-src/protocol/  shared message types and validators
-src/match/     MatchHost (local, remote) and round controller
+src/protocol/  shared message types, schemas, NetConfig
+src/match/     MatchHost (local, remote), round controller, clock
+src/net/       socket and clock sync (Phase 5)
 src/input/     DirectionInputProvider; webcam/ and dev/
 src/vision/    camera, MediaPipe loader, frame loop
-src/face/      capture, align, mask, encode
-src/scene/     R3F helmet, arena, animations, effects
+src/face/      capture, align, oval, compose, encode; dev/
+src/scene/     R3F helmet, finger, arena, animations, effects
 src/audio/     beat scheduler and SFX
 src/stores/    Zustand stores
 src/ui/        screens, HUD, UI kit
 src/styles/    theme.css (design tokens)
-src/app/       shell, routing, lazy loading
-server/        Worker and MatchRoom Durable Object
-public/mediapipe/  WASM and model
-tests/fixtures/    recorded pose numbers
+src/app/       shell, screen switching, lazy loading
+server/        Worker and MatchRoom Durable Object (Phase 5)
+scripts/       cross-platform .mjs helpers for npm scripts
+public/mediapipe/  WASM (copied at build) and model
+docs/phases/   task cards
 ```
 
 ## Architectural invariants
@@ -62,30 +118,38 @@ tests/fixtures/    recorded pose numbers
 5. **Egocentric directions.** `LEFT` is the player's own left everywhere. Mirror only in rendering and
    the camera preview. The face texture is not mirrored.
 6. **Capture time decides.** Judge windows by frame capture time, not arrival or processing time.
-7. **One home for timing.** All timing values are in `TimingConfig`; do not scatter numbers.
+7. **One home for numbers.** Timing, rules, network and tracking numbers live in `TimingConfig`,
+   `RulesConfig`, `NetConfig` and `TrackingConfig` ([ARCHITECTURE §7.2](docs/ARCHITECTURE.md#72-config-objects)).
+   Do not scatter numbers.
 8. **Server authority online.** Only the server resolves online rounds. Never reveal one reading
    before both commits or the deadline. A missing or untracked reading is a void, not `NEUTRAL`.
 9. **Fair AI.** The AI commits at scheduling time, without current-round input.
-10. **Dev inputs never ship.** Keyboard and dummy-face code stays out of production bundles.
+10. **Dev inputs never ship.** Keyboard and dummy-face code load only by a `DEV`-guarded dynamic
+    import; the build fails if `dist/` contains `__LOOKAWAY_DEV_ONLY__`.
 11. **Original assets.** No Nintendo names, art, sound or models in the product.
 12. **Accessible cues.** Never colour alone; beats are visual and audible; honour reduced motion.
 
 ## Rules at a glance (full text in `docs/GAME_DESIGN.md`)
 
-- Same direction → Defender loses a life; **Attacker keeps attacking**. Different → safe; swap.
-- Attacker `NEUTRAL` → forfeit and swap (third in a row costs a life).
-- Defender `NEUTRAL` → hit.
-- Window: "LOOK!" at `T0`; onset −100 to +300 ms; drain to +450 ms.
+- **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
+  dodges. Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms).
+- **Versus (online):** same direction → Defender loses a life and the **Attacker keeps attacking**.
+  Different → safe; swap. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
+- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450; false start from
+  `−beatMs`.
+- A turn starts only from neutral. Diagonals continue the previous direction.
 
 ## Docs index
 
 | File | Source of truth for |
 |---|---|
-| `docs/GAME_DESIGN.md` | Rules, timing, edge cases, AI, **Open Decisions** |
-| `docs/UI_AND_THEME.md` | Tokens, type, components, head animation, HUD, audio, accessibility |
-| `docs/ARCHITECTURE.md` | Layers, 3D and vision pipelines, state machine, interfaces |
-| `docs/MULTIPLAYER.md` | Transport, rooms, clock sync, messages, face transfer, recovery |
-| `docs/IMPLEMENTATION_PLAN.md` | Phases, checklists, targets, exit criteria |
+| `docs/GAME_DESIGN.md` | Rules, timing, edge cases, AI, **Open Decisions** and settled decisions |
+| `docs/TEST_VECTORS.md` | Worked examples with exact expected results |
+| `docs/UI_AND_THEME.md` | Tokens, type, components, head and finger animation, HUD, audio, accessibility |
+| `docs/ARCHITECTURE.md` | Layers, 3D and vision pipelines, state machine, types, config objects, module map |
+| `docs/MULTIPLAYER.md` | Hosting decision, transport, rooms, clock sync, messages, face transfer, recovery |
+| `docs/IMPLEMENTATION_PLAN.md` | Phase order, card format, targets, **Results log** |
+| `docs/phases/phase-N.md` | Task cards for each phase |
 
 ## Git rules
 
@@ -97,7 +161,7 @@ tests/fixtures/    recorded pose numbers
 - Check `git status` and the diff first. Stage specific files, not everything blindly.
 - One logical change per commit. Use `type: summary` (`feat`, `fix`, `docs`, `test`, `refactor`, `chore`),
   in the imperative, about 72 characters or fewer. Explain why in the body if it is not obvious.
-- Run the relevant checks first (from Phase 0: `typecheck`, `lint`, `test`). Report any failures.
+- Run the relevant checks first (from Phase 0: `typecheck`, `lint`, `build`). Report any failures.
 - Never commit secrets, `.env*` files, `node_modules/`, build output or face images.
 - Do not skip hooks (`--no-verify`).
 
@@ -130,8 +194,9 @@ explicit approval.
 
 ## Working agreements
 
-- Read the relevant doc before changing its area. Update the doc in the same change if behaviour differs.
+- Read the relevant doc before changing its area. Update the doc in the same change if behaviour
+  differs (for rules, only after the user agrees).
 - Each topic has one home; link to it instead of copying.
-- Add Vitest tests for every rule or classifier change.
+- Tests are optional and come last (Phase 7). Never block a card on them.
 - Check current library docs before relying on version-specific APIs.
-- Work one phase at a time. Do not build KIV features early.
+- Work one phase at a time. Do not build KIV or later-phase features early.
