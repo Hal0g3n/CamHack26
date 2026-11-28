@@ -17,7 +17,10 @@ export async function loadInput(): Promise<LoadedInput> {
     const { createKeyboardProvider } = await import('../input/dev/KeyboardProvider');
     const { createDummyFaceSource } = await import('../face/dev/DummyFaceSource');
     return {
-      input: createKeyboardProvider(deps),
+      input: createKeyboardProvider({
+        ...deps,
+        bot: new URLSearchParams(window.location.search).get('bot') === 'random',
+      }),
       tracker: null,
       face: await createDummyFaceSource().capture(),
     };

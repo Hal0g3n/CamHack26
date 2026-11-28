@@ -18,6 +18,7 @@ import { LobbyScreen } from '../ui/screens/LobbyScreen';
 import { cleanCode, OnlineScreen } from '../ui/screens/OnlineScreen';
 import { VersusResultsScreen } from '../ui/screens/VersusResultsScreen';
 import { VersusScreen } from '../ui/screens/VersusScreen';
+import { loadOnlineDevTools, type OnlineDevTools } from './devOnline';
 import type { LoadedInput } from './inputMode';
 import { Scene } from './Scene';
 
@@ -29,13 +30,22 @@ const CalibrationScreen = lazy(() =>
 const initialCode = cleanCode(new URLSearchParams(window.location.search).get('room') ?? '');
 
 let session: OnlineSession | null = null;
+let stopBot = () => {};
+let devTools: OnlineDevTools = {};
+// Empty in production. Loaded with this module, well before anyone can press Host or Join.
+void loadOnlineDevTools().then((tools) => (devTools = tools));
 
 const goTo = (screen: Parameters<ReturnType<typeof useSessionStore.getState>['goTo']>[0]) =>
   useSessionStore.getState().goTo(screen);
 
-function leaveRoom() {
+function endSession() {
+  stopBot();
   session?.leave();
   session = null;
+}
+
+function leaveRoom() {
+  endSession();
   goTo('online');
 }
 
@@ -44,24 +54,30 @@ function enterRoom(target: RoomTarget) {
   const photo = useSessionStore.getState().ownFace;
   const stock = avatar === 'stock' || !photo ? createStockAvatar() : null;
   if (notice) useOnlineStore.setState({ notice: null });
-  session?.leave();
+  endSession();
   session = createOnlineSession({
     target,
     name: name.trim(),
     face: (stock ?? photo!).opaque,
+    wrapLink: devTools.wrapLink,
     onLobby: () => goTo('lobby'),
     onMatch: () => goTo('versus'),
     onFailed: () => {
+      stopBot();
       session = null;
       goTo('online');
     },
   });
+  stopBot =
+    devTools.startBot?.({
+      lobbyReady: () => session?.lobbyReady(),
+      rematch: () => session?.rematch(),
+    }) ?? (() => {});
   session.start();
 }
 
 function exitToTitle() {
-  session?.leave();
-  session = null;
+  endSession();
   goTo('title');
 }
 

@@ -60,8 +60,8 @@ CLAUDE.md invariants 3 (privacy) and 8 (server authority) apply to every card.
 
 - **Read:** [MULTIPLAYER §8–§9](../MULTIPLAYER.md#8-disconnects-and-leaving); [ARCHITECTURE §7.6](../ARCHITECTURE.md#76-dev-keyboard-mode-phase-1).
 - **Do:**
-  - [ ] Heartbeat, silence detection, drop, leave, closed room and rematch.
-  - [ ] Dev-only delay/jitter transport wrapper; `?bot=random`.
+  - [x] Heartbeat, silence detection, drop, leave, closed room and rematch.
+  - [x] Dev-only delay/jitter transport wrapper; `?bot=random`.
 
 ## 5.6 Preview deployment
 

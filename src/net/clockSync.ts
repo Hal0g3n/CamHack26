@@ -35,6 +35,13 @@ export function createClockSync(socket: RoomSocket, clock: Clock, scheduler: Sch
     socket.send({ t: 'ping', id, c0 });
   };
 
+  // Heartbeats keep both ends hearing each other. Their pongs are not samples.
+  let cancelHeartbeat = () => {};
+  const heartbeat = () => {
+    socket.send({ t: 'ping', id: nextId++, c0: clock.now() });
+    cancelHeartbeat = scheduler.at(clock.now() + DEFAULT_NET.heartbeatMs, heartbeat);
+  };
+
   const off = socket.onMessage((msg) => {
     if (msg.t !== 'pong') return;
     const sent = pending.get(msg.id);
@@ -59,6 +66,10 @@ export function createClockSync(socket: RoomSocket, clock: Clock, scheduler: Sch
         );
       }
     },
+    startHeartbeat() {
+      cancelHeartbeat();
+      heartbeat();
+    },
     /** Read once per round, so it never changes during one. */
     offsetMs() {
       refresh();
@@ -71,6 +82,7 @@ export function createClockSync(socket: RoomSocket, clock: Clock, scheduler: Sch
     stop() {
       for (const cancel of cancels) cancel();
       cancels = [];
+      cancelHeartbeat();
       pending.clear();
       off();
     },

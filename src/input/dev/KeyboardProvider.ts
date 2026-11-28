@@ -1,6 +1,6 @@
 // Dev only (ARCHITECTURE §7.6). The marker below must stay a load-time side effect:
 // scripts/check-dev-exclusion.mjs fails the build if it reaches dist/.
-import type { Direction, DirectionSample } from '../../engine';
+import { DIRECTIONS, type Direction, type DirectionSample } from '../../engine';
 import type { Clock, Scheduler } from '../../match/clock';
 import type { DirectionInputProvider } from '../DirectionInputProvider';
 import { readRoundFromBuffer } from '../readRound';
@@ -25,9 +25,12 @@ const KEYS: Record<string, Direction> = {
 export function createKeyboardProvider({
   clock,
   scheduler,
+  bot = false,
 }: {
   clock: Clock;
   scheduler: Scheduler;
+  /** `?bot=random`: arms a random arrow each round. */
+  bot?: boolean;
 }): DirectionInputProvider {
   const buffer = new SampleBuffer();
   const listeners = new Set<(s: DirectionSample) => void>();
@@ -116,6 +119,7 @@ export function createKeyboardProvider({
     },
     async readRound(w, signal) {
       t0Ms = w.t0Ms;
+      if (bot) armed = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)]!;
       try {
         const reading = await readRoundFromBuffer(
           { buffer, onSample, clock, scheduler },

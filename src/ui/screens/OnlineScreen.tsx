@@ -86,7 +86,12 @@ export function OnlineScreen({
         ))}
       </fieldset>
       {choice === 'photo' && (
-        <GlossButton variant="primary" size="sm" onClick={() => goTo('faceCapture')}>
+        <GlossButton
+          variant="primary"
+          size="sm"
+          disabled={connecting}
+          onClick={() => goTo('faceCapture')}
+        >
           {hasPhoto ? 'Retake photo' : 'Take your face photo'}
         </GlossButton>
       )}
@@ -94,6 +99,7 @@ export function OnlineScreen({
         <GlossButton
           variant={calibrated ? 'primary' : 'action'}
           size="sm"
+          disabled={connecting}
           onClick={() => goTo('calibration')}
         >
           {calibrated ? 'Recalibrate' : 'Calibrate'}

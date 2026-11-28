@@ -1,3 +1,4 @@
+import type { Clock, Scheduler } from '../match/clock';
 import type { Frame, Link } from '../protocol/messages';
 
 /** The listeners of one link end. `close` fires at most once. */
@@ -30,6 +31,45 @@ export function createLinkEvents() {
     /** This end closed: nothing more is reported. */
     end() {
       ended = true;
+    },
+  };
+}
+
+/** Ends the link when nothing has arrived for `timeoutMs`: the other end has gone. */
+export function watchSilence(
+  link: Link,
+  { clock, scheduler }: { clock: Clock; scheduler: Scheduler },
+  timeoutMs: number,
+): Link {
+  const events = createLinkEvents();
+  let heardMs = clock.now();
+  let cancel = () => {};
+  const check = () => {
+    if (events.ended) return;
+    if (clock.now() - heardMs < timeoutMs) {
+      cancel = scheduler.at(heardMs + timeoutMs, check);
+      return;
+    }
+    link.close();
+    events.close();
+  };
+  cancel = scheduler.at(heardMs + timeoutMs, check);
+  link.onFrame((frame) => {
+    heardMs = clock.now();
+    events.frame(frame);
+  });
+  link.onClose(() => {
+    cancel();
+    events.close();
+  });
+  return {
+    send: (frame) => link.send(frame),
+    onFrame: events.onFrame,
+    onClose: events.onClose,
+    close() {
+      cancel();
+      events.end();
+      link.close();
     },
   };
 }

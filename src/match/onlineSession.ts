@@ -136,6 +136,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
         });
         void sendFace();
         clockSync?.sample(DEFAULT_NET.syncJoinSamples);
+        clockSync?.startHeartbeat();
         options.onLobby();
         break;
       case 'room_state': {

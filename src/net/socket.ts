@@ -1,9 +1,10 @@
 // The PeerJS wrapper (docs/MULTIPLAYER.md §3). Nothing else imports `peerjs`.
 import { Peer, type DataConnection, type PeerError } from 'peerjs';
+import { performanceClock, timeoutScheduler } from '../match/clock';
 import { DEFAULT_NET } from '../protocol/config';
 import type { ClientBody, Link, ServerMsg } from '../protocol/messages';
 import { parseServerMsg } from '../protocol/schemas';
-import { createLinkEvents } from './link';
+import { createLinkEvents, watchSilence } from './link';
 
 /** Time for queued messages to leave before a connection is torn down. */
 const FLUSH_MS = 1000;
@@ -126,6 +127,14 @@ function problemFor(error: PeerError<string>): ConnectProblem {
   return 'NO_BROKER';
 }
 
+/** A link to the other browser, which ends if that side goes silent. */
+const remoteLink = (connection: DataConnection, release?: () => void): Link =>
+  watchSilence(
+    peerLink(connection, release),
+    { clock: performanceClock, scheduler: timeoutScheduler },
+    DEFAULT_NET.silenceTimeoutMs,
+  );
+
 /** Registers with the broker, under `id` if given. */
 function openPeer(id?: string): Promise<Peer> {
   return new Promise((resolve, reject) => {
@@ -180,7 +189,7 @@ export async function hostRoom({
   room.on('connection', (connection) => {
     connection.once('open', () => {
       if (closed) connection.close();
-      else onGuest(wrapLink(peerLink(connection)));
+      else onGuest(wrapLink(remoteLink(connection)));
     });
   });
   // Without the broker no new guest can join. An open match is not affected.
@@ -224,5 +233,5 @@ export async function connectRoom(
   });
   peer.removeAllListeners('error');
   peer.on('error', (error) => console.warn('Connection error', error.type));
-  return createRoomSocket(wrapLink(peerLink(connection, () => peer.destroy())));
+  return createRoomSocket(wrapLink(remoteLink(connection, () => peer.destroy())));
 }
