@@ -67,6 +67,7 @@ work happens on `main`). Add a row when a card asks for it.
 
 | Date | Card | What | Result | Device / browser |
 |---|---|---|---|---|
+| 2026-11-28 | 0.1 | Toolchain from WSL | Windows npm 11.6.2, Node v24.13.0 | WSL2 with Windows interop |
 | | 0.1 | Reference laptop and browser | *to fill* | |
 
 ## Later (not scheduled)
