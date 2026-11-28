@@ -8,7 +8,7 @@ tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. S
 Phase 5 exit checks, which are human checks, are still open. Keep this line as
 `Phase N, card N.k next` as cards finish.
 
-**Built so far** (human checks for Phases 0 to 5 are still open, including card 3.4 and its playtest
+**Built so far** (human checks for Phases 0 to 6 are still open, including card 3.4 and its playtest
 gate, which the owner deferred, and the reference laptop and browser in the Results log):
 
 - Phase 0: scaffold, lint boundaries, theme tokens and fonts, `?dev=style` page, CI checks.
@@ -33,6 +33,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   `?netdelay=` and `?bot=random`. Online code loads lazily. Checked in keyboard mode between two
   headless Edge windows on one machine, over the public PeerJS broker. Not checked across two
   devices or networks, with a camera, by ear or for beat skew.
+- Phase 6 (cards 6.1 to 6.5): versioned MediaPipe URLs, the slow-device quality fallback
+  (`scene/quality.ts`), error flows, a build-only CSP (it blocks MediaPipe's usage log on purpose),
+  the About screen, licences (`npm run licences`) and the README. Checked in headless Edge. Not
+  profiled, not run on a real slow device, and not yet deployed or checked on the production URL.
 
 ## Stack
 
@@ -68,6 +72,7 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 | `npm run lint` | ESLint, including import boundaries |
 | `npm run build` / `npm run preview` | Production build (runs the dev-code exclusion check from card 1.5) and preview |
 | `npm run format` | Prettier |
+| `npm run licences` | Rewrite `public/third-party-licences.txt` after changing dependencies |
 | `npm run test` | Vitest: **Phase 7 only** |
 
 There is no deploy command: a push to `main` publishes the client to GitHub Pages.

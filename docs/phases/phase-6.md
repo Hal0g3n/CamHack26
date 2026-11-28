@@ -42,4 +42,4 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 ## Phase 6 exit
 
 - [ ] All targets pass or have a recorded exception in the Results log.
-- [ ] Update the CLAUDE.md Status line.
+- [x] Update the CLAUDE.md Status line.
