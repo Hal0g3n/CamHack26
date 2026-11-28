@@ -1,0 +1,246 @@
+import {
+  DEFAULT_TIMING,
+  roleOf,
+  type MatchState,
+  type RoundReading,
+  type TimingConfig,
+} from '../engine';
+import type { DirectionInputProvider } from '../input/DirectionInputProvider';
+import { useMatchStore } from '../stores/matchStore';
+import type { Clock, Scheduler } from './clock';
+import type { HostEvent, MatchHost } from './MatchHost';
+import { beatAt, countdownStartMs, phaseAt } from './phases';
+
+export interface RoundAudio {
+  /** Schedules one round's beats. Returns a cancel function. */
+  scheduleRoundBeats(t0Ms: number, timing: TimingConfig): () => void;
+}
+
+export interface RoundControllerDeps {
+  host: MatchHost;
+  input: DirectionInputProvider;
+  clock: Clock;
+  scheduler: Scheduler;
+  audio?: RoundAudio;
+}
+
+const TICK_MS = 16;
+
+/** Drives the presentation phases of each round (ARCHITECTURE §6, §7.3). */
+export function createRoundController(deps: RoundControllerDeps) {
+  const { host, input, clock, scheduler, audio } = deps;
+  const store = useMatchStore;
+
+  let nextRoundId = 1;
+  let waiting = false; // in READY, not yet marked ready
+  let neutralSinceMs: number | null = null;
+  let open: {
+    roundId: number;
+    t0Ms: number;
+    timing: TimingConfig;
+    abort: AbortController;
+    submitted: boolean;
+  } | null = null;
+  /** Timers and sounds of the current step; all are cancelled together. */
+  let cancels: (() => void)[] = [];
+  let unsubscribe: (() => void)[] = [];
+
+  const after = (delayMs: number, cb: () => void) => {
+    cancels.push(scheduler.at(clock.now() + delayMs, cb));
+  };
+
+  const reset = () => {
+    open?.abort.abort();
+    open = null;
+    waiting = false;
+    for (const cancel of cancels) cancel();
+    cancels = [];
+  };
+
+  const enterReady = () => {
+    reset();
+    waiting = true;
+    neutralSinceMs = null;
+    store.setState({
+      phase: 'READY',
+      beat: null,
+      facePrompt: false,
+      ownReading: null,
+      lastResult: null,
+      pauseReason: null,
+    });
+    after(DEFAULT_TIMING.readyPromptMs, () => {
+      if (waiting) store.setState({ facePrompt: true });
+    });
+  };
+
+  const submit = (reading: RoundReading) => {
+    const round = open;
+    if (!round || round.submitted) return;
+    round.submitted = true;
+    store.setState({ ownReading: reading });
+    host.submit(round.roundId, reading);
+  };
+
+  const voidForHiddenTab = () => {
+    const round = open;
+    if (!round || round.submitted || !document.hidden) return;
+    const now = clock.now();
+    const endMs = round.t0Ms + round.timing.windowMs + round.timing.lockInDrainMs;
+    if (now > endMs) return;
+    const startMs = countdownStartMs(round.t0Ms, round.timing);
+    if (now < startMs) {
+      cancels.push(scheduler.at(startMs, voidForHiddenTab));
+      return;
+    }
+    round.abort.abort();
+    submit({ kind: 'VOID', reason: 'TAB_HIDDEN' });
+  };
+
+  const tick = () => {
+    const round = open;
+    if (!round || round.submitted) return;
+    const now = clock.now();
+    const phase = phaseAt(now, round.t0Ms, round.timing);
+    const beat = beatAt(now, round.t0Ms, round.timing);
+    const current = store.getState();
+    // Write only on a change, so React renders only on discrete events.
+    if (current.phase !== phase || current.beat !== beat) store.setState({ phase, beat });
+    cancels.push(scheduler.at(now + TICK_MS, tick));
+  };
+
+  const schedule = (event: Extract<HostEvent, { type: 'ROUND_SCHEDULED' }>) => {
+    if (event.roundId !== nextRoundId) return;
+    reset();
+    const { roundId, t0Ms, timing, attackerSeat } = event;
+    const round = { roundId, t0Ms, timing, abort: new AbortController(), submitted: false };
+    open = round;
+    const role = attackerSeat === host.mySeat ? 'ATTACKER' : 'DEFENDER';
+    store.setState({ role, roundId, beatMs: timing.beatMs, facePrompt: false });
+
+    input.readRound({ roundId, role, t0Ms, timing }, round.abort.signal).then(
+      (reading) => {
+        if (open === round) submit(reading);
+      },
+      (error: unknown) => {
+        if (!round.abort.signal.aborted) console.error('readRound failed', error);
+      },
+    );
+    if (audio) cancels.push(audio.scheduleRoundBeats(t0Ms, timing));
+    tick();
+    voidForHiddenTab();
+  };
+
+  const showResult = (event: Extract<HostEvent, { type: 'ROUND_RESULT' }>) => {
+    if (event.roundId !== nextRoundId) return;
+    const { state, outcome, readings, recalibrate } = event;
+    // Keep any scheduled sounds (the window-close click) when the result is immediate.
+    if (outcome.kind === 'VOID') reset();
+    else {
+      open = null;
+      waiting = false;
+    }
+    nextRoundId = state.roundId;
+
+    const finish = () => {
+      if (state.over) {
+        reset();
+        store.setState({ phase: 'MATCH_OVER', over: state.over, beat: null });
+      } else if (recalibrate) {
+        reset();
+        store.setState({ phase: 'PAUSED', pauseReason: 'RECALIBRATE', beat: null });
+      } else {
+        enterReady();
+      }
+    };
+
+    store.setState({
+      ...matchFields(state),
+      lastResult: { readings, outcome },
+      phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',
+      beat: null,
+    });
+
+    if (outcome.kind === 'VOID') {
+      after(DEFAULT_TIMING.voidNoticeMs, finish);
+      return;
+    }
+    after(DEFAULT_TIMING.resolveRevealMs, () => {
+      if (outcome.kind === 'HIT') {
+        store.setState({ phase: 'HIT_FEEDBACK' });
+        after(DEFAULT_TIMING.hitFeedbackMs, finish);
+      } else if (state.mode === 'VERSUS') {
+        store.setState({ phase: 'ROLE_SWAP', role: roleOf(state, host.mySeat) });
+        after(DEFAULT_TIMING.roleSwapMs, finish);
+      } else {
+        finish();
+      }
+    });
+  };
+
+  const onHostEvent = (event: HostEvent) => {
+    switch (event.type) {
+      case 'ROUND_SCHEDULED':
+        schedule(event);
+        break;
+      case 'ROUND_RESULT':
+        showResult(event);
+        break;
+      case 'PAUSED':
+        // RECALIBRATE follows a result; the pause starts after the void notice.
+        if (event.reason === 'RECALIBRATE') break;
+        reset();
+        store.setState({ phase: 'PAUSED', pauseReason: event.reason, beat: null });
+        break;
+      case 'RESUMED':
+        nextRoundId = event.state.roundId;
+        store.setState({ ...matchFields(event.state), over: null });
+        enterReady();
+        break;
+      case 'MATCH_OVER':
+        // Otherwise the result phases end the match, so the last hit is shown.
+        if (event.over.reason !== 'FORFEIT_LEAVE') break;
+        reset();
+        store.setState({ phase: 'MATCH_OVER', over: event.over, beat: null });
+        break;
+      case 'ERROR':
+        console.error('Match host error', event.code);
+        break;
+    }
+  };
+
+  return {
+    start() {
+      store.getState().reset();
+      nextRoundId = 1;
+      unsubscribe = [
+        host.subscribe(onHostEvent),
+        input.onSample((sample) => {
+          if (!waiting) return;
+          if (!sample.tracked || sample.state !== 'NEUTRAL' || document.hidden) {
+            neutralSinceMs = null;
+            return;
+          }
+          neutralSinceMs ??= sample.tMs;
+          if (sample.tMs - neutralSinceMs >= DEFAULT_TIMING.readyHoldMs) {
+            waiting = false;
+            host.markReady(nextRoundId);
+          }
+        }),
+      ];
+      document.addEventListener('visibilitychange', voidForHiddenTab);
+      enterReady();
+    },
+    stop() {
+      reset();
+      for (const off of unsubscribe) off();
+      unsubscribe = [];
+      document.removeEventListener('visibilitychange', voidForHiddenTab);
+    },
+  };
+}
+
+const matchFields = (state: MatchState) => ({
+  lives: state.lives,
+  score: state.score,
+});
