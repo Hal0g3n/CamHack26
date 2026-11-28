@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { playSound } from '../../audio/play';
+import { loseSound, winSound } from '../../audio/sfx';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -13,6 +15,7 @@ export function ResultsScreen({ scene }: { scene: ReactNode }) {
   const score = useMatchStore((s) => s.score);
   const newBest = useMatchStore((s) => s.newBest);
   const best = useSettingsStore((s) => s.bestScore);
+  useEffect(() => playSound(newBest ? winSound : loseSound), [newBest]);
   return (
     <Page title="Run over">
       {scene}

@@ -1,6 +1,5 @@
 import type { TimingConfig } from '../engine';
-import { useSettingsStore } from '../stores/settingsStore';
-import { getAudioContext } from './audioContext';
+import { getAudioContext, getSfxOutput } from './audioContext';
 import { countdownClick, lookStab, windowCloseClick } from './sfx';
 
 // A sound later than this is dropped, not played late.
@@ -17,19 +16,11 @@ function toAudioTime(ctx: AudioContext, tMs: number): number {
 }
 
 export function createBeatScheduler(ctx: AudioContext) {
-  const master = ctx.createGain();
-  master.connect(ctx.destination);
-  const applyVolume = ({ mute, volume }: { mute: boolean; volume: number }) => {
-    master.gain.value = mute ? 0 : volume;
-  };
-  applyVolume(useSettingsStore.getState());
-  useSettingsStore.subscribe(applyVolume);
-
   return {
     /** Schedules one round's clicks on the audio clock. Returns a cancel function. */
     scheduleRoundBeats(t0Ms: number, timing: TimingConfig): () => void {
       const out = ctx.createGain(); // one per round, so a round can be silenced
-      out.connect(master);
+      out.connect(getSfxOutput());
       const at = (offsetMs: number, play: (when: number) => void) => {
         const when = toAudioTime(ctx, t0Ms + offsetMs);
         if (when >= ctx.currentTime - MAX_LATE_S) play(Math.max(when, ctx.currentTime));

@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
+import { bindGameSounds } from '../audio/gameSounds';
 import type { GameCanvasProps } from '../scene/GameCanvas';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useMatchStore } from '../stores/matchStore';
 import { useSessionStore } from '../stores/sessionStore';
-import { useSettingsStore } from '../stores/settingsStore';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
+import { MuteButton } from '../ui/kit/MuteButton';
 import { MatchScreen } from '../ui/screens/MatchScreen';
 import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
@@ -162,22 +163,6 @@ function Screens() {
   }
 }
 
-function MuteButton() {
-  const mute = useSettingsStore((s) => s.mute);
-  const setMute = useSettingsStore((s) => s.setMute);
-  return (
-    <button
-      type="button"
-      className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 min-h-12 min-w-12 rounded-pill border-2 border-white bg-ink px-3"
-      aria-pressed={mute}
-      onClick={() => setMute(!mute)}
-    >
-      <span aria-hidden="true">{mute ? '🔇' : '🔊'}</span>
-      <span className="sr-only">Mute sound</span>
-    </button>
-  );
-}
-
 function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
   useInput(); // loads the stand-in face in keyboard mode
   return <Panel face={useSessionStore((st) => st.ownFace)} />;
@@ -185,6 +170,7 @@ function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
 
 export function App() {
   useEffect(() => unlockAudioOnGesture(), []);
+  useEffect(() => bindGameSounds(), []);
   const reducedMotion = useReducedMotion();
 
   if (import.meta.env.DEV) {
