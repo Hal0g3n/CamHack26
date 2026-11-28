@@ -14,6 +14,10 @@ export interface RoomState {
   room: RoomView | null;
   rivalFace: FaceAsset | null;
   closed: ClosedReason | null;
+  /** The best recent round trip to the referee. */
+  rttMs: number | null;
+  /** This match's own rounds voided because the schedule arrived too late. */
+  scheduleMissed: number;
 }
 
 interface OnlineStore extends RoomState {
@@ -33,6 +37,8 @@ const noRoom = (): Omit<RoomState, 'rivalFace'> => ({
   mySeat: 0,
   room: null,
   closed: null,
+  rttMs: null,
+  scheduleMissed: 0,
 });
 
 export const useOnlineStore = create<OnlineStore>()((set, get) => ({

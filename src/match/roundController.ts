@@ -22,6 +22,8 @@ export interface RoundControllerDeps {
   clock: Clock;
   scheduler: Scheduler;
   audio?: RoundAudio;
+  /** Online: a schedule that arrives after beat "3" was due voids the round. */
+  voidLateSchedule?: boolean;
 }
 
 const TICK_MS = 16;
@@ -33,6 +35,7 @@ export function createRoundController(deps: RoundControllerDeps) {
 
   let nextRoundId = 1;
   let waiting = false; // in READY, not yet marked ready
+  let held = false; // a calibration is open over the match
   let neutralSinceMs: number | null = null;
   let open: {
     roundId: number;
@@ -65,6 +68,8 @@ export function createRoundController(deps: RoundControllerDeps) {
       phase: 'READY',
       beat: null,
       facePrompt: false,
+      readySent: false,
+      roundId: nextRoundId,
       ownReading: null,
       lastResult: null,
       pauseReason: null,
@@ -116,7 +121,11 @@ export function createRoundController(deps: RoundControllerDeps) {
     const round = { roundId, t0Ms, timing, abort: new AbortController(), submitted: false };
     open = round;
     const role = attackerSeat === host.mySeat ? 'ATTACKER' : 'DEFENDER';
-    store.setState({ role, roundId, beatMs: timing.beatMs, facePrompt: false });
+    store.setState({ role, roundId, beatMs: timing.beatMs, facePrompt: false, readySent: false });
+    if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
+      submit({ kind: 'VOID', reason: 'SCHEDULE_MISSED' });
+      return;
+    }
 
     input.readRound({ roundId, role, t0Ms, timing }, round.abort.signal).then(
       (reading) => {
@@ -141,6 +150,8 @@ export function createRoundController(deps: RoundControllerDeps) {
       waiting = false;
     }
     nextRoundId = state.roundId;
+    // The role in the round just played: the state already names the next attacker.
+    const myRole = store.getState().role;
 
     const finish = () => {
       if (state.over) {
@@ -156,7 +167,7 @@ export function createRoundController(deps: RoundControllerDeps) {
 
     store.setState({
       ...matchFields(state),
-      lastResult: { readings, outcome },
+      lastResult: { readings, outcome, myRole },
       phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',
       beat: null,
     });
@@ -194,14 +205,23 @@ export function createRoundController(deps: RoundControllerDeps) {
         break;
       case 'RESUMED':
         nextRoundId = event.state.roundId;
-        store.setState({ ...matchFields(event.state), over: null });
+        store.setState({
+          ...matchFields(event.state),
+          role: roleOf(event.state, host.mySeat),
+          over: null,
+        });
         enterReady();
         break;
       case 'MATCH_OVER':
         // Otherwise the result phases end the match, so the last hit is shown.
-        if (event.over.reason !== 'FORFEIT_LEAVE') break;
+        if (!event.immediate && event.over.reason !== 'FORFEIT_LEAVE') break;
         reset();
-        store.setState({ phase: 'MATCH_OVER', over: event.over, beat: null });
+        store.setState({
+          ...matchFields(event.state),
+          phase: 'MATCH_OVER',
+          over: event.over,
+          beat: null,
+        });
         break;
       case 'ERROR':
         console.error('Match host error', event.code);
@@ -212,24 +232,30 @@ export function createRoundController(deps: RoundControllerDeps) {
   return {
     start() {
       store.getState().reset();
+      store.setState({ mySeat: host.mySeat });
       nextRoundId = 1;
       unsubscribe = [
         host.subscribe(onHostEvent),
         input.onSample((sample) => {
           if (!waiting) return;
-          if (!sample.tracked || sample.state !== 'NEUTRAL' || document.hidden) {
+          if (held || !sample.tracked || sample.state !== 'NEUTRAL' || document.hidden) {
             neutralSinceMs = null;
             return;
           }
           neutralSinceMs ??= sample.tMs;
           if (sample.tMs - neutralSinceMs >= DEFAULT_TIMING.readyHoldMs) {
             waiting = false;
+            store.setState({ readySent: true });
             host.markReady(nextRoundId);
           }
         }),
       ];
       document.addEventListener('visibilitychange', voidForHiddenTab);
       enterReady();
+    },
+    /** Holds back `ready` while true. */
+    setHeld(value: boolean) {
+      held = value;
     },
     stop() {
       reset();
@@ -241,6 +267,10 @@ export function createRoundController(deps: RoundControllerDeps) {
 }
 
 const matchFields = (state: MatchState) => ({
+  mode: state.mode,
+  suddenDeath: state.suddenDeath,
+  voidConsecutive: state.voidConsecutive,
+  voidTotal: state.voidTotal,
   lives: state.lives,
   score: state.score,
 });

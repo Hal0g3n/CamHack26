@@ -1,5 +1,13 @@
 // Plain-text wording. Arrows always come with names, never colour alone.
-import type { Direction, RoundOutcome, RoundReading, VoidReason } from '../engine';
+import type {
+  Direction,
+  MatchOver,
+  Role,
+  RoundOutcome,
+  RoundReading,
+  Seat,
+  VoidReason,
+} from '../engine';
 
 const ARROWS: Record<Direction, string> = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
 
@@ -28,17 +36,71 @@ export function readingText(reading: RoundReading | null): string {
   }
 }
 
-/** Endless wording: the player is seat 0 and always defends. */
-export function outcomeText(outcome: RoundOutcome): string {
+/** Who is reading a Versus result. Without it the wording is Endless: you always defend. */
+export interface VersusView {
+  mySeat: Seat;
+  myRole: Role; // in that round
+  rival: string;
+}
+
+export function outcomeText(outcome: RoundOutcome, versus?: VersusView): string {
   switch (outcome.kind) {
     case 'HIT':
-      return 'HIT! You lose a life';
+      return versus && outcome.lifeLostSeat !== versus.mySeat
+        ? `HIT! ${versus.rival} loses a life`
+        : 'HIT! You lose a life';
     case 'SAFE':
-      return 'SAFE! Dodged';
+      return versus?.myRole === 'ATTACKER' ? `SAFE! ${versus.rival} dodged` : 'SAFE! Dodged';
     case 'FORFEIT':
-      return 'No attack';
-    case 'VOID':
-      return `Round void: ${outcome.causes.map((c) => VOID_TEXT[c.reason]).join(', ')}`;
+      if (!versus) return 'No attack';
+      return versus.myRole === 'ATTACKER' ? 'You did not attack' : `${versus.rival} did not attack`;
+    case 'VOID': {
+      const causes = outcome.causes.map((c) => {
+        if (!versus) return VOID_TEXT[c.reason];
+        return `${c.seat === versus.mySeat ? 'You' : versus.rival}: ${VOID_TEXT[c.reason]}`;
+      });
+      return `Round void: ${causes.join(versus ? '; ' : ', ')}`;
+    }
+  }
+}
+
+const VOID_HINTS: Partial<Record<VoidReason, string>> = {
+  TRACKING_LOST: 'Keep your whole face in view.',
+  TAB_HIDDEN: 'Keep this tab visible.',
+  SCHEDULE_MISSED: 'Check your connection.',
+  NET_TIMEOUT: 'Check your connection.',
+};
+
+/** How to fix a void that counts against you, or `null`. */
+export function voidHint(outcome: RoundOutcome, mySeat: Seat): string | null {
+  if (outcome.kind !== 'VOID') return null;
+  const mine = outcome.causes.find((c) => c.seat === mySeat);
+  return (mine && VOID_HINTS[mine.reason]) ?? null;
+}
+
+export function winnerText(over: MatchOver, mySeat: Seat, rival: string): string {
+  if (over.winnerSeat === null) return 'No winner';
+  return over.winnerSeat === mySeat ? 'You win!' : `${rival} wins`;
+}
+
+export function matchOverText(over: MatchOver, mySeat: Seat, rival: string): string {
+  const youLost = over.winnerSeat !== null && over.winnerSeat !== mySeat;
+  const loser = youLost ? 'You' : rival;
+  switch (over.reason) {
+    case 'LIVES':
+      return `${loser} ran out of lives.`;
+    case 'ROUND_CAP':
+      return 'The round limit was reached: more lives wins.';
+    case 'SUDDEN_DEATH':
+      return `${loser} lost the sudden-death life.`;
+    case 'FORFEIT_LEAVE':
+      return `${loser} left the match.`;
+    case 'FORFEIT_DISCONNECT':
+      return `${loser} disconnected.`;
+    case 'FORFEIT_STALL':
+      return `${loser} stalled: too many void rounds, or not ready in time.`;
+    case 'ABANDONED':
+      return 'The match was abandoned.';
   }
 }
 

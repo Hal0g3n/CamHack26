@@ -1,12 +1,30 @@
 // The online screens and the one room session behind them. Loaded lazily, with PeerJS and Zod.
+import { lazy, Suspense } from 'react';
 import { createStockAvatar } from '../face/stockAvatar';
-import { createOnlineSession, type OnlineSession, type RoomTarget } from '../match/onlineSession';
+import {
+  CLOSED_TEXT,
+  createOnlineSession,
+  type OnlineSession,
+  type RoomTarget,
+} from '../match/onlineSession';
+import { ArBackdrop } from '../scene/ArBackdrop';
+import type { GameCanvasProps } from '../scene/GameCanvas';
+import { bindVersusAnimation, playVersusEnd } from '../scene/matchAnimation';
+import { useMatchStore } from '../stores/matchStore';
 import { useOnlineStore } from '../stores/onlineStore';
 import { useSessionStore } from '../stores/sessionStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { LobbyScreen } from '../ui/screens/LobbyScreen';
 import { cleanCode, OnlineScreen } from '../ui/screens/OnlineScreen';
+import { VersusResultsScreen } from '../ui/screens/VersusResultsScreen';
+import { VersusScreen } from '../ui/screens/VersusScreen';
 import type { LoadedInput } from './inputMode';
 import { Scene } from './Scene';
+
+// Its module pulls in the camera code.
+const CalibrationScreen = lazy(() =>
+  import('../ui/screens/CalibrationScreen').then((m) => ({ default: m.CalibrationScreen })),
+);
 
 const initialCode = cleanCode(new URLSearchParams(window.location.search).get('room') ?? '');
 
@@ -32,7 +50,7 @@ function enterRoom(target: RoomTarget) {
     name: name.trim(),
     face: (stock ?? photo!).opaque,
     onLobby: () => goTo('lobby'),
-    onMatch: () => {},
+    onMatch: () => goTo('versus'),
     onFailed: () => {
       session = null;
       goTo('online');
@@ -41,9 +59,70 @@ function enterRoom(target: RoomTarget) {
   session.start();
 }
 
+function exitToTitle() {
+  session?.leave();
+  session = null;
+  goTo('title');
+}
+
+/** The rival's head. Its role, and so its finger, is the one you do not have. */
+function RivalScene(props: Omit<GameCanvasProps, 'face' | 'role' | 'showFinger'>) {
+  const face = useOnlineStore((s) => s.rivalFace);
+  const attacking = useMatchStore((s) => s.role === 'DEFENDER');
+  return (
+    <Scene
+      {...props}
+      className="h-full"
+      face={face}
+      role={attacking ? 'ATTACKER' : 'DEFENDER'}
+      showFinger={attacking}
+    />
+  );
+}
+
 export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefined }) {
   const screen = useSessionStore((s) => s.screen);
   const rivalFace = useOnlineStore((s) => s.rivalFace);
+  const arBackdrop = useSettingsStore((s) => s.arBackdrop);
+  const host = session?.matchHost;
+
+  if (screen === 'versus' && host && loaded) {
+    const { input, tracker } = loaded;
+    return (
+      <VersusScreen
+        input={input}
+        tracker={tracker}
+        host={host}
+        scene={
+          <RivalScene
+            drive={bindVersusAnimation}
+            backdrop={arBackdrop && tracker ? <ArBackdrop input={input} /> : undefined}
+          />
+        }
+        recalibration={
+          tracker
+            ? (props) => (
+                <Suspense fallback={null}>
+                  <CalibrationScreen tracker={tracker} {...props} />
+                </Suspense>
+              )
+            : undefined
+        }
+        onLeave={leaveRoom}
+      />
+    );
+  }
+  if (screen === 'versusResults') {
+    return (
+      <VersusResultsScreen
+        scene={<Scene face={rivalFace} showFinger={false} drive={playVersusEnd} />}
+        closedText={CLOSED_TEXT}
+        onRematch={() => session?.rematch()}
+        onNewRoom={leaveRoom}
+        onExit={exitToTitle}
+      />
+    );
+  }
 
   if (screen === 'lobby') {
     return (

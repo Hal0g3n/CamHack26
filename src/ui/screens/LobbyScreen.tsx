@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { SeatView } from '../../protocol/messages';
 import { useOnlineStore } from '../../stores/onlineStore';
+import { ConnectionNotice } from '../hud/ConnectionNotice';
 import { GlossButton } from '../kit/GlossButton';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
@@ -41,6 +42,7 @@ export function LobbyScreen({
           {rivalName(rival?.name)}: {rival ? status(rival) : 'Not here yet'}
         </p>
       </Panel>
+      <ConnectionNotice warnBad />
       <GlossButton disabled={!canReady} onClick={onReady}>
         {mine?.ready ? 'Waiting for your rival' : 'Ready'}
       </GlossButton>

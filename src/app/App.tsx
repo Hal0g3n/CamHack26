@@ -118,7 +118,7 @@ function Screens() {
   };
   // The camera stays open between the screens that use it.
   useEffect(() => {
-    if (screen === 'title' || screen === 'results') stopCamera();
+    if (screen === 'title' || screen === 'results' || screen === 'versusResults') stopCamera();
   }, [screen]);
 
   const start = <EndlessStartScreen input={input} />;
@@ -187,6 +187,8 @@ function Screens() {
       );
     case 'online':
     case 'lobby':
+    case 'versus':
+    case 'versusResults':
       return (
         <Suspense fallback={null}>
           <OnlineRoutes loaded={loaded} />

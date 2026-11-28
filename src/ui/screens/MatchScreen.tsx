@@ -9,29 +9,17 @@ import { createRoundController } from '../../match/roundController';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { outcomeText } from '../describe';
+import { Dialog } from '../Dialog';
 import { HealthNotice } from '../HealthNotice';
+import { useDriftInReady } from '../useDriftInReady';
 import { useFocusOnMount } from '../useFocusOnMount';
 import { Countdown } from '../hud/Countdown';
 import { BeatLines, EdgePulse } from '../hud/HudEffects';
 import { Choice, Reveal } from '../hud/Reveal';
 import { SelfView } from '../hud/SelfView';
 import { TopBar } from '../hud/TopBar';
-import { Panel } from '../kit/Panel';
 import { GlossButton } from '../kit/GlossButton';
-
-/** Drift correction runs during `READY` only. */
-function useDriftInReady(tracker: WebcamHeadTracker | null) {
-  useEffect(() => {
-    if (!tracker) return;
-    const apply = (phase: string) => tracker.setDriftEnabled(phase === 'READY');
-    apply(useMatchStore.getState().phase);
-    const off = useMatchStore.subscribe((s) => apply(s.phase));
-    return () => {
-      off();
-      tracker.setDriftEnabled(false);
-    };
-  }, [tracker]);
-}
 
 /** Creates the host and controller for one run. */
 function useEndlessRun(input: DirectionInputProvider) {
@@ -88,7 +76,16 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   if (result) {
-    return <Reveal readings={result.readings} outcome={result.outcome} />;
+    const [mine, theirs] = result.readings;
+    return (
+      <Reveal
+        mine={mine}
+        theirs={theirs}
+        rival="AI"
+        kind={result.outcome.kind}
+        text={outcomeText(result.outcome)}
+      />
+    );
   }
   if (ownReading) return <Choice who="You" reading={ownReading} />;
   if (phase !== 'READY') return <Countdown beat={beat} />;
@@ -105,24 +102,6 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/** The pause and leave dialogs. Focus moves into each one as it opens. */
-function Dialog({ label, children }: { label: string; children: ReactNode }) {
-  const ref = useFocusOnMount<HTMLDivElement>();
-  return (
-    <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/60 p-4">
-      <Panel
-        ref={ref}
-        tabIndex={-1}
-        role="dialog"
-        aria-label={label}
-        className="flex max-w-sm flex-col items-center gap-3"
-      >
-        {children}
-      </Panel>
     </div>
   );
 }

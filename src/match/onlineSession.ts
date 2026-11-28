@@ -1,6 +1,7 @@
 // One online room, from connecting to leaving. It lives outside React, so it survives screen
 // changes, and it writes what the screens show to the online store.
 import { decodeFace, encodeFace } from '../face/encode';
+import { createClockSync, type ClockSync } from '../net/clockSync';
 import { createLoopback } from '../net/link';
 import {
   ConnectError,
@@ -15,6 +16,8 @@ import { DEFAULT_NET } from '../protocol/config';
 import type { ErrorCode, FaceMeta, ServerMsg } from '../protocol/messages';
 import { useOnlineStore, type ClosedReason } from '../stores/onlineStore';
 import { performanceClock, timeoutScheduler } from './clock';
+import type { MatchHost } from './MatchHost';
+import { createRemoteMatchHost } from './RemoteMatchHost';
 import { createReferee } from './referee';
 
 const CONNECT_TEXT: Record<ConnectProblem, string> = {
@@ -57,6 +60,8 @@ export type OnlineSession = ReturnType<typeof createOnlineSession>;
 export function createOnlineSession(options: OnlineSessionOptions) {
   const store = useOnlineStore;
   let socket: RoomSocket | null = null;
+  let clockSync: ClockSync | null = null;
+  let matchHost: MatchHost | null = null;
   let closeRoom = () => {};
   let left = false;
   let inMatch = false;
@@ -65,6 +70,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
 
   const tearDown = () => {
     left = true;
+    clockSync?.stop();
     socket?.close();
     closeRoom();
   };
@@ -86,6 +92,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
       return;
     }
     store.setState({ closed: seen });
+    clockSync?.stop();
     socket?.close();
     closeRoom();
   };
@@ -128,6 +135,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
           room: msg.room,
         });
         void sendFace();
+        clockSync?.sample(DEFAULT_NET.syncJoinSamples);
         options.onLobby();
         break;
       case 'room_state': {
@@ -145,8 +153,18 @@ export function createOnlineSession(options: OnlineSessionOptions) {
         break;
       case 'match_start':
         inMatch = true;
+        store.setState({ scheduleMissed: 0 });
         options.onMatch();
         break;
+      case 'round_result': {
+        if (!msg.match.over) clockSync?.sample(DEFAULT_NET.syncBetweenRounds);
+        const { mySeat, scheduleMissed } = store.getState();
+        const missed =
+          msg.outcome.kind === 'VOID' &&
+          msg.outcome.causes.some((c) => c.seat === mySeat && c.reason === 'SCHEDULE_MISSED');
+        if (missed) store.setState({ scheduleMissed: scheduleMissed + 1 });
+        break;
+      }
       case 'room_closed':
         closed(msg.reason);
         break;
@@ -161,6 +179,10 @@ export function createOnlineSession(options: OnlineSessionOptions) {
 
   const attach = (opened: RoomSocket) => {
     socket = opened;
+    // The clock and the match host listen first, so they are up to date when a screen changes.
+    clockSync = createClockSync(opened, performanceClock, timeoutScheduler);
+    clockSync.onRtt((rttMs) => store.setState({ rttMs }));
+    matchHost = createRemoteMatchHost(opened, clockSync);
     opened.onMessage(onMessage);
     opened.onBinary((bytes) => {
       const meta = pendingFace;
@@ -206,6 +228,10 @@ export function createOnlineSession(options: OnlineSessionOptions) {
         console.error('Could not open the room', error);
         fail(CONNECT_TEXT[error instanceof ConnectError ? error.problem : 'NO_BROKER']);
       });
+    },
+    /** The match as the round controller sees it. Present once in a room. */
+    get matchHost() {
+      return matchHost;
     },
     lobbyReady: () => socket?.send({ t: 'lobby_ready' }),
     rematch: () => socket?.send({ t: 'rematch' }),

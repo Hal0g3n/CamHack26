@@ -37,6 +37,64 @@ export function bindEndlessAnimation(animator: HeadAnimator, shake: Shake): () =
   return useMatchStore.subscribe(onChange);
 }
 
+const IMPACT_MS = 400; // the length of the `impact` clip (UI_AND_THEME §4.1)
+
+/**
+ * Versus wiring. The head shown is the rival's: on reveal it turns, its finger also points when it
+ * attacked, and it reacts to the outcome.
+ */
+export function bindVersusAnimation(animator: HeadAnimator, shake: Shake): () => void {
+  let dizzy: ReturnType<typeof setTimeout> | undefined;
+  const onChange = (state: MatchView, previous: MatchView) => {
+    if (state.beat !== previous.beat && state.beat && state.beat !== 'LOOK!') {
+      animator.trigger('windup');
+    }
+    if (state.phase === previous.phase) return;
+    clearTimeout(dizzy);
+    const rival = state.mySeat === 0 ? 1 : 0;
+    const result = state.lastResult;
+    switch (state.phase) {
+      case 'RESOLVE': {
+        const reading = result?.readings[rival];
+        if (reading?.kind === 'DIRECTION') {
+          animator.trigger('snap', reading.direction);
+          if (result?.myRole === 'DEFENDER') animator.trigger('point', reading.direction);
+        }
+        if (result?.outcome.kind === 'SAFE' && result.myRole === 'ATTACKER') {
+          animator.trigger('dodge');
+        }
+        break;
+      }
+      case 'HIT_FEEDBACK':
+        animator.trigger('idle');
+        if (result?.outcome.kind === 'HIT' && result.outcome.lifeLostSeat === rival) {
+          animator.trigger('impact');
+          dizzy = setTimeout(() => animator.trigger('dizzy'), IMPACT_MS);
+        } else {
+          animator.trigger('smug');
+          shake.shake();
+        }
+        break;
+      default:
+        if (!WINDUP_PHASES.includes(state.phase)) animator.trigger('idle');
+    }
+  };
+  const off = useMatchStore.subscribe(onChange);
+  return () => {
+    clearTimeout(dizzy);
+    off();
+  };
+}
+
+/** Online results: the rival's head celebrates its win, or tumbles away after yours. */
+export function playVersusEnd(animator: HeadAnimator): () => void {
+  const { over, mySeat } = useMatchStore.getState();
+  if (over && over.winnerSeat !== null) {
+    animator.trigger(over.winnerSeat === mySeat ? 'ko' : 'victory');
+  }
+  return () => animator.trigger('idle');
+}
+
 /** The results screen: the AI celebrates. */
 export function playVictory(animator: HeadAnimator): () => void {
   animator.trigger('victory');

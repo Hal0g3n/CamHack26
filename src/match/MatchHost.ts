@@ -24,9 +24,10 @@ export type HostEvent =
       state: MatchState;
       recalibrate: boolean;
     }
-  | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' | 'DISCONNECT'; graceEndsMs?: number }
+  | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' }
   | { type: 'RESUMED'; state: MatchState }
-  | { type: 'MATCH_OVER'; over: MatchOver; state: MatchState }
+  // immediate: the match ended outside a round result, so no result phases play first
+  | { type: 'MATCH_OVER'; over: MatchOver; state: MatchState; immediate?: boolean }
   | { type: 'ERROR'; code: string; fatal: boolean };
 
 /** Implemented locally and over the network. */

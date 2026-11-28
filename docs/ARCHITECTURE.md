@@ -466,7 +466,7 @@ these.
 | `src/protocol/config.ts`, `messages.ts`, `schemas.ts` | `NetConfig`, `DEFAULT_NET`, message and `Link` types, `parseClientMsg`, `parseServerMsg` | 5 |
 | `src/protocol/faceCheck.ts` | `checkFaceBytes(bytes, meta)` | 5 |
 | `src/face/encode.ts`, `stockAvatar.ts` | `encodeFace(canvas): Promise<EncodedFace>`, `decodeFace(bytes, meta): Promise<FaceAsset>`, `createStockAvatar()` | 5 |
-| `src/net/socket.ts`, `link.ts`, `clockSync.ts` | `hostRoom(opts)`, `connectRoom(code, opts)`, `createRoomSocket(link)`, `createLoopback()`, `createClockSync(socket, clock)` | 5 |
+| `src/net/socket.ts`, `link.ts`, `clockSync.ts` | `hostRoom(opts)`, `connectRoom(code, opts)`, `createRoomSocket(link)`, `createLoopback()`, `createClockSync(socket, clock, scheduler)` | 5 |
 | `src/match/referee.ts` | `createReferee({ code, clock, scheduler, seed })` | 5 |
 | `src/match/RemoteMatchHost.ts` | `createRemoteMatchHost(socket, clockSync)` | 5 |
 | `src/match/onlineSession.ts` | `createOnlineSession(options)` | 5 |

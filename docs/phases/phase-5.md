@@ -52,8 +52,8 @@ CLAUDE.md invariants 3 (privacy) and 8 (server authority) apply to every card.
 - **Read:** [MULTIPLAYER §4–§5](../MULTIPLAYER.md#4-clock-sync); [ARCHITECTURE §7.3](../ARCHITECTURE.md#73-input-host-and-round-lifecycle).
 - **Files:** `src/net/clockSync.ts`, `src/match/RemoteMatchHost.ts`, Versus HUD in `src/ui/hud/`.
 - **Do:**
-  - [ ] Clock sync as §4; `RemoteMatchHost` maps `t0Server` to local time and relays results only.
-  - [ ] Versus HUD and results; on reveal the Attacker's head turns **and** its finger points; the
+  - [x] Clock sync as §4; `RemoteMatchHost` maps `t0Server` to local time and relays results only.
+  - [x] Versus HUD and results; on reveal the Attacker's head turns **and** its finger points; the
         Defender's head turns; `impact`, `dodge`, role swap.
 
 ## 5.5 Disconnects and dev tools

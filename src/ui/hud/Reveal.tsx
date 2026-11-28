@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { RoundOutcome, RoundReading } from '../../engine';
-import { outcomeText, readingText } from '../describe';
+import { readingText } from '../describe';
 import { Banner, type BannerTone } from '../kit/Banner';
 import { DirectionArrow } from '../kit/DirectionArrow';
 
@@ -47,22 +47,27 @@ const LOOK: Record<RoundOutcome['kind'], { tone: BannerTone; icon: ReactNode }> 
 
 /** Both choices, then the outcome with any `NEUTRAL` or void reason. */
 export function Reveal({
-  readings,
-  outcome,
+  mine,
+  theirs,
+  rival,
+  kind,
+  text,
 }: {
-  readings: readonly (RoundReading | null)[];
-  outcome: RoundOutcome;
+  mine: RoundReading | null;
+  theirs: RoundReading | null;
+  rival: string;
+  kind: RoundOutcome['kind'];
+  text: string;
 }) {
-  const isVoid = outcome.kind === 'VOID';
   return (
     <div className="flex flex-col items-center gap-2">
       <div className="flex justify-center gap-8">
-        <Choice who="You" reading={readings[0] ?? null} />
-        <Choice who="AI" reading={readings[1] ?? null} />
+        <Choice who="You" reading={mine} />
+        <Choice who={rival} reading={theirs} />
       </div>
-      <Banner tone={LOOK[outcome.kind].tone}>
-        {LOOK[outcome.kind].icon}
-        <span className={isVoid ? 'text-xl' : ''}>{outcomeText(outcome)}</span>
+      <Banner tone={LOOK[kind].tone}>
+        {LOOK[kind].icon}
+        <span className={kind === 'VOID' ? 'text-xl' : ''}>{text}</span>
       </Banner>
     </div>
   );

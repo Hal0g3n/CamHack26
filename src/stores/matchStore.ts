@@ -2,15 +2,19 @@ import { create } from 'zustand';
 import {
   DEFAULT_RULES,
   DEFAULT_TIMING,
+  type MatchMode,
   type MatchOver,
   type Role,
   type RoundOutcome,
   type RoundReading,
+  type Seat,
   type SeatPair,
 } from '../engine';
 import type { Beat, Phase } from '../match/phases';
 
 export interface MatchView {
+  mode: MatchMode;
+  mySeat: Seat;
   phase: Phase;
   role: Role;
   lives: SeatPair<number>;
@@ -19,14 +23,26 @@ export interface MatchView {
   beatMs: number;
   beat: Beat | null;
   facePrompt: boolean;
+  /** This player is ready and the round is not yet scheduled. */
+  readySent: boolean;
+  suddenDeath: boolean;
+  voidConsecutive: SeatPair<number>;
+  voidTotal: SeatPair<number>;
   ownReading: RoundReading | null;
-  lastResult: { readings: SeatPair<RoundReading | null>; outcome: RoundOutcome } | null;
-  pauseReason: 'USER' | 'RECALIBRATE' | 'DISCONNECT' | null;
+  /** `myRole` is the role in that round: `role` moves on at the role swap. */
+  lastResult: {
+    readings: SeatPair<RoundReading | null>;
+    outcome: RoundOutcome;
+    myRole: Role;
+  } | null;
+  pauseReason: 'USER' | 'RECALIBRATE' | null;
   over: MatchOver | null;
   newBest: boolean;
 }
 
 const initial = (): MatchView => ({
+  mode: 'ENDLESS',
+  mySeat: 0,
   phase: 'LOBBY',
   role: 'DEFENDER',
   lives: [DEFAULT_RULES.startingLives, DEFAULT_RULES.startingLives],
@@ -35,6 +51,10 @@ const initial = (): MatchView => ({
   beatMs: DEFAULT_TIMING.beatMs,
   beat: null,
   facePrompt: false,
+  readySent: false,
+  suddenDeath: false,
+  voidConsecutive: [0, 0],
+  voidTotal: [0, 0],
   ownReading: null,
   lastResult: null,
   pauseReason: null,

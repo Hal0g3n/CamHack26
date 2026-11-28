@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_RULES } from '../../engine';
 import { useMatchStore, type MatchView } from '../../stores/matchStore';
-import { outcomeText, readingText } from '../describe';
+import { useOnlineStore } from '../../stores/onlineStore';
+import { outcomeText, readingText, rivalName, winnerText } from '../describe';
 
 const ROLE_TEXT = { ATTACKER: 'You attack.', DEFENDER: 'You dodge.' } as const;
 
 // Screen readers would read the arrow characters out.
 const spoken = (text: string) => text.replace(/[←→↑↓]\s*/g, '');
 
-const status = ({ lives, score }: MatchView) =>
-  `${lives[0]} of ${DEFAULT_RULES.startingLives} lives. Score ${score}.`;
+const rivalNow = () => {
+  const { room, mySeat } = useOnlineStore.getState();
+  return rivalName(room?.seats[mySeat === 0 ? 1 : 0]?.name);
+};
+
+function status({ mode, mySeat, lives, score }: MatchView) {
+  const mine = `${lives[mySeat]} of ${DEFAULT_RULES.startingLives} lives.`;
+  return mode === 'VERSUS'
+    ? `${mine} ${rivalNow()} has ${lives[mySeat === 0 ? 1 : 0]}.`
+    : `${mine} Score ${score}.`;
+}
 
 /** What to announce for a change: role, outcome, lives and score. Never single beats. */
 function announcement(state: MatchView, previous: MatchView): string | null {
@@ -19,9 +29,17 @@ function announcement(state: MatchView, previous: MatchView): string | null {
   }
   const result = state.lastResult;
   if (result && result !== previous.lastResult) {
-    const [mine, theirs] = result.readings;
+    const { mode, mySeat } = state;
+    const versus = mode === 'VERSUS';
+    const rival = versus ? rivalNow() : 'AI';
+    const mine = result.readings[mySeat];
+    const theirs = result.readings[mySeat === 0 ? 1 : 0];
+    const text = outcomeText(
+      result.outcome,
+      versus ? { mySeat, myRole: result.myRole, rival } : undefined,
+    );
     return spoken(
-      `You: ${readingText(mine)}. AI: ${readingText(theirs)}. ${outcomeText(result.outcome)}. ${status(state)}`,
+      `You: ${readingText(mine)}. ${rival}: ${readingText(theirs)}. ${text}. ${status(state)}`,
     );
   }
   return null;
@@ -40,7 +58,13 @@ export function LiveRegion() {
         queueMicrotask(() => {
           if (!live) return;
           const end = useMatchStore.getState();
-          say(`Run over. Score ${end.score}.${end.newBest ? ' New best!' : ''}`);
+          if (end.mode === 'VERSUS') {
+            if (!end.over) return;
+            const winner = winnerText(end.over, end.mySeat, rivalNow()).replace('!', '');
+            say(`Match over. ${winner}.`);
+          } else {
+            say(`Run over. Score ${end.score}.${end.newBest ? ' New best!' : ''}`);
+          }
         });
         return;
       }

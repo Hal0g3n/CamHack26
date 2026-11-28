@@ -12,7 +12,9 @@ export type Screen =
   | 'match'
   | 'results'
   | 'online'
-  | 'lobby';
+  | 'lobby'
+  | 'versus'
+  | 'versusResults';
 
 interface SessionStore {
   screen: Screen;

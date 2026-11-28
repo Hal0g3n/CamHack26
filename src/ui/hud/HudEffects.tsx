@@ -16,7 +16,13 @@ export function BeatLines() {
 export function EdgePulse() {
   const beat = useMatchStore((s) => s.beat);
   const roundId = useMatchStore((s) => s.roundId);
-  const hit = useMatchStore((s) => s.phase === 'HIT_FEEDBACK');
+  // Online, only your own hit pulses.
+  const hit = useMatchStore(
+    (s) =>
+      s.phase === 'HIT_FEEDBACK' &&
+      s.lastResult?.outcome.kind === 'HIT' &&
+      s.lastResult.outcome.lifeLostSeat === s.mySeat,
+  );
   if (!beat && !hit) return null;
   return (
     <div

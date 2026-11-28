@@ -3,6 +3,7 @@ import type { RoundOutcome } from '../engine';
 import { useMatchStore, type MatchView } from '../stores/matchStore';
 import { playSound } from './play';
 import {
+  dizzySound,
   forfeitSound,
   hitSound,
   lifeLostSound,
@@ -41,5 +42,15 @@ export function bindGameSounds(): () => void {
     if (state.phase === previous.phase) return;
     const sound = soundFor(state);
     if (sound) playSound(sound);
+    // Online, the rival's head goes dizzy when it is the one hit.
+    const lost = state.lastResult?.outcome;
+    if (
+      state.phase === 'HIT_FEEDBACK' &&
+      state.mode === 'VERSUS' &&
+      lost?.kind === 'HIT' &&
+      lost.lifeLostSeat !== state.mySeat
+    ) {
+      playSound(dizzySound);
+    }
   });
 }
