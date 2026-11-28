@@ -30,11 +30,11 @@ CLAUDE.md invariants 3 (privacy) and 8 (server authority) apply to every card.
   [§8](../MULTIPLAYER.md#8-disconnects-and-leaving).
 - **Files:** `src/match/referee.ts`, `eslint.config.js`.
 - **Do:**
-  - [ ] Seats, version check, limits, face check and relay, ready limit, schedule, commits and
+  - [x] Seats, version check, limits, face check and relay, ready limit, schedule, commits and
         deadline, leave, drop and rematch.
-  - [ ] The referee uses `createMatch('VERSUS', …)`, `resolveRound` and `endMatch` from
+  - [x] The referee uses `createMatch('VERSUS', …)`, `resolveRound` and `endMatch` from
         `src/engine`. It never reveals a commit early.
-  - [ ] Remove the unused `server/` folder and its lint block.
+  - [x] Remove the unused `server/` folder and its lint block.
 
 ## 5.3 Lobby and face transfer
 

@@ -11,9 +11,6 @@ const devBan = {
   message: 'Only src/app may import dev code, and only by dynamic import.',
 };
 
-// Matches imports of the named src/ folders by relative path.
-const folders = (...names) => names.flatMap((n) => [`**/${n}`, `**/${n}/**`]);
-
 const APP_FOLDERS = [
   'match',
   'net',
@@ -99,16 +96,6 @@ export default tseslint.config(
       regex: '^(?!\\.{1,2}/|zod(/|$))|(^|/)\\.\\./(server|' + APP_FOLDERS.join('|') + ')(/|$)',
       message: 'protocol/ may import only engine/ and zod.',
     }),
-  },
-  {
-    files: ['server/**/*.{ts,tsx}'],
-    rules: {
-      ...restrictImports({
-        group: folders(...APP_FOLDERS),
-        message: 'server/ may import only src/engine and src/protocol.',
-      }),
-      'no-restricted-syntax': ['error', dynamicDevBan],
-    },
   },
   prettier,
 );
