@@ -88,7 +88,9 @@ docs/          specs; phases/ holds the task cards
 
 - **Who moves on reveal:** Endless: the AI's finger points; its head does not turn. Versus: the
   Attacker's head turns **and** its finger points; the Defender's head turns.
-- **AR backdrop:** a mirrored `VideoTexture` from the existing camera stream, or a CSS-mirrored `<video>` behind a transparent canvas. Pick the cheaper one in Phase 6. Default off; local only.
+- **AR backdrop:** a CSS-mirrored `<video>` of the existing camera stream behind a transparent canvas
+  (cheaper than a `VideoTexture`). It replaces the drawn sky, floor and rings during gameplay only, not
+  on Title, Results or photo preview. Default off; local only; not available in keyboard mode.
 - **Lifecycle:** dispose geometry, materials, textures and `ImageBitmap`s on change or unmount. Handle WebGL context loss with a reload prompt. Cap device pixel ratio at 2.
 
 ## 5. Vision pipeline

@@ -70,6 +70,7 @@ work happens on `main`). Add a row when a card asks for it.
 | 2026-11-28 | 0.1 | Toolchain from WSL | Windows npm 11.6.2, Node v24.13.0 | WSL2 with Windows interop |
 | | 0.1 | Reference laptop and browser | *to fill* | |
 | 2026-11-28 | 3.4 | Quick webcam check by the project owner | Calibration "works decently". No counts or measurements reported. The 3.4 checks and playtest gate are still open | Not reported |
+| 2026-11-28 | 3.4 / 4 | Playtest gate deferred | The project owner chose to start Phase 4 with the gate still open. No defaults changed; the 3.4 checks stay open | Not applicable |
 
 ### Card 3.4 checklist (playtest gate)
 

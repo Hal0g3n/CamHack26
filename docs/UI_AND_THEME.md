@@ -136,13 +136,14 @@ are no tells or feints.
 | Screen | Contents |
 |---|---|
 | Title | Logo, "Endless" and "Online" buttons, best score, settings, privacy line. First click unlocks audio |
+| Settings | Opened from Title: mute, volume slider, reduced motion (System / On / Off) and AR backdrop (default off). Retake photo and Recalibrate are on Endless start |
 | Camera permission | Why the camera is needed; retry and fix-it states |
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, preview on the helmet, retake |
 | Calibration | Step cards with arrows, live direction indicator, test step, practice beats |
 | Endless start | "Start run" button, best score, one-line rules ("Dodge the finger! Turn ON the beat.") |
 | Lobby | Host or join, room code, both players' status, opponent head preview, face-sharing notice |
 | Match | See below |
-| Results | Endless: score, best score, "New best!" when beaten, play again and exit. Versus: winner, lives, short round recap, rematch and exit |
+| Results | Endless: score, best score, "New best!" when beaten, play again and exit. The AI plays its victory loop; a new best adds the win fanfare, gold confetti and a star burst, otherwise the lose motif plays with no confetti. Versus: winner, lives, short round recap, rematch and exit |
 
 **Endless HUD:**
 
