@@ -96,7 +96,7 @@ function RoundStatus() {
   );
 }
 
-export function MatchScreen({ input, placeholder }: { input: DirectionInputProvider; placeholder: ReactNode }) {
+export function MatchScreen({ input, scene }: { input: DirectionInputProvider; scene: ReactNode }) {
   const host = useEndlessRun(input);
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
@@ -110,7 +110,7 @@ export function MatchScreen({ input, placeholder }: { input: DirectionInputProvi
   return (
     <main className="mx-auto flex max-w-xl flex-col items-center gap-4 p-4 text-center">
       <Hud />
-      {placeholder}
+      {scene}
       <RoundStatus />
       {leaving ? (
         <div role="group" aria-label="Leave the run?" className="flex flex-col items-center gap-2">

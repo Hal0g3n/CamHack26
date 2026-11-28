@@ -25,6 +25,7 @@ export function EndlessStartScreen({
       <Button disabled={!input} onClick={() => goTo('practice')}>
         Practice
       </Button>
+      <Button onClick={() => goTo('faceCapture')}>Take your face photo</Button>
       <Button onClick={() => goTo('title')}>Back</Button>
     </Page>
   );

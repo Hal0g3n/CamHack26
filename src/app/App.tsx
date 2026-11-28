@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
+import type { GameCanvasProps } from '../scene/GameCanvas';
+import type { HeadAnimator } from '../scene/headAnimator';
+import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
 import type { DirectionInputProvider } from '../input/DirectionInputProvider';
 import { useSessionStore } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -11,16 +14,47 @@ import { TitleScreen } from '../ui/screens/TitleScreen';
 import { loadInput } from './inputMode';
 
 const StylePage = import.meta.env.DEV ? lazy(() => import('../ui/dev/StylePage')) : null;
+const AnimPanel = import.meta.env.DEV ? lazy(() => import('../ui/dev/AnimPanel')) : null;
+const PoseOverlay = import.meta.env.DEV ? lazy(() => import('../ui/dev/PoseOverlay')) : null;
 // Loaded later, so the title screen does not wait for three.js.
-const PlaceholderCube = lazy(() => import('../scene/PlaceholderCube'));
+const GameCanvas = lazy(() => import('../scene/GameCanvas'));
+// Their modules pull in three.js or the camera code.
+const FaceCaptureScreen = lazy(() =>
+  import('../ui/screens/FaceCaptureScreen').then((m) => ({ default: m.FaceCaptureScreen })),
+);
 
-/** `undefined` while loading; `null` when this build has no input. */
+const drive = {
+  match: (animator: HeadAnimator) => bindEndlessAnimation(animator),
+  results: (animator: HeadAnimator) => playVictory(animator),
+};
+
+function Scene({ className = 'h-72', ...props }: GameCanvasProps & { className?: string }) {
+  return (
+    <div className={`w-full overflow-hidden rounded-panel ${className}`} aria-hidden="true">
+      <Suspense fallback={null}>
+        <GameCanvas {...props} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** `input` is `undefined` while loading. Also installs the keyboard-mode stand-in face. */
 function useInput() {
   const [input, setInput] = useState<DirectionInputProvider | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     loadInput().then(
-      (loaded) => live && setInput(loaded),
+      (loaded) => {
+        if (!live) {
+          loaded.face?.dispose();
+          return;
+        }
+        // Never replaces a face the player captured.
+        if (loaded.face && !useSessionStore.getState().ownFace) {
+          useSessionStore.getState().setOwnFace(loaded.face);
+        }
+        setInput(loaded.input);
+      },
       (error: unknown) => {
         console.error('Input failed to load', error);
         if (live) setInput(null);
@@ -35,30 +69,32 @@ function useInput() {
 
 function Screens() {
   const screen = useSessionStore((s) => s.screen);
+  const face = useSessionStore((s) => s.ownFace);
   const input = useInput();
-  const placeholder = (
-    <div className="h-48 w-full" aria-hidden="true">
-      <Suspense fallback={null}>
-        <PlaceholderCube />
-      </Suspense>
-    </div>
-  );
+  const start = <EndlessStartScreen input={input} />;
 
   switch (screen) {
     case 'title':
-      return <TitleScreen placeholder={placeholder} />;
+      return <TitleScreen scene={<Scene face={face} />} />;
     case 'endlessStart':
-      return <EndlessStartScreen input={input} />;
+      return start;
+    case 'faceCapture':
+      return (
+        <Suspense fallback={null}>
+          <FaceCaptureScreen preview={(captured) => <Scene face={captured} />} />
+        </Suspense>
+      );
     case 'practice':
-      return input ? <PracticeScreen input={input} /> : <EndlessStartScreen input={input} />;
+      return input ? <PracticeScreen input={input} /> : start;
     case 'match':
+      // In Endless the AI's helmet wears the player's own face.
       return input ? (
-        <MatchScreen input={input} placeholder={placeholder} />
+        <MatchScreen input={input} scene={<Scene face={face} drive={drive.match} />} />
       ) : (
-        <EndlessStartScreen input={input} />
+        start
       );
     case 'results':
-      return <ResultsScreen />;
+      return <ResultsScreen scene={<Scene face={face} drive={drive.results} />} />;
   }
 }
 
@@ -77,15 +113,25 @@ function MuteButton() {
   );
 }
 
+function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
+  useInput(); // loads the stand-in face in keyboard mode
+  return <Panel face={useSessionStore((st) => st.ownFace)} />;
+}
+
 export function App() {
   useEffect(() => unlockAudioOnGesture(), []);
 
-  if (StylePage && new URLSearchParams(window.location.search).get('dev') === 'style') {
-    return (
-      <Suspense fallback={null}>
-        <StylePage />
-      </Suspense>
-    );
+  if (import.meta.env.DEV) {
+    const page = new URLSearchParams(window.location.search).get('dev');
+    if (page === 'style' || page === 'anim' || page === 'pose') {
+      return (
+        <Suspense fallback={null}>
+          {page === 'style' && StylePage && <StylePage />}
+          {page === 'anim' && AnimPanel && <AnimPage Panel={AnimPanel} />}
+          {page === 'pose' && PoseOverlay && <PoseOverlay />}
+        </Suspense>
+      );
+    }
   }
 
   return (
