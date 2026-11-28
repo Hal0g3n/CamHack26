@@ -19,6 +19,8 @@ const CONSTRAINTS = {
 } as const;
 
 let current: Promise<MediaStream> | null = null;
+/** The camera the player picked, reused when the stream is reopened. */
+let chosen: string | undefined;
 
 function toCameraError(error: unknown): CameraError {
   const name = error instanceof DOMException ? error.name : '';
@@ -49,6 +51,22 @@ async function request(deviceId?: string): Promise<MediaStream> {
   }
 }
 
+/** Opens `deviceId`, or else the chosen camera, falling back to the default if it is gone. */
+async function requestPreferred(deviceId?: string): Promise<MediaStream> {
+  if (deviceId) {
+    const stream = await request(deviceId);
+    chosen = deviceId;
+    return stream;
+  }
+  try {
+    return await request(chosen);
+  } catch (error) {
+    if (!chosen || !(error instanceof CameraError) || error.problem !== 'not-found') throw error;
+    chosen = undefined;
+    return request();
+  }
+}
+
 const stopTracks = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop();
 };
@@ -56,7 +74,7 @@ const stopTracks = (stream: MediaStream) => {
 /** Returns the shared stream, opening it if needed. */
 export function openCamera(deviceId?: string): Promise<MediaStream> {
   if (!current) {
-    const opening: Promise<MediaStream> = request(deviceId).then(
+    const opening: Promise<MediaStream> = requestPreferred(deviceId).then(
       (stream) => {
         // stopCamera() may have run while the permission prompt was open.
         if (current !== opening) {
@@ -73,6 +91,11 @@ export function openCamera(deviceId?: string): Promise<MediaStream> {
     current = opening;
   }
   return current;
+}
+
+/** Whether the shared stream is open or opening. */
+export function isCameraOpen(): boolean {
+  return current !== null;
 }
 
 export function stopCamera(): void {

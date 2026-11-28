@@ -1,22 +1,29 @@
 import type { FaceAsset } from '../face/FaceSource';
 import { performanceClock, timeoutScheduler } from '../match/clock';
 import type { DirectionInputProvider } from '../input/DirectionInputProvider';
+import type { WebcamHeadTracker } from '../input/webcam/WebcamHeadTracker';
 
 export interface LoadedInput {
-  /** `null` when this build has no input yet (webcam: Phase 3). */
-  input: DirectionInputProvider | null;
+  input: DirectionInputProvider;
+  /** The same object as `input`, with its calibration controls. `null` in keyboard mode. */
+  tracker: WebcamHeadTracker | null;
   /** A stand-in face in keyboard mode. */
   face: FaceAsset | null;
 }
 
 export async function loadInput(): Promise<LoadedInput> {
+  const deps = { clock: performanceClock, scheduler: timeoutScheduler };
   if (import.meta.env.DEV && import.meta.env.VITE_INPUT_MODE === 'keyboard') {
     const { createKeyboardProvider } = await import('../input/dev/KeyboardProvider');
     const { createDummyFaceSource } = await import('../face/dev/DummyFaceSource');
     return {
-      input: createKeyboardProvider({ clock: performanceClock, scheduler: timeoutScheduler }),
+      input: createKeyboardProvider(deps),
+      tracker: null,
       face: await createDummyFaceSource().capture(),
     };
   }
-  return { input: null, face: null };
+  // Loaded lazily: the camera code is not needed on the title screen.
+  const { createWebcamHeadTracker } = await import('../input/webcam/WebcamHeadTracker');
+  const tracker = createWebcamHeadTracker(deps);
+  return { input: tracker, tracker, face: null };
 }
