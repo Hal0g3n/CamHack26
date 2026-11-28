@@ -1,5 +1,18 @@
 # UI and Theme
 
+> **"Don't Look!" UI layer (2026-11-28).** The menus and the match screen now use the 2D look from
+> the `dont-look.html` prototype: a cream dotted ground, ink outlines, Bungee titles, a cartoon
+> pointing hand and the "CHAM, CHAM, CHAM!" chant (beats `2`, `1`, `LOOK!`; beat `3` shows "Ready…").
+> Styles are in `src/styles/dontlook.css` (classes prefixed `dl-`), shared pieces in `src/ui/dl/`,
+> and local player profiles (name, face photo, best, hall of shame) in `src/stores/profileStore.ts`.
+> New screens: Boot (title), Home, Options, Players, NewPlayer, Scores; Match and Results were redrawn.
+> On a hit the match screen plays an on-device instant replay of the last ~1.6 s of webcam frames,
+> then a goofy picture made from the player's face photo; frames never leave the device or get saved.
+> Face capture, calibration and practice keep their layouts on the cream ground (`.dl-legacy`).
+> The engine, match flow, input, vision and audio are unchanged. The Online versus tile opens the
+> online screens (Online, Lobby, Versus), which keep their own layouts on the cream ground.
+
+
 Direction: an upbeat, glossy, early-2010s handheld-arcade / Frutiger Aero look, **inspired by** Face
 Raiders. All art, models, sounds and names must be original. Do not copy Nintendo assets, logos or
 characters, or use Nintendo names in the shipped product.
