@@ -71,6 +71,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       readySent: false,
       roundId: nextRoundId,
       ownReading: null,
+      attackPreview: null,
       lastResult: null,
       pauseReason: null,
     });
@@ -121,7 +122,14 @@ export function createRoundController(deps: RoundControllerDeps) {
     const round = { roundId, t0Ms, timing, abort: new AbortController(), submitted: false };
     open = round;
     const role = attackerSeat === host.mySeat ? 'ATTACKER' : 'DEFENDER';
-    store.setState({ role, roundId, beatMs: timing.beatMs, facePrompt: false, readySent: false });
+    store.setState({
+      role,
+      roundId,
+      beatMs: timing.beatMs,
+      facePrompt: false,
+      readySent: false,
+      attackPreview: event.attackPreview ?? null,
+    });
     if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
       submit({ kind: 'VOID', reason: 'SCHEDULE_MISSED' });
       return;

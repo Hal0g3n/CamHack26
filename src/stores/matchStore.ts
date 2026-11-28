@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   DEFAULT_RULES,
   DEFAULT_TIMING,
+  type Direction,
   type MatchMode,
   type MatchOver,
   type Role,
@@ -29,6 +30,8 @@ export interface MatchView {
   voidConsecutive: SeatPair<number>;
   voidTotal: SeatPair<number>;
   ownReading: RoundReading | null;
+  /** Endless only: the AI's committed direction for the open round. Show it from `LOCK_IN` on. */
+  attackPreview: Direction | null;
   /** `myRole` is the role in that round: `role` moves on at the role swap. */
   lastResult: {
     readings: SeatPair<RoundReading | null>;
@@ -56,6 +59,7 @@ const initial = (): MatchView => ({
   voidConsecutive: [0, 0],
   voidTotal: [0, 0],
   ownReading: null,
+  attackPreview: null,
   lastResult: null,
   pauseReason: null,
   over: null,

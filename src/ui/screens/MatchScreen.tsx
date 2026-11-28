@@ -102,11 +102,15 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
+  const attackPreview = useMatchStore((s) => s.attackPreview);
 
   const ai = aiDirection(result?.readings[1]);
+  // Point once the turn window shuts (LOCK_IN, T0 + windowMs), before the result arrives.
   let pose: HandPose = 'fist';
   if (result && ai) pose = ai;
+  else if (!result && phase === 'LOCK_IN' && attackPreview) pose = attackPreview;
   else if (beat) pose = 'shake';
+  const pointing = pose !== 'fist' && pose !== 'shake';
   const chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
   const words = result ? resultWords(result.readings[0] ?? null, ai, result.outcome) : null;
 
@@ -118,7 +122,8 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
 
   return (
     <div className="dl-center">
-      <Hand key={`${beat ?? ''}-${result ? 'r' : ''}`} pose={pose} />
+      {/* One key while pointing, so the point plays once and does not replay when the result arrives. */}
+      <Hand key={pointing ? 'point' : `${beat ?? ''}-${result ? 'r' : ''}`} pose={pose} />
       <div key={chant} className={`dl-chant pop${chant.length > 6 ? ' long' : ''}`}>
         {chant}
       </div>

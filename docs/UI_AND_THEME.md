@@ -82,13 +82,14 @@ There is no 3D view (project owner, 2026-11-28). A 2D helmet will be designed se
 no head is shown:
 
 - **Endless:** the 2D cartoon hand (`ui/dl/Hand.tsx`) is the attacker. It shakes on the beats and
-  points in the AI's direction on reveal.
+  points in the AI's direction once the turn window shuts (T0 + `windowMs`, the `LOCK_IN` phase),
+  before the result text (project owner, 2026-11-28).
 - **Versus:** the same hand appears in the arena only while the opponent attacks. Both choices appear
   as named arrows on reveal.
 - **Face capture:** the confirm step shows the photo as a flat circular picture.
 - **Lobby and Versus results:** text only. The opponent's face is still received, but not yet shown.
 
-No hand moves with a player's live pose during a round. It points only on reveal.
+No hand moves with a player's live pose during a round. In Versus it points only on reveal.
 
 ## 5. Screens and HUD
 

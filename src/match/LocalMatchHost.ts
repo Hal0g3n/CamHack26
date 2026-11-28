@@ -50,6 +50,7 @@ export function createLocalMatchHost({ seed, clock }: { seed: number; clock: Clo
         t0Ms: clock.now() + timing.localScheduleLeadMs + 3 * timing.beatMs,
         attackerSeat: state.attackerSeat,
         timing,
+        attackPreview: aiReading.direction,
       });
     },
     submit(roundId, reading) {

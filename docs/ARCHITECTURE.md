@@ -339,7 +339,8 @@ interface Scheduler { at(tMs: number, cb: () => void): () => void } // returns c
 
 // src/match/MatchHost.ts
 type HostEvent =
-  | { type: 'ROUND_SCHEDULED'; roundId: number; t0Ms: number; attackerSeat: Seat; timing: TimingConfig }
+  | { type: 'ROUND_SCHEDULED'; roundId: number; t0Ms: number; attackerSeat: Seat; timing: TimingConfig;
+      attackPreview?: Direction }      // Endless only: the AI's committed direction; never set online
   | { type: 'ROUND_RESULT'; roundId: number; readings: SeatPair<RoundReading | null>;
       outcome: RoundOutcome; state: MatchState; recalibrate: boolean }
   | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' }
@@ -391,7 +392,9 @@ Examples: TEST_VECTORS §2 (RD).
 - On `markReady(roundId)` for the current round: compute `timing = timingForRound(DEFAULT_TIMING,
   state)`, then **commit the AI first**: `aiChoose(history, state.score, rng)` gives the AI's
   `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
-  `t0Ms = clock.now() + localScheduleLeadMs + 3·timing.beatMs`.
+  `t0Ms = clock.now() + localScheduleLeadMs + 3·timing.beatMs` and `attackPreview` set to the AI's
+  direction. The round controller stores it in `matchStore.attackPreview`; the hand shows it only from
+  `LOCK_IN` (T0 + `windowMs`), when a new turn can no longer start.
 - On `submit(roundId, reading)` for the current round: `resolveRound(state, [reading, aiReading])`,
   update the history with `appendDodge`, emit `ROUND_RESULT`, then `PAUSED` (reason `RECALIBRATE`)
   if `recalibrate`, or `MATCH_OVER` if `over`. Ignore other `roundId`s.
