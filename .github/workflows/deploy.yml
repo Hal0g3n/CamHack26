@@ -24,12 +24,20 @@ jobs:
       - uses: actions/setup-node@v4
         if: hashFiles('package.json') != ''
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
         if: hashFiles('package.json') != ''
         run: npm ci
+
+      - name: Typecheck
+        if: hashFiles('package.json') != ''
+        run: npm run typecheck
+
+      - name: Lint
+        if: hashFiles('package.json') != ''
+        run: npm run lint
 
       - name: Build
         if: hashFiles('package.json') != ''
