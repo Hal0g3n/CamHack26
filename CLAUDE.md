@@ -4,7 +4,7 @@ Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackat
 tracking, a captured face on a 3D floating helmet, a pointing-finger attacker. Solo **Endless** mode
 (the AI always attacks; you dodge) and online **Versus** 1v1 by room code (peer-to-peer; the host's browser referees).
 
-**Status:** Phase 5, card 5.1 next (`docs/phases/phase-5.md`). Keep this line as
+**Status:** Phase 5, card 5.2 next (`docs/phases/phase-5.md`). Keep this line as
 `Phase N, card N.k next` as cards finish.
 
 **Built so far** (human checks for Phases 0 to 4 are still open, including card 3.4 and its playtest

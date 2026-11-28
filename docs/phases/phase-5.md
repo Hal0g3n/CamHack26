@@ -21,7 +21,7 @@ CLAUDE.md invariants 3 (privacy) and 8 (server authority) apply to every card.
 - **Read:** [MULTIPLAYER §7](../MULTIPLAYER.md#7-messages), [§10](../MULTIPLAYER.md#10-netconfig).
 - **Files:** `src/protocol/config.ts`, `messages.ts`, `schemas.ts`, `faceCheck.ts`.
 - **Do:**
-  - [ ] Install `zod` (v4; check its current API). Types and schemas for every message; size and
+  - [x] Install `zod` (v4; check its current API). Types and schemas for every message; size and
         shape limits from `NetConfig`; `parseClientMsg` / `parseServerMsg` return a result, never throw.
 
 ## 5.2 Referee
