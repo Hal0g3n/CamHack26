@@ -1,11 +1,11 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import { playSound } from '../../audio/play';
 import { buttonPop } from '../../audio/sfx';
 
 const FILL = { action: 'fill-action', primary: 'fill-primary', plain: 'fill-plain' } as const;
 const SIZE = { md: 'px-8 text-2xl', sm: 'px-4 text-xl' } as const;
 
-export type GlossButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export type GlossButtonProps = ComponentPropsWithRef<'button'> & {
   variant?: keyof typeof FILL;
   size?: keyof typeof SIZE;
 };

@@ -3,11 +3,15 @@ import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
 import type { GameCanvasProps } from '../scene/GameCanvas';
 import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
+import { ArBackdrop } from '../scene/ArBackdrop';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useMatchStore } from '../stores/matchStore';
 import { useSessionStore } from '../stores/sessionStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
+import { LiveRegion } from '../ui/kit/LiveRegion';
 import { MuteButton } from '../ui/kit/MuteButton';
+import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { MatchScreen } from '../ui/screens/MatchScreen';
 import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
@@ -35,7 +39,10 @@ const drive = {
 
 function Scene({ className = 'h-72', ...props }: GameCanvasProps & { className?: string }) {
   return (
-    <div className={`w-full overflow-hidden rounded-panel ${className}`} aria-hidden="true">
+    <div
+      className={`relative w-full overflow-hidden rounded-panel ${className}`}
+      aria-hidden="true"
+    >
       <Suspense fallback={null}>
         <GameCanvas {...props} />
       </Suspense>
@@ -94,6 +101,7 @@ function Screens() {
   const calibrated = useSessionStore((s) => s.calibrated);
   const goTo = useSessionStore((s) => s.goTo);
   const newBest = useMatchStore((s) => s.newBest);
+  const arBackdrop = useSettingsStore((s) => s.arBackdrop);
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
@@ -118,8 +126,11 @@ function Screens() {
         <TitleScreen
           scene={<Scene face={face} />}
           onEndless={input === undefined ? undefined : enterEndless}
+          onSettings={() => goTo('settings')}
         />
       );
+    case 'settings':
+      return <SettingsScreen />;
     case 'endlessStart':
       return start;
     case 'faceCapture':
@@ -142,7 +153,14 @@ function Screens() {
         <MatchScreen
           input={input}
           tracker={tracker}
-          scene={<Scene className="h-full" face={face} drive={drive.match} />}
+          scene={
+            <Scene
+              className="h-full"
+              face={face}
+              drive={drive.match}
+              backdrop={arBackdrop && tracker ? <ArBackdrop input={input} /> : undefined}
+            />
+          }
           recalibration={
             tracker
               ? (props) => (
@@ -193,6 +211,7 @@ export function App() {
     >
       <Screens />
       <MuteButton />
+      <LiveRegion />
     </div>
   );
 }

@@ -28,6 +28,7 @@ import { Panel } from '../kit/Panel';
 import { setDirectionArrow } from '../kit/setDirectionArrow';
 import { Reticle } from '../kit/Reticle';
 import { useCamera } from '../useCamera';
+import { useFocusOnMount } from '../useFocusOnMount';
 import { CameraPermissionScreen } from './CameraPermissionScreen';
 
 const cfg = DEFAULT_TRACKING;
@@ -58,8 +59,10 @@ function LiveArrow({ tracker }: { tracker: WebcamHeadTracker }) {
 }
 
 function StepCard({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  // A new step takes the focus, as the button that led to it is gone.
+  const ref = useFocusOnMount<HTMLDivElement>();
   return (
-    <Panel className="flex w-full flex-col items-center gap-2">
+    <Panel ref={ref} tabIndex={-1} className="flex w-full flex-col items-center gap-2">
       <p className="font-display text-3xl">{title}</p>
       {children}
     </Panel>

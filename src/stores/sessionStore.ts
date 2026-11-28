@@ -3,7 +3,14 @@ import type { MatchMode } from '../engine';
 import type { FaceAsset } from '../face/FaceSource';
 
 export type Screen =
-  'title' | 'endlessStart' | 'faceCapture' | 'calibration' | 'practice' | 'match' | 'results';
+  | 'title'
+  | 'settings'
+  | 'endlessStart'
+  | 'faceCapture'
+  | 'calibration'
+  | 'practice'
+  | 'match'
+  | 'results';
 
 interface SessionStore {
   screen: Screen;

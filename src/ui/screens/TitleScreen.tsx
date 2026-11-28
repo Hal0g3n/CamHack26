@@ -6,10 +6,12 @@ import { Page } from '../kit/Page';
 export function TitleScreen({
   scene,
   onEndless,
+  onSettings,
 }: {
   scene: ReactNode;
   /** `undefined` while input is loading. */
   onEndless: (() => void) | undefined;
+  onSettings: () => void;
 }) {
   const best = useSettingsStore((s) => s.bestScore);
   return (
@@ -20,6 +22,9 @@ export function TitleScreen({
       </GlossButton>
       <GlossButton variant="primary" disabled>
         Online (coming later)
+      </GlossButton>
+      <GlossButton variant="plain" size="sm" onClick={onSettings}>
+        Settings
       </GlossButton>
       <p className="font-display text-2xl">Best score: {best}</p>
       <p>Your camera video stays on your device.</p>

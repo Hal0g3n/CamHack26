@@ -1,6 +1,6 @@
-import type { HTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 /** A glossy card with Ink text. */
-export function Panel({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
+export function Panel({ className = '', ...props }: ComponentPropsWithRef<'div'>) {
   return <div className={`panel p-4 ${className}`} {...props} />;
 }

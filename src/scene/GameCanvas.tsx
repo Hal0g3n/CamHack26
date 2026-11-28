@@ -18,6 +18,8 @@ export interface GameCanvasProps {
   role?: Role; // the role of the head shown
   showFinger?: boolean;
   confetti?: boolean; // whether a victory may throw confetti
+  /** Replaces the drawn sky, floor and rings, behind a transparent canvas. */
+  backdrop?: ReactNode;
   /** Connects the animator and shake to whatever drives them. Must be a stable function. */
   drive?: (animator: HeadAnimator, shake: Shake) => () => void;
 }
@@ -48,6 +50,7 @@ export default function GameCanvas({
   role = 'ATTACKER',
   showFinger = true,
   confetti = true,
+  backdrop,
   drive,
 }: GameCanvasProps) {
   const reducedMotion = useReducedMotion();
@@ -61,10 +64,11 @@ export default function GameCanvas({
   if (lost) return <Unavailable />;
   return (
     <WebGlBoundary>
+      {backdrop}
       <Canvas
         dpr={[1, 2]}
         camera={{ position: [0, 0.2, 6.8], fov: 40 }}
-        style={{ background: 'var(--grad-arena)' }}
+        style={{ background: backdrop ? 'transparent' : 'var(--grad-arena)' }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener('webglcontextlost', () => {
             // Unmounting also releases the context, so only report a loss while still shown.
@@ -74,7 +78,7 @@ export default function GameCanvas({
       >
         <Lights />
         {!reducedMotion && <CameraShake shake={shake} />}
-        <Arena reducedMotion={reducedMotion} />
+        <Arena reducedMotion={reducedMotion} sparklesOnly={Boolean(backdrop)} />
         <HeadRig
           animator={animator}
           reducedMotion={reducedMotion}

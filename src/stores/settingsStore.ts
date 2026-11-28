@@ -7,6 +7,7 @@ interface Settings {
   mute: boolean;
   volume: number; // 0 to 1
   reducedMotion: boolean | null; // null: follow prefers-reduced-motion
+  arBackdrop: boolean;
   bestScore: number;
   /** Calibrated head thresholds. Neutral is not saved: each session confirms it again. */
   calibration: Thresholds | null;
@@ -16,6 +17,7 @@ interface SettingsStore extends Settings {
   setMute(mute: boolean): void;
   setVolume(volume: number): void;
   setReducedMotion(reducedMotion: boolean | null): void;
+  setArBackdrop(arBackdrop: boolean): void;
   setCalibration(calibration: Thresholds): void;
   /** Saves `score` if it beats the best. Returns whether it did. */
   recordScore(score: number): boolean;
@@ -25,6 +27,7 @@ const DEFAULTS: Settings = {
   mute: false,
   volume: 0.8,
   reducedMotion: null,
+  arBackdrop: false,
   bestScore: 0,
   calibration: null,
 };
@@ -49,11 +52,12 @@ function sanitise(stored: unknown): Settings {
   const s = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
     Record<keyof Settings, unknown>
   >;
-  const { mute, volume, reducedMotion, bestScore } = s;
+  const { mute, volume, reducedMotion, arBackdrop, bestScore } = s;
   return {
     mute: typeof mute === 'boolean' ? mute : DEFAULTS.mute,
     volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : DEFAULTS.volume,
     reducedMotion: typeof reducedMotion === 'boolean' ? reducedMotion : null,
+    arBackdrop: typeof arBackdrop === 'boolean' ? arBackdrop : DEFAULTS.arBackdrop,
     bestScore:
       typeof bestScore === 'number' && Number.isInteger(bestScore) && bestScore >= 0
         ? bestScore
@@ -69,6 +73,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setMute: (mute) => set({ mute }),
       setVolume: (volume) => set({ volume }),
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
+      setArBackdrop: (arBackdrop) => set({ arBackdrop }),
       setCalibration: (calibration) => set({ calibration }),
       recordScore(score) {
         if (score <= get().bestScore) return false;

@@ -10,6 +10,7 @@ import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { HealthNotice } from '../HealthNotice';
+import { useFocusOnMount } from '../useFocusOnMount';
 import { Countdown } from '../hud/Countdown';
 import { BeatLines, EdgePulse } from '../hud/HudEffects';
 import { Choice, Reveal } from '../hud/Reveal';
@@ -87,11 +88,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   if (result) {
-    return (
-      <div aria-live="polite">
-        <Reveal readings={result.readings} outcome={result.outcome} />
-      </div>
-    );
+    return <Reveal readings={result.readings} outcome={result.outcome} />;
   }
   if (ownReading) return <Choice who="You" reading={ownReading} />;
   if (phase !== 'READY') return <Countdown beat={beat} />;
@@ -108,6 +105,24 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The pause and leave dialogs. Focus moves into each one as it opens. */
+function Dialog({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useFocusOnMount<HTMLDivElement>();
+  return (
+    <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/60 p-4">
+      <Panel
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-label={label}
+        className="flex max-w-sm flex-col items-center gap-3"
+      >
+        {children}
+      </Panel>
     </div>
   );
 }
@@ -138,6 +153,15 @@ export function MatchScreen({
   // 'required' after three voids; 'optional' from the "face front" prompt.
   const [calibrating, setCalibrating] = useState<'required' | 'optional' | null>(null);
   const needsCalibration = recalibration !== undefined;
+  const heading = useFocusOnMount<HTMLHeadingElement>();
+  // When a dialog closes, focus returns to the Pause button.
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  const dialogOpen = leaving || phase === 'PAUSED';
+  const dialogWasOpen = useRef(false);
+  useEffect(() => {
+    if (dialogWasOpen.current && !dialogOpen) pauseButton.current?.focus();
+    dialogWasOpen.current = dialogOpen;
+  }, [dialogOpen]);
   const required = needsCalibration && pauseReason === 'RECALIBRATE';
 
   const resume = () => {
@@ -178,6 +202,9 @@ export function MatchScreen({
         inert={calibrating !== null}
         className="safe-area mx-auto flex h-dvh w-full max-w-xl flex-col gap-2 text-center landscape:grid landscape:max-w-6xl landscape:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] landscape:grid-rows-[auto_minmax(0,1fr)_auto]"
       >
+        <h1 ref={heading} tabIndex={-1} className="sr-only">
+          Endless run
+        </h1>
         <div className="landscape:col-span-2">
           <TopBar />
         </div>
@@ -196,9 +223,10 @@ export function MatchScreen({
             {/* The right-hand space is left for the mute button. */}
             <div className="flex grow flex-wrap justify-center gap-2 pr-14">
               <GlossButton
+                ref={pauseButton}
                 variant="primary"
                 size="sm"
-                disabled={leaving || phase === 'PAUSED'}
+                disabled={dialogOpen}
                 onClick={() => host.current?.pause()}
               >
                 Pause
@@ -218,38 +246,32 @@ export function MatchScreen({
           </div>
         </footer>
         <EdgePulse />
-        {(leaving || phase === 'PAUSED') && (
-          <div className="fixed inset-0 z-10 flex items-center justify-center bg-ink/60 p-4">
-            {leaving ? (
-              <Panel
-                role="group"
-                aria-label="Leave the run?"
-                className="flex flex-col items-center gap-3"
-              >
-                <p>End this run? Your score counts.</p>
-                <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
-                <GlossButton variant="primary" onClick={resume}>
-                  Keep playing
-                </GlossButton>
-              </Panel>
-            ) : (
-              <Panel className="flex flex-col items-center gap-3">
-                <p role="status">
-                  {pauseReason === 'RECALIBRATE'
-                    ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
-                    : 'Paused'}
-                </p>
-                {required ? (
-                  <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
-                ) : (
-                  <GlossButton onClick={resume}>Resume</GlossButton>
-                )}
-                <GlossButton variant="plain" onClick={() => setLeaving(true)}>
-                  Leave
-                </GlossButton>
-              </Panel>
-            )}
-          </div>
+        {leaving ? (
+          <Dialog key="leave" label="Leave the run?">
+            <p>End this run? Your score counts.</p>
+            <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
+            <GlossButton variant="primary" onClick={resume}>
+              Keep playing
+            </GlossButton>
+          </Dialog>
+        ) : (
+          phase === 'PAUSED' && (
+            <Dialog key="pause" label="Paused">
+              <p>
+                {pauseReason === 'RECALIBRATE'
+                  ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                  : 'Paused'}
+              </p>
+              {required ? (
+                <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
+              ) : (
+                <GlossButton onClick={resume}>Resume</GlossButton>
+              )}
+              <GlossButton variant="plain" onClick={() => setLeaving(true)}>
+                Leave
+              </GlossButton>
+            </Dialog>
+          )
         )}
       </main>
     </>

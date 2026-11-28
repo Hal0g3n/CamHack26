@@ -11,7 +11,13 @@ const RINGS = [
   { at: [2.8, -0.9, -2], size: 0.35 },
 ] as const;
 
-export function Arena({ reducedMotion }: { reducedMotion: boolean }) {
+export function Arena({
+  reducedMotion,
+  sparklesOnly,
+}: {
+  reducedMotion: boolean;
+  sparklesOnly: boolean; // over the AR backdrop: no floor or rings
+}) {
   const rings = useRef<Group>(null);
   const colour = themeColours();
   useFrame((_, delta) => {
@@ -23,11 +29,11 @@ export function Arena({ reducedMotion }: { reducedMotion: boolean }) {
   });
   return (
     <group>
-      <mesh position-y={-2.1} rotation-x={-Math.PI / 2}>
+      <mesh visible={!sparklesOnly} position-y={-2.1} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[3, 64]} />
         <meshStandardMaterial color={colour.cyan} roughness={0.15} metalness={0.3} />
       </mesh>
-      <group ref={rings}>
+      <group ref={rings} visible={!sparklesOnly}>
         {RINGS.map(({ at, size }, i) => (
           <mesh key={i} position={[...at]} rotation={[0.8, 0.4 * i, 0]}>
             <torusGeometry args={[size, size * 0.16, 12, 40]} />

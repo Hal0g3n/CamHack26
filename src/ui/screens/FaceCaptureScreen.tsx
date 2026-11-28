@@ -151,6 +151,7 @@ export function FaceCaptureScreen({
             <p role="status">Your face looks turned a little. A retake may look better.</p>
           )}
           <GlossButton
+            autoFocus
             onClick={() => {
               unsaved.current = null; // the session store owns it now
               setOwnFace(captured);
