@@ -194,7 +194,8 @@ Show the reason on the result screen, so a player can tell a rules loss from a t
 - "Counted" voids add 1 to that side's consecutive and total void counts. A resolved round resets
   both sides' consecutive counts to 0. Uncounted voids change no counts.
 - **Endless:** when the player's consecutive count reaches 3, the match pauses for recalibration.
-  Resuming after recalibration resets the count to 0. The total is not used.
+  Resuming after recalibration resets the count to 0. The total is not used. With webcam input,
+  finishing the recalibration is the only way to resume; the player may leave instead.
 - **Versus anti-stall:** a side whose consecutive count reaches 3, or whose total reaches 8, forfeits
   the match (`FORFEIT_STALL`). If both sides reach a limit in the same round, the match is
   `ABANDONED` with no winner. The first two consecutive voids show a fix-it hint.

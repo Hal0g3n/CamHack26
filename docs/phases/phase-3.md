@@ -11,9 +11,9 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   `TrackingConfig`; [TEST_VECTORS §4](../TEST_VECTORS.md#4-cl-classifier-phase-3).
 - **Files:** `src/input/webcam/config.ts`, `src/input/webcam/oneEuro.ts`, `src/input/webcam/classifier.ts`.
 - **Do:**
-  - [ ] `TrackingConfig` / `DEFAULT_TRACKING` with every key in the §7.2 table.
-  - [ ] `createOneEuroFilter({ minCutoff, beta, dCutoff })` using sample timestamps.
-  - [ ] `createClassifier(cfg)`: `step({ ny, np }): DirectionState`, `reset()`; exactly the table in
+  - [x] `TrackingConfig` / `DEFAULT_TRACKING` with every key in the §7.2 table.
+  - [x] `createOneEuroFilter({ minCutoff, beta, dCutoff })` using sample timestamps.
+  - [x] `createClassifier(cfg)`: `step({ ny, np }): DirectionState`, `reset()`; exactly the table in
         §5.3 (diagonals continue; direct switch rule; tie → yaw).
 - **Done when:** standard checks; trace CL-05, CL-11, CL-12 and CL-14 by hand.
 - **Not in this card:** calibration UI.
@@ -24,13 +24,13 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
   [§7.3](../ARCHITECTURE.md#73-input-host-and-round-lifecycle) `readRound` contract.
 - **Files:** `src/input/webcam/WebcamHeadTracker.ts`, `src/ui/dev/PoseOverlay.tsx`, `src/app/inputMode.ts`.
 - **Do:**
-  - [ ] Frame loop → landmarks → pose → One Euro → normalise with the current thresholds → classify →
+  - [x] Frame loop → landmarks → pose → One Euro → normalise with the current thresholds → classify →
         `DirectionSample` with the **capture** time → `SampleBuffer` and `onSample` subscribers.
         No allocation per frame.
-  - [ ] `readRound` exactly as the §7.3 contract; `judgeWindow` does the judging.
-  - [ ] Health: `NO_FACE`, `LOW_FPS` (under 24/s), `NEEDS_CALIBRATION`, `ERROR`.
-  - [ ] Extend the dev overlay: fps, latency (frame available → sample), angles, `n` values, state.
-  - [ ] `inputMode.ts`: without `VITE_INPUT_MODE=keyboard`, use the webcam tracker.
+  - [x] `readRound` exactly as the §7.3 contract; `judgeWindow` does the judging.
+  - [x] Health: `NO_FACE`, `LOW_FPS` (under 24/s), `NEEDS_CALIBRATION`, `ERROR`.
+  - [x] Extend the dev overlay: fps, latency (frame available → sample), angles, `n` values, state.
+  - [x] `inputMode.ts`: without `VITE_INPUT_MODE=keyboard`, use the webcam tracker.
 - **Done when:** standard checks.
 - **Human check:** the live arrow follows the head; the overlay's fps and latency are near target
   with the 3D scene running.
@@ -43,11 +43,11 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 - **Files:** `src/input/webcam/calibration.ts`, `src/ui/screens/CalibrationScreen.tsx`,
   `src/stores/settingsStore.ts`.
 - **Do:**
-  - [ ] `neutralFromSamples` (median rotation, spread check) and `computeThresholds` (clamped).
-  - [ ] Step cards 1–5 from §5.4, sliders for retuning, persistence in `settingsStore`, and a
+  - [x] `neutralFromSamples` (median rotation, spread check) and `computeThresholds` (clamped).
+  - [x] Step cards 1–5 from §5.4, sliders for retuning, persistence in `settingsStore`, and a
         "confirm neutral" step at each session.
-  - [ ] Drift correction during `READY` only, capped at 5° in total.
-  - [ ] Flow: Title → camera → face capture → calibration → practice (1.9) → Endless start.
+  - [x] Drift correction during `READY` only, capped at 5° in total.
+  - [x] Flow: Title → camera → face capture → calibration → practice (1.9) → Endless start.
         Recalibration from the pause after three voids reuses this screen.
 - **Done when:** standard checks.
 - **Human check:** calibrate, pass the test step, and play a full Endless run with your head.
@@ -71,6 +71,6 @@ Standard "Done when": `npm run typecheck`, `npm run lint`, `npm run build` pass.
 
 ## Phase 3 exit
 
-- [ ] Cards 3.1–3.3 done; standard checks pass.
+- [x] Cards 3.1–3.3 done; standard checks pass.
 - [ ] Human: 3.4 recorded in the Results log, with decisions written into Open Decisions.
-- [ ] Update the CLAUDE.md Status line.
+- [x] Update the CLAUDE.md Status line.

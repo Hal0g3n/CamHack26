@@ -107,7 +107,9 @@ docs/          specs; phases/ holds the task cards
 - Lazy-load on first camera need, with a progress UI.
 - Create with the GPU delegate; fall back to CPU on failure. `runningMode: 'VIDEO'`, `numFaces: 1`, `outputFacialTransformationMatrixes: true`.
 - `getUserMedia({ video: { width: 640, height: 480, frameRate: 30, facingMode: 'user' }, audio: false })` as ideal constraints. Needs HTTPS or localhost.
-- One shared camera stream. Stop all tracks when leaving camera screens.
+- One shared camera stream. It stays open between the screens that use it (face capture,
+  calibration, practice, the Endless start screen and the match); the app shell stops all tracks on
+  Title and Results. A chosen camera is reused when the stream is reopened.
 - Pass strictly increasing timestamps to `detectForVideo`.
 - **Privacy invariant:** frames, landmarks and pose samples stay on the device. No analytics or error report may include them.
 - Inference starts on the main thread behind a `FaceTracker` adapter. Move it to a worker only if Phase 3 misses its budget; verify that tasks-vision loads in the chosen worker type first.
@@ -158,10 +160,31 @@ otherwise use the presentation time minus `cameraLatencyMs` (default 60). Judge 
 | 5 Test | Live arrow; hit each prompted direction; hold still 5 s | Pass, or retune with sliders |
 | 6 Practice | Beats with timing feedback | Optional |
 
-Defaults before calibration: yaw 18°, pitch 12°. If a peak is too small to clear the minimum, ask the
-player to retry and suggest raising or lowering the camera. During `READY` only, slow drift
-correction may move neutral by up to 5° in total while the head is within the exit band. Persist
-calibration locally, but confirm neutral at each session.
+Defaults before calibration: yaw 18°, pitch 12°. Settled on 2026-11-28 by the project owner; the
+numbers are `TrackingConfig` keys (§7.2).
+
+- **Neutral:** the element-wise median of the held rotations, made a rotation again. It is steady when
+  at least 95% of frames point within 2° of the median direction. A face lost for more than 150 ms
+  restarts the 1.5 s.
+- **Turns:** one at a time, left, right, up, down. A turn starts once the head, having been within 5°,
+  goes past 5°. It ends when the head is back under 50% of its peak. A button can force it to end.
+- **Small peak:** retry that turn when `0.6 × peak` is under the minimum (a peak under 20° of yaw or
+  13.33° of pitch), and suggest raising or lowering the camera. This applies to forced turns too.
+- **Test:** hit left, right, up and down, then stay `NEUTRAL` for 5 s. A direction, or a face lost for
+  more than 150 ms, restarts the 5 s. There is one slider per side, limited to the clamps; moving one
+  restarts the test. Thresholds are saved only when the test passes.
+- **Drift:** during `READY` only, while `abs(ny)` and `abs(np)` are both under `exit`, neutral moves
+  towards the head at no more than 0.5°/s, up to 5° in total from the confirmed neutral. A new neutral
+  resets it. It is applied as a yaw and pitch offset.
+- **Persistence:** thresholds are saved locally; neutral is not. With saved thresholds, a new session
+  runs framing, neutral and test, with a "Full recalibration" button that redoes the four turns. A
+  first calibration runs every step.
+- **Framing** checks the face, light, size and centring, but not the head angles.
+- **Within a session:** once the photo and calibration are done, "Endless" goes straight to the start
+  screen, which offers "Retake photo" and "Recalibrate".
+- **Recalibration in a match** is the same short flow, shown over the paused match. After three voids,
+  only finishing it resumes the run (the player may leave instead). From the `READY` "face front"
+  prompt it can be cancelled. Cancelling any calibration restores the earlier one.
 
 ### 5.5 Face capture and projection
 
@@ -304,7 +327,11 @@ Type every object with `readonly` fields and export the defaults with `as const 
 | `yawClampDeg` / `pitchClampDeg` | [12, 30] / [8, 22] |
 | `thresholdFactor` | 0.6 (of the calibrated peak) |
 | `neutralHoldMs` / `neutralSpreadMaxDeg` | 1500 / 2 |
-| `driftMaxDeg` | 5 |
+| `neutralSpreadFraction` / `neutralGapMs` | 0.95 / 150 |
+| `turnStartDeg` / `turnReturnFraction` | 5 / 0.5 |
+| `driftMaxDeg` / `driftMaxDegPerS` | 5 / 0.5 |
+| `noFaceMs` | 500 (without a tracked frame: `NO_FACE`) |
+| `fpsWindowMs` / `minFps` | 2000 / 24 (rolling rate under it: `LOW_FPS`, once a full window has passed) |
 | `oneEuro` | `{ minCutoff: 1.0, beta: 0.05, dCutoff: 1.0 }`: starting values; tune with the dev overlay |
 | `captureGate` | `{ maxYawDeg: 8, maxPitchDeg: 8, maxRollDeg: 12, minEyeDistancePx: 90, minMeanLuma: 60, maxCentreOffset: 0.15 }` (`minMeanLuma` is a starting value, 0–255; `maxCentreOffset`: eye midpoint from the frame centre, per axis, as a frame fraction) |
 | `captureCountMs` | 700 (each count of the 3-2-1 snap) |
@@ -352,6 +379,9 @@ interface MatchHost {                  // implemented locally and over the netwo
   leave(): void;
 }
 ```
+
+Webcam health, highest priority first: `ERROR`, `NEEDS_CALIBRATION` (no neutral this session),
+`NO_FACE`, `LOW_FPS`, `OK`.
 
 **`readRound` contract.** The round controller calls it as soon as the round is scheduled (at least
 three beats before `T0`), so the provider keeps every frame from then on in its `SampleBuffer`

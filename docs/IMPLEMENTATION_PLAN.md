@@ -69,6 +69,33 @@ work happens on `main`). Add a row when a card asks for it.
 |---|---|---|---|---|
 | 2026-11-28 | 0.1 | Toolchain from WSL | Windows npm 11.6.2, Node v24.13.0 | WSL2 with Windows interop |
 | | 0.1 | Reference laptop and browser | *to fill* | |
+| 2026-11-28 | 3.4 | Quick webcam check by the project owner | Calibration "works decently". No counts or measurements reported. The 3.4 checks and playtest gate are still open | Not reported |
+
+### Card 3.4 checklist (playtest gate)
+
+Report each result and add it as a row above, with the device and browser. Defaults change only on
+the project owner's decision.
+
+First, on `?dev=pose` (`npm run dev`):
+
+1. Turn to **your** right: yaw is positive. Look up: pitch is positive. Tilt: only roll changes much.
+   If not, stop; the fix belongs only in `src/input/webcam/pose.ts`.
+2. fps is 24 or more and p95 latency is under 80 ms, with the 3D scene beside the readout.
+   The latency runs from the frame callback to the classified sample.
+
+Then, in a match after calibration:
+
+3. Classifier: 20 trials per direction, at least 95% correct (note the count for each direction).
+4. Stability: 60 s at rest with no false direction (the calibration live arrow shows it).
+5. Repeat 2 to 4 in a bright, a dim and a backlit room, and with a high and a low camera.
+6. Playtest gate: at least 5 people, 20 beats each after practice. Count deliberate turns that lock
+   (90% or more passes). Note "too early", "no turn" and "tracking lost" separately. If it fails,
+   tune guidance, grace and the latency offset first, then consider a 400 ms window.
+7. Feel: is the Endless ramp fair (Open Decision 11)? Are early grace and the false-start zone right
+   (2), and the Defender auto-hit on `NEUTRAL` (5)? Note the browser if it has no `captureTime`, as
+   the 60 ms offset then applies (3).
+8. Main thread or worker (Open Decision 8): keep the main thread if rendering and tracking meet their
+   targets together.
 
 ## Later (not scheduled)
 
