@@ -63,22 +63,28 @@ export default tseslint.config(
   {
     files: ['src/engine/**/*.{ts,tsx}'],
     rules: {
-      ...restrictImports({
-        group: [
-          'react',
-          'react/**',
-          'react-dom',
-          'react-dom/**',
-          'three',
-          'three/**',
-          '@react-three/**',
-          '@mediapipe/**',
-          'zustand',
-          'zustand/**',
-          ...folders('protocol', 'server', ...APP_FOLDERS),
-        ],
-        message: 'engine/ is pure: no UI, 3D, vision, store or other app imports.',
-      }),
+      ...restrictImports(
+        {
+          group: [
+            'react',
+            'react/**',
+            'react-dom',
+            'react-dom/**',
+            'three',
+            'three/**',
+            '@react-three/**',
+            '@mediapipe/**',
+            'zustand',
+            'zustand/**',
+          ],
+          message: 'engine/ is pure: no UI, 3D, vision, store or other app imports.',
+        },
+        {
+          // engine/ is flat, so any parent path leaves it. (A folder glob would also ban ./match.)
+          regex: '(^|/)\\.\\.(/|$)',
+          message: 'engine/ may not import from other folders.',
+        },
+      ),
       'no-restricted-globals': ['error', 'window', 'document', 'performance', 'Date'],
       'no-restricted-properties': [
         'error',
