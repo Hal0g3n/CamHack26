@@ -35,9 +35,18 @@ function toCameraError(error: unknown): CameraError {
   return new CameraError(problems[name] ?? 'unknown', error);
 }
 
+/** Why this page cannot use the camera and face tracking at all, known without asking. */
+export function cameraSupportProblem(): 'insecure' | 'unsupported' | null {
+  if (!window.isSecureContext) return 'insecure';
+  if (!navigator.mediaDevices?.getUserMedia || typeof WebAssembly !== 'object') {
+    return 'unsupported';
+  }
+  return null;
+}
+
 async function request(deviceId?: string): Promise<MediaStream> {
-  if (!window.isSecureContext) throw new CameraError('insecure');
-  if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unsupported');
+  const unsupported = cameraSupportProblem();
+  if (unsupported) throw new CameraError(unsupported);
   try {
     return await navigator.mediaDevices.getUserMedia({
       video: {

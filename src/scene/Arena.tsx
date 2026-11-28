@@ -14,9 +14,11 @@ const RINGS = [
 export function Arena({
   reducedMotion,
   sparklesOnly,
+  sparkles,
 }: {
   reducedMotion: boolean;
   sparklesOnly: boolean; // over the AR backdrop: no floor or rings
+  sparkles: boolean; // off on slow devices
 }) {
   const rings = useRef<Group>(null);
   const colour = themeColours();
@@ -41,13 +43,15 @@ export function Arena({
           </mesh>
         ))}
       </group>
-      <Sparkles
-        count={30}
-        scale={[8, 4, 3]}
-        size={3}
-        speed={reducedMotion ? 0 : 0.4}
-        color={colour.white}
-      />
+      {sparkles && (
+        <Sparkles
+          count={30}
+          scale={[8, 4, 3]}
+          size={3}
+          speed={reducedMotion ? 0 : 0.4}
+          color={colour.white}
+        />
+      )}
     </group>
   );
 }

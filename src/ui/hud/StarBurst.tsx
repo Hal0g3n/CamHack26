@@ -1,7 +1,11 @@
+import { useEffectsEnabled } from '../../scene/quality';
+
 const RAYS = Array.from({ length: 12 }, (_, i) => (i / 12) * 360);
 
 /** Gold stars bursting from the centre of the parent, behind its content. */
 export function StarBurst() {
+  const effects = useEffectsEnabled();
+  if (!effects) return null;
   return (
     <svg
       viewBox="-50 -50 100 100"

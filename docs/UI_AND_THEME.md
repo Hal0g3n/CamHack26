@@ -148,8 +148,9 @@ are no tells or feints.
 
 | Screen | Contents |
 |---|---|
-| Title | Logo, "Endless" and "Online" buttons, best score, settings, privacy line. First click unlocks audio |
+| Title | Logo, "Endless" and "Online" buttons, best score, settings, "About & privacy", privacy line. First click unlocks audio |
 | Settings | Opened from Title: mute, volume slider, reduced motion (System / On / Off) and AR backdrop (default off). Retake photo and Recalibrate are on Endless start |
+| About & privacy | Opened from Title: what stays on the device, what online play sends and who sees an IP address, credits, and a link to the full third-party licences |
 | Camera permission | Why the camera is needed; retry and fix-it states |
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, preview on the helmet, retake |
 | Calibration | Step cards with arrows, live direction indicator, test step, practice beats |

@@ -1,4 +1,5 @@
 // Screen-edge and speed-line cues, all CSS. Each plays once per keyed event.
+import { useEffectsEnabled } from '../../scene/quality';
 import { useMatchStore } from '../../stores/matchStore';
 import { SpeedLines } from '../kit/SpeedLines';
 
@@ -6,7 +7,8 @@ import { SpeedLines } from '../kit/SpeedLines';
 export function BeatLines() {
   const beat = useMatchStore((s) => s.beat);
   const roundId = useMatchStore((s) => s.roundId);
-  return <SpeedLines pulseKey={beat && `${roundId}-${beat}`} />;
+  const effects = useEffectsEnabled();
+  return <SpeedLines pulseKey={effects ? beat && `${roundId}-${beat}` : null} />;
 }
 
 /**

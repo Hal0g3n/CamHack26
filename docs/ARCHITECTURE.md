@@ -100,10 +100,12 @@ docs/          specs; phases/ holds the task cards
   - `wasm/`: copied from `node_modules/@mediapipe/tasks-vision/wasm/` by `scripts/copy-mediapipe.mjs`,
     run by the `predev` and `prebuild` npm scripts, so it always matches the installed version.
     Git-ignored.
+  - Their URLs carry versions (the WASM folder name and a query on the model), because GitHub Pages
+    sets its own cache headers. Vite hashes every other asset name.
   - `face_landmarker.task`: committed as a binary (`.gitattributes`). Record its source URL, version
     and licence in `public/mediapipe/README.md`.
 - Build every asset URL from `import.meta.env.BASE_URL` (for example
-  `` `${import.meta.env.BASE_URL}mediapipe/wasm` ``). The Pages build is served under a sub-path, so
+  `` `${import.meta.env.BASE_URL}mediapipe/wasm/${version}` ``). The Pages build is served under a sub-path, so
   root-absolute paths like `/mediapipe/...` break.
 - Lazy-load on first camera need, with a progress UI.
 - Create with the GPU delegate; fall back to CPU on failure. `runningMode: 'VIDEO'`, `numFaces: 1`, `outputFacialTransformationMatrixes: true`.
@@ -317,6 +319,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
+| `QualityConfig`, `DEFAULT_QUALITY` | `src/scene/quality.ts` | Slow-device fallback | §9 |
 
 Type every object with `readonly` fields and export the defaults with `as const satisfies`.
 
@@ -343,6 +346,7 @@ Type every object with `readonly` fields and export the defaults with `as const 
 ```ts
 // src/input/DirectionInputProvider.ts
 type InputHealth = 'OK' | 'NO_FACE' | 'LOW_FPS' | 'NEEDS_CALIBRATION' | 'ERROR';
+// DirectionInputProvider may also offer fault(): InputFault, the reason for 'ERROR'.
 
 interface DirectionInputProvider {
   readonly id: string;
@@ -450,6 +454,7 @@ these.
 | `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |
 | `src/scene/Effects.tsx`, `CameraShake.tsx`, `shake.ts`, `FitCamera.tsx`, `ArBackdrop.tsx` | particles, `createShake()`, camera distance for narrow views, mirrored camera video | 4 |
 | `src/stores/matchStore.ts`, `sessionStore.ts`, `settingsStore.ts` | `useMatchStore`, `useSessionStore`, `useSettingsStore` | 1 |
+| `src/scene/quality.ts`, `QualityMonitor.tsx` | `createFrameMonitor(cfg)`, `useQualityStore`, `stepQualityDown()`, `useEffectsEnabled()` | 6 |
 | `src/scene/directionRotation.ts` | `directionToRotation(dir)`, `directionToFingerRotation(dir)` | 2 |
 | `src/scene/headAnimator.ts` | `createHeadAnimator()`: `trigger(clip, dir?)`, `update(dtMs): HeadPose` | 2 |
 | `src/scene/GameCanvas.tsx`, `Helmet.tsx`, `FacePlate.tsx`, `PointerFinger.tsx`, `Arena.tsx` | components | 2 |
@@ -527,7 +532,21 @@ arrives as `?room=CODE` (works under the Pages sub-path and its `404.html` fallb
 | Insecure context or unsupported browser | Explain before requesting the camera |
 | Model or WASM load failure | Retry; GPU to CPU fallback |
 | WebGL unavailable or context lost | Plain message and reload |
+| Part of the app cannot be downloaded (offline, or a newer release) | Plain message and reload. If it is only the 3D view, the game goes on |
 
 Performance targets are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md#targets). Avoid per-frame
 allocations, use a low-cost outline and few lights, and avoid heavy post-processing. If frames drop,
 lower pixel ratio and effects before inference rate.
+
+**Content Security Policy:** a `<meta>` tag added to builds only (`vite.config.ts`). It allows this
+site, `'wasm-unsafe-eval'` and the PeerJS broker. It deliberately blocks the usage log that
+`@mediapipe/tasks-vision` tries to send to `odml.pa.googleapis.com`; the console shows the refusal.
+Check it with `npm run build` and `npm run preview`, not with the dev server.
+
+**Quality fallback** (settled on 2026-11-28 by the project owner; `QualityConfig`, §7.2). Each 3D
+view measures its frame times over 2 s windows, skipping its first 3 s and any frame over 250 ms (a
+hidden tab). Two windows in a row with a p95 over 22 ms step quality down once; so does each
+`LOW_FPS` input warning. Level 1 caps the device pixel ratio at 1. Level 2 also drops the arena
+sparkles, dodge sparkle, confetti, speed lines, star burst and camera shake. Dizzy stars, beat
+numerals, the edge pulse and sound stay. Quality never steps up until a reload, and the inference
+rate is never lowered.

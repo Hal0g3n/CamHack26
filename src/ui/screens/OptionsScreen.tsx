@@ -46,12 +46,14 @@ export function OptionsScreen({
   onRecalibrate,
   onPractice,
   onRetakePhoto,
+  onAbout,
 }: {
   onBack: () => void;
   /** Absent in keyboard mode. */
   onRecalibrate?: () => void;
   onPractice?: () => void;
   onRetakePhoto: () => void;
+  onAbout?: () => void;
 }) {
   useConsoleNav(onBack);
   const mute = useSettingsStore((s) => s.mute);
@@ -109,6 +111,11 @@ export function OptionsScreen({
               <button type="button" className="dl-btn" data-nav onClick={onRetakePhoto}>
                 Retake my photo
               </button>
+              {onAbout && (
+                <button type="button" className="dl-btn" data-nav onClick={onAbout}>
+                  About &amp; licences
+                </button>
+              )}
             </div>
             <p className="dl-muted" style={{ marginTop: 14 }}>
               Calibration learns how far you naturally turn, so small and big movers are judged fairly.

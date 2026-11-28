@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
 import { faceFromDataUrl } from '../face/fromDataUrl';
+import { stepQualityDown } from '../scene/quality';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useOnlineStore } from '../stores/onlineStore';
 import { currentProfile, useProfileStore } from '../stores/profileStore';
@@ -9,6 +10,7 @@ import { useSessionStore, type Screen } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { FloatingHeads } from '../ui/dl/FloatingHeads';
 import { Legend } from '../ui/dl/Legend';
+import { AboutScreen } from '../ui/screens/AboutScreen';
 import { LiveRegion } from '../ui/kit/LiveRegion';
 import { MuteButton } from '../ui/kit/MuteButton';
 import { BootScreen } from '../ui/screens/BootScreen';
@@ -120,6 +122,14 @@ function Screens() {
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
+  // Slow tracking also lowers the graphics quality. The inference rate is never lowered.
+  useEffect(
+    () =>
+      loaded?.input.onHealth((health) => {
+        if (health === 'LOW_FPS') stepQualityDown();
+      }),
+    [loaded],
+  );
   /** Where to go after the face photo and calibration steps. */
   const [after, setAfter] = useState<Screen>('home');
 
@@ -189,6 +199,7 @@ function Screens() {
               : undefined
           }
           onPractice={input ? () => goTo('practice') : undefined}
+          onAbout={() => goTo('about')}
           onRetakePhoto={() => {
             setAfter('options');
             goTo('faceCapture');
@@ -223,6 +234,12 @@ function Screens() {
       );
     case 'scores':
       return <ScoresScreen onBack={toHome} onPicked={pick} />;
+    case 'about':
+      return (
+        <div className="dl-legacy">
+          <AboutScreen />
+        </div>
+      );
     case 'faceCapture':
       return (
         <div className="dl-legacy">

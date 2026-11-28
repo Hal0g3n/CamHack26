@@ -10,6 +10,7 @@ export type Screen =
   | 'newPlayer'
   | 'scores'
   | 'settings'
+  | 'about'
   | 'endlessStart'
   | 'faceCapture'
   | 'calibration'
