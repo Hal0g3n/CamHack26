@@ -1,0 +1,113 @@
+import { useMemo } from 'react';
+import { currentProfile, useProfileStore } from '../../stores/profileStore';
+import { HandArt } from '../dl/Hand';
+import { useConsoleNav } from '../dl/useConsoleNav';
+
+const SLIDERS = (
+  <svg className="icon" viewBox="0 0 120 100" aria-hidden="true">
+    <g stroke="#1d1a39" strokeWidth="7" strokeLinecap="round">
+      <path d="M10 20h100M10 50h100M10 80h100" />
+    </g>
+    <g fill="#fff" stroke="#1d1a39" strokeWidth="6">
+      <circle cx="38" cy="20" r="12" />
+      <circle cx="82" cy="50" r="12" />
+      <circle cx="54" cy="80" r="12" />
+    </g>
+  </svg>
+);
+const TROPHY = (
+  <svg className="icon" viewBox="0 0 100 100" aria-hidden="true">
+    <g stroke="#1d1a39" strokeWidth="6" strokeLinejoin="round">
+      <path d="M24 18h52v18a26 26 0 0 1-52 0z" fill="#ffd23f" />
+      <path d="M24 24H10v6a16 16 0 0 0 16 16M76 24h14v6a16 16 0 0 1-16 16" fill="none" />
+      <path d="M44 62h12v14H44z" fill="#ffd23f" />
+      <rect x="30" y="76" width="40" height="12" rx="3" fill="#fff" />
+    </g>
+  </svg>
+);
+const CROWN = (
+  <svg className="icon" viewBox="0 0 120 90" aria-hidden="true">
+    <path d="M10 74 18 22l26 26L60 10l16 38 26-26 8 52z" fill="#ffd23f" stroke="#1d1a39" strokeWidth="6" strokeLinejoin="round" />
+    <circle cx="60" cy="56" r="8" fill="#ff4f6d" />
+  </svg>
+);
+
+export function HomeScreen({
+  onPlay,
+  onOnline,
+  onBack,
+  onOptions,
+  onPlayers,
+  onScores,
+  message,
+}: {
+  /** `undefined` while input is loading. */
+  onPlay: (() => void) | undefined;
+  /** Online Versus. */
+  onOnline?: () => void;
+  onBack: () => void;
+  onOptions: () => void;
+  onPlayers: () => void;
+  onScores: () => void;
+  message?: string | null;
+}) {
+  useConsoleNav(onBack);
+  const profiles = useProfileStore((s) => s.profiles);
+  const currentId = useProfileStore((s) => s.currentId);
+  const me = useMemo(() => currentProfile({ profiles, currentId }), [profiles, currentId]);
+  const leader = useMemo(() => [...profiles].sort((a, b) => b.best - a.best)[0], [profiles]);
+  return (
+    <main className="dl-main">
+      <div className="dl-hometop">
+        {me && (
+          <div className="dl-chip">
+            {me.photo ? <img src={me.photo} alt="" /> : <span />}
+            <div>
+              <b>{me.name}</b>
+              <span className="dl-muted">Best: {me.best} dodges</span>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="dl-tiles">
+        <button type="button" className="dl-tile play" data-nav data-first disabled={!onPlay} onClick={onPlay}>
+          <HandArt className="tile-hand" />
+          <span className="tname">Don&apos;t Look!</span>
+          <span className="tsub">{onPlay ? 'Play solo' : 'Loading…'}</span>
+        </button>
+        <button type="button" className="dl-tile online" data-nav disabled={!onOnline} onClick={onOnline}>
+          {CROWN}
+          <span className="tname">Online versus</span>
+          <span className="tsub">1v1 by room code · point or dodge</span>
+        </button>
+        <button type="button" className="dl-tile opt" data-nav onClick={onOptions}>
+          {SLIDERS}
+          <span className="tname">Options</span>
+          <span className="tsub">Sound, motion, calibration</span>
+        </button>
+        <button type="button" className="dl-tile usr" data-nav onClick={onPlayers}>
+          <div className="dl-faces">
+            {profiles.slice(0, 4).map((p) => (p.photo ? <img key={p.id} src={p.photo} alt="" /> : <span key={p.id} />))}
+            {profiles.length < 4 && <span />}
+          </div>
+          <span className="tname">Switch player</span>
+          <span className="tsub">
+            {profiles.length} player{profiles.length === 1 ? '' : 's'} · or add a new one
+          </span>
+        </button>
+        <button type="button" className="dl-tile top" data-nav onClick={onScores}>
+          {TROPHY}
+          <span className="tname">Top scores</span>
+          <span className="tsub">
+            {leader && leader.best > 0 ? `Leader: ${leader.name}, ${leader.best}` : "Everyone's best"}
+          </span>
+        </button>
+      </div>
+      {message && (
+        <p className="dl-err" role="status">
+          {message}
+        </p>
+      )}
+    </main>
+  );
+}

@@ -1,21 +1,26 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
-import { bindEndlessAnimation, playVictory } from '../scene/matchAnimation';
-import { ArBackdrop } from '../scene/ArBackdrop';
+import { faceFromDataUrl } from '../face/fromDataUrl';
 import { useReducedMotion } from '../scene/useReducedMotion';
-import { useMatchStore } from '../stores/matchStore';
 import { useOnlineStore } from '../stores/onlineStore';
-import { useSessionStore } from '../stores/sessionStore';
+import { currentProfile, useProfileStore } from '../stores/profileStore';
+import { useSessionStore, type Screen } from '../stores/sessionStore';
 import { useSettingsStore } from '../stores/settingsStore';
-import { EndlessStartScreen } from '../ui/screens/EndlessStartScreen';
+import { FloatingHeads } from '../ui/dl/FloatingHeads';
+import { Legend } from '../ui/dl/Legend';
 import { LiveRegion } from '../ui/kit/LiveRegion';
 import { MuteButton } from '../ui/kit/MuteButton';
-import { SettingsScreen } from '../ui/screens/SettingsScreen';
+import { BootScreen } from '../ui/screens/BootScreen';
+import { HomeScreen } from '../ui/screens/HomeScreen';
 import { MatchScreen } from '../ui/screens/MatchScreen';
+import { NewPlayerScreen } from '../ui/screens/NewPlayerScreen';
+import { OptionsScreen } from '../ui/screens/OptionsScreen';
+import { PlayersScreen } from '../ui/screens/PlayersScreen';
 import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
-import { TitleScreen } from '../ui/screens/TitleScreen';
+import { ScoresScreen } from '../ui/screens/ScoresScreen';
+import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { stopCamera } from '../vision/camera';
 import { loadInput, type LoadedInput } from './inputMode';
 import { Scene } from './Scene';
@@ -33,11 +38,6 @@ const FaceCaptureScreen = lazy(() =>
 const CalibrationScreen = lazy(() =>
   import('../ui/screens/CalibrationScreen').then((m) => ({ default: m.CalibrationScreen })),
 );
-
-const drive = {
-  match: bindEndlessAnimation,
-  results: playVictory,
-};
 
 /** `undefined` while loading, `null` if it failed. Also installs the keyboard stand-in face. */
 function useInput() {
@@ -69,109 +69,198 @@ function useInput() {
 }
 
 /** Calibration as its own screen: unlike in a match, leaving it stops the tracker. */
-function CalibrationRoute({ tracker }: { tracker: NonNullable<LoadedInput['tracker']> }) {
-  const goTo = useSessionStore((s) => s.goTo);
-  const online = useSessionStore((s) => s.mode === 'VERSUS');
-  // Online play has no practice step.
-  const [done] = useState(
-    () => () => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : 'practice'),
-  );
+function CalibrationRoute({
+  tracker,
+  onDone,
+  onBack,
+}: {
+  tracker: NonNullable<LoadedInput['tracker']>;
+  onDone: () => void;
+  onBack: () => void;
+}) {
+  // The calibration screen requires a stable onDone.
+  const [done] = useState(() => onDone);
   useEffect(() => () => tracker.stop(), [tracker]);
   return (
     <Suspense fallback={null}>
-      <CalibrationScreen
-        tracker={tracker}
-        onDone={done}
-        onBack={() => {
-          if (online) goTo('online');
-          else goTo(useSessionStore.getState().calibrated ? 'endlessStart' : 'title');
-        }}
-      />
+      <CalibrationScreen tracker={tracker} onDone={done} onBack={onBack} />
     </Suspense>
   );
 }
 
+/** Loads the selected player's saved face as the session face (used by the photo preview). */
+async function loadProfileFace(id: string) {
+  const profile = useProfileStore.getState().profiles.find((p) => p.id === id);
+  if (!profile?.photo) return;
+  try {
+    useSessionStore.getState().setOwnFace(await faceFromDataUrl(profile.photo));
+  } catch (e) {
+    console.warn('Saved face did not load', e);
+  }
+}
+
+/** Saves the face just captured as the selected player's photo. */
+function saveCapturedFace() {
+  const face = useSessionStore.getState().ownFace;
+  const { currentId, setPhoto } = useProfileStore.getState();
+  if (face && currentId) setPhoto(currentId, face.opaque.toDataURL('image/jpeg', 0.85));
+}
+
+const MENU_SCREENS: readonly Screen[] = ['title', 'home', 'options', 'players', 'newPlayer', 'scores', 'results', 'versusResults'];
+
 function Screens() {
   const screen = useSessionStore((s) => s.screen);
-  const face = useSessionStore((s) => s.ownFace);
   const calibrated = useSessionStore((s) => s.calibrated);
+  const goTo = useSessionStore((s) => s.goTo);
   const mode = useSessionStore((s) => s.mode);
   const setMode = useSessionStore((s) => s.setMode);
-  const goTo = useSessionStore((s) => s.goTo);
-  const newBest = useMatchStore((s) => s.newBest);
-  const arBackdrop = useSettingsStore((s) => s.arBackdrop);
+  const profiles = useProfileStore((s) => s.profiles);
+  const currentId = useProfileStore((s) => s.currentId);
+  const me = useMemo(() => currentProfile({ profiles, currentId }), [profiles, currentId]);
   const loaded = useInput();
   const input = loaded === undefined ? undefined : (loaded?.input ?? null);
   const tracker = loaded?.tracker ?? null;
-  /** The webcam setup has a face photo and a calibration; the keyboard needs neither. */
-  const setUp = !tracker || (face !== null && calibrated);
+  /** Where to go after the face photo and calibration steps. */
+  const [after, setAfter] = useState<Screen>('home');
 
-  // First-time setup: face photo, then calibration. Finished steps are skipped.
-  const enterEndless = () => {
+  // The selected player's saved face becomes the session face on start-up.
+  useEffect(() => {
+    if (currentId && !useSessionStore.getState().ownFace) void loadProfileFace(currentId);
+  }, [currentId]);
+
+  // The camera stays open between the screens that use it, and closes on the menus.
+  useEffect(() => {
+    if (MENU_SCREENS.includes(screen)) stopCamera();
+  }, [screen]);
+
+  /** First-time setup (name, face photo, calibration), then `target`. Finished steps are skipped. */
+  const setUpThen = (target: Screen) => {
     setMode('ENDLESS');
-    if (setUp) goTo('endlessStart');
-    else goTo(face ? 'calibration' : 'faceCapture');
+    setAfter(target);
+    if (!me) goTo('newPlayer');
+    else if (input?.capabilities.needsCamera && !me.photo) goTo('faceCapture');
+    else if (tracker && !calibrated) goTo('calibration');
+    else goTo(target);
+  };
+  const afterPhoto = () => {
+    saveCapturedFace();
+    // Online (Versus) setup goes back to the Online screen, with the photo as the avatar.
+    if (mode === 'VERSUS') useOnlineStore.setState({ avatar: 'photo' });
+    const done = mode === 'VERSUS' ? 'online' : after;
+    goTo(tracker && !calibrated ? 'calibration' : done);
   };
   const enterOnline = () => {
     setMode('VERSUS');
     goTo('online');
   };
-  // The camera stays open between the screens that use it.
-  useEffect(() => {
-    if (screen === 'title' || screen === 'results' || screen === 'versusResults') stopCamera();
-  }, [screen]);
-
-  const start = <EndlessStartScreen input={input} />;
+  const pick = (id: string) => {
+    useProfileStore.getState().select(id);
+    void loadProfileFace(id);
+    goTo('home');
+  };
+  const toHome = () => goTo('home');
 
   switch (screen) {
     case 'title':
+      return <BootScreen onStart={() => goTo(profiles.length ? 'home' : 'newPlayer')} />;
+    case 'home':
+    case 'endlessStart':
       return (
-        <TitleScreen
-          scene={<Scene face={face} />}
-          onEndless={input === undefined ? undefined : enterEndless}
+        <HomeScreen
+          onPlay={input === undefined ? undefined : () => setUpThen('match')}
           onOnline={enterOnline}
-          onSettings={() => goTo('settings')}
+          onBack={() => goTo('title')}
+          onOptions={() => goTo('options')}
+          onPlayers={() => goTo('players')}
+          onScores={() => goTo('scores')}
+          message={input === null ? 'Input did not load. Reload the page.' : null}
         />
       );
-    case 'settings':
-      return <SettingsScreen />;
-    case 'endlessStart':
-      return start;
+    case 'options':
+      return (
+        <OptionsScreen
+          onBack={toHome}
+          onRecalibrate={
+            tracker
+              ? () => {
+                  setAfter('options');
+                  goTo('calibration');
+                }
+              : undefined
+          }
+          onPractice={input ? () => goTo('practice') : undefined}
+          onRetakePhoto={() => {
+            setAfter('options');
+            goTo('faceCapture');
+          }}
+        />
+      );
+    case 'players':
+      return (
+        <PlayersScreen
+          onBack={toHome}
+          onPicked={pick}
+          onNewPlayer={() => goTo('newPlayer')}
+          onRetakePhoto={() => {
+            setAfter('players');
+            goTo('faceCapture');
+          }}
+        />
+      );
+    case 'newPlayer':
+      return (
+        <NewPlayerScreen
+          onBack={profiles.length ? toHome : undefined}
+          onCreate={(name) => {
+            useProfileStore.getState().addProfile(name);
+            setAfter('home');
+            if (input?.capabilities.needsCamera === false) {
+              saveCapturedFace(); // keyboard mode: the stand-in face becomes the photo
+              goTo('home');
+            } else goTo('faceCapture');
+          }}
+        />
+      );
+    case 'scores':
+      return <ScoresScreen onBack={toHome} onPicked={pick} />;
     case 'faceCapture':
       return (
-        <Suspense fallback={null}>
-          <FaceCaptureScreen
-            preview={(captured) => <Scene face={captured} />}
-            onDone={() => {
-              const done = mode === 'VERSUS' ? 'online' : 'endlessStart';
-              if (mode === 'VERSUS') useOnlineStore.setState({ avatar: 'photo' });
-              goTo(tracker && !calibrated ? 'calibration' : done);
-            }}
-            onBack={() => {
-              if (mode === 'VERSUS') goTo('online');
-              else goTo(setUp ? 'endlessStart' : 'title');
-            }}
-          />
-        </Suspense>
+        <div className="dl-legacy">
+          <Suspense fallback={null}>
+            <FaceCaptureScreen
+              preview={(captured) => <Scene face={captured} />}
+              onDone={afterPhoto}
+              onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+            />
+          </Suspense>
+        </div>
       );
     case 'practice':
-      return input ? <PracticeScreen input={input} /> : start;
+      // Its "Skip practice" button goes to endlessStart, which is the home menu.
+      return input ? (
+        <div className="dl-legacy">
+          <PracticeScreen input={input} />
+        </div>
+      ) : (
+        <HomeScreen onPlay={undefined} onBack={toHome} onOptions={toHome} onPlayers={toHome} onScores={toHome} />
+      );
     case 'calibration':
-      return tracker ? <CalibrationRoute tracker={tracker} /> : start;
+      return tracker ? (
+        <div className="dl-legacy">
+          <CalibrationRoute
+            tracker={tracker}
+            onDone={() => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : after)}
+            onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+          />
+        </div>
+      ) : (
+        <HomeScreen onPlay={() => goTo('match')} onBack={toHome} onOptions={() => goTo('options')} onPlayers={() => goTo('players')} onScores={() => goTo('scores')} />
+      );
     case 'match':
-      // In Endless the AI's helmet wears the player's own face.
       return input ? (
         <MatchScreen
           input={input}
           tracker={tracker}
-          scene={
-            <Scene
-              className="h-full"
-              face={face}
-              drive={drive.match}
-              backdrop={arBackdrop && tracker ? <ArBackdrop input={input} /> : undefined}
-            />
-          }
           recalibration={
             tracker
               ? (props) => (
@@ -183,20 +272,27 @@ function Screens() {
           }
         />
       ) : (
-        start
+        <HomeScreen onPlay={undefined} onBack={toHome} onOptions={toHome} onPlayers={toHome} onScores={toHome} />
+      );
+    case 'results':
+      return <ResultsScreen onAgain={() => goTo('match')} onHome={toHome} />;
+    case 'settings':
+      return (
+        <div className="dl-legacy">
+          <SettingsScreen />
+        </div>
       );
     case 'online':
     case 'lobby':
     case 'versus':
     case 'versusResults':
+      // Online Versus keeps its own screens, on the cream ground.
       return (
-        <Suspense fallback={null}>
-          <OnlineRoutes loaded={loaded} />
-        </Suspense>
-      );
-    case 'results':
-      return (
-        <ResultsScreen scene={<Scene face={face} drive={drive.results} confetti={newBest} />} />
+        <div className="dl-legacy">
+          <Suspense fallback={null}>
+            <OnlineRoutes loaded={loaded} />
+          </Suspense>
+        </div>
       );
   }
 }
@@ -204,6 +300,25 @@ function Screens() {
 function AnimPage({ Panel }: { Panel: NonNullable<typeof AnimPanel> }) {
   useInput(); // loads the stand-in face in keyboard mode
   return <Panel face={useSessionStore((st) => st.ownFace)} />;
+}
+
+/** The title bar, floating heads and controls legend around the menus. */
+function Chrome() {
+  const screen = useSessionStore((s) => s.screen);
+  const profiles = useProfileStore((s) => s.profiles);
+  const photos = useMemo(() => profiles.map((p) => p.photo).filter(Boolean), [profiles]);
+  const heads = screen === 'title' || screen === 'home' || screen === 'endlessStart';
+  return (
+    <>
+      {heads && <FloatingHeads photos={photos} />}
+      {screen !== 'title' && (
+        <header className="dl-header">
+          <h1 className="dl-h1">Don&apos;t Look!</h1>
+        </header>
+      )}
+      {screen !== 'match' && screen !== 'versus' && <Legend />}
+    </>
+  );
 }
 
 export function App() {
@@ -225,10 +340,8 @@ export function App() {
   }
 
   return (
-    <div
-      className="relative min-h-dvh bg-cobalt font-body font-bold text-white"
-      data-reduced-motion={reducedMotion}
-    >
+    <div className="dl-root" data-reduced-motion={reducedMotion}>
+      <Chrome />
       <Screens />
       <MuteButton />
       <LiveRegion />

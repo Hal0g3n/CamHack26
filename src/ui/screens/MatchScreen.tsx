@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { Direction, RoundOutcome, RoundReading } from '../../engine';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
@@ -9,17 +10,17 @@ import { createRoundController } from '../../match/roundController';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { outcomeText } from '../describe';
-import { Dialog } from '../Dialog';
+import { currentProfile, useProfileStore } from '../../stores/profileStore';
+import { openCamera } from '../../vision/camera';
 import { HealthNotice } from '../HealthNotice';
 import { useDriftInReady } from '../useDriftInReady';
 import { useFocusOnMount } from '../useFocusOnMount';
-import { Countdown } from '../hud/Countdown';
-import { BeatLines, EdgePulse } from '../hud/HudEffects';
-import { Choice, Reveal } from '../hud/Reveal';
+import { EdgePulse } from '../hud/HudEffects';
 import { SelfView } from '../hud/SelfView';
-import { TopBar } from '../hud/TopBar';
-import { GlossButton } from '../kit/GlossButton';
+import { Hearts } from '../kit/Hearts';
+import { makeGoofy } from '../dl/goofy';
+import { Hand, type HandPose } from '../dl/Hand';
+import { createKillcam, playReplay, type Killcam } from '../dl/killcam';
 
 /** Creates the host and controller for one run. */
 function useEndlessRun(input: DirectionInputProvider) {
@@ -41,8 +42,11 @@ function useEndlessRun(input: DirectionInputProvider) {
     // Subscribed after the controller, whose start() resets the match store.
     const offBest = newHost.subscribe((e) => {
       if (e.type !== 'MATCH_OVER') return;
-      const newBest = useSettingsStore.getState().recordScore(e.state.score);
-      useMatchStore.setState({ newBest });
+      const deviceBest = useSettingsStore.getState().recordScore(e.state.score);
+      // Each local player also keeps their own best (Top scores).
+      const hasPlayer = useProfileStore.getState().currentId !== null;
+      const playerBest = useProfileStore.getState().recordRun(e.state.score);
+      useMatchStore.setState({ newBest: hasPlayer ? playerBest : deviceBest });
     });
     const offRecalibrate = newHost.subscribe((e) => {
       if (e.type === 'ROUND_RESULT' && e.recalibrate) mustRecalibrate.current = true;
@@ -69,41 +73,172 @@ function useEndlessRun(input: DirectionInputProvider) {
   return run;
 }
 
-function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
+const lower = (d: Direction) => d.toLowerCase();
+const aiDirection = (r: RoundReading | null | undefined): Direction | null =>
+  r?.kind === 'DIRECTION' ? r.direction : null;
+
+/** The chant shown for each countdown beat: the third CHAM is "LOOK!". */
+const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', 'LOOK!': 'CHAM!' };
+
+function resultWords(you: RoundReading | null, ai: Direction | null, outcome: RoundOutcome) {
+  if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
+  if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
+  const pointed = ai ? `I pointed ${lower(ai)}` : 'I pointed';
+  if (outcome.kind === 'SAFE') {
+    const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
+    return { text: 'Out of sync! +1', tone: 'safe', hint: pointed + went };
+  }
+  if (you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START')
+    return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved before the last CHAM.' };
+  if (you?.kind === 'NEUTRAL') return { text: 'In sync! Caught!', tone: 'caught', hint: 'You froze! Turn on the last CHAM.' };
+  const looked = you?.kind === 'DIRECTION' ? lower(you.direction) : 'there';
+  return { text: 'In sync! Caught!', tone: 'caught', hint: `You looked ${looked}. ${pointed}. Totally in sync!` };
+}
+
+/** The 2D arena: sunburst, the cartoon hand and the CHAM chant, all read from the match store. */
+function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
-  if (result) {
-    const [mine, theirs] = result.readings;
-    return (
-      <Reveal
-        mine={mine}
-        theirs={theirs}
-        rival="AI"
-        kind={result.outcome.kind}
-        text={outcomeText(result.outcome)}
-      />
-    );
-  }
-  if (ownReading) return <Choice who="You" reading={ownReading} />;
-  if (phase !== 'READY') return <Countdown beat={beat} />;
+
+  const ai = aiDirection(result?.readings[1]);
+  let pose: HandPose = 'fist';
+  if (result && ai) pose = ai;
+  else if (beat) pose = 'shake';
+  const chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
+  const words = result ? resultWords(result.readings[0] ?? null, ai, result.outcome) : null;
+
+  let hint = '';
+  if (words) hint = words.hint;
+  else if (phase === 'READY') hint = 'Hold still, face front.';
+  else if (beat) hint = "Turn on the last CHAM, just not where I point!";
+  if (!result && ownReading?.kind === 'DIRECTION') hint = `You looked ${lower(ownReading.direction)}…`;
+
   return (
-    <div className="flex flex-col items-center gap-3">
-      <p className="font-display text-3xl">Hold still, face front.</p>
-      {facePrompt && (
-        <div role="status" className="flex flex-col items-center gap-2">
-          <p>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
+    <div className="dl-center">
+      <Hand key={`${beat ?? ''}-${result ? 'r' : ''}`} pose={pose} />
+      <div key={chant} className={`dl-chant pop${chant.length > 6 ? ' long' : ''}`}>
+        {chant}
+      </div>
+      <div className={`dl-result ${words?.tone ?? ''}`} aria-live="polite">
+        {words?.text}
+      </div>
+      <div className="dl-hint">{hint}</div>
+      {phase === 'READY' && facePrompt && (
+        <div role="status" style={{ display: 'grid', gap: 8, justifyItems: 'center' }}>
+          <p style={{ margin: 0 }}>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
           {webcam && (
-            <GlossButton variant="primary" size="sm" onClick={onRecalibrate}>
+            <button type="button" className="dl-btn sm go" onClick={onRecalibrate}>
               Recalibrate
-            </GlossButton>
+            </button>
           )}
         </div>
       )}
     </div>
   );
+}
+
+function Hud({ children }: { children: ReactNode }) {
+  const lives = useMatchStore(
+    (s) => s.lives[0] + (s.phase === 'RESOLVE' && s.lastResult?.outcome.kind === 'HIT' ? 1 : 0),
+  );
+  const score = useMatchStore((s) => s.score);
+  const deviceBest = useSettingsStore((s) => s.bestScore);
+  const profiles = useProfileStore((s) => s.profiles);
+  const currentId = useProfileStore((s) => s.currentId);
+  const me = useMemo(() => currentProfile({ profiles, currentId }), [profiles, currentId]);
+  const best = Math.max(me ? me.best : deviceBest, score);
+  return (
+    <div className="dl-hud">
+      <span className="dl-pill">
+        Score {score} · Best {best}
+      </span>
+      <span className="dl-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        Lives <Hearts lives={lives} />
+      </span>
+      <span style={{ display: 'flex', gap: 8 }}>{children}</span>
+    </div>
+  );
+}
+
+interface Flash {
+  caption: string;
+  replay: boolean;
+  img: string | null;
+}
+
+/**
+ * The catch: an instant replay of the real webcam moment, then the goofy picture. It stays up until
+ * the next countdown starts. Frames never leave the device.
+ */
+function useCatchFlash(needsCamera: boolean) {
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let live = true;
+    let killcam: Killcam | null = null;
+    useProfileStore.getState().setLastGoofy(null); // a new run
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    if (needsCamera) {
+      openCamera().then(
+        (stream) => {
+          if (!live) return;
+          video.srcObject = stream;
+          video.play().catch(() => {});
+          killcam = createKillcam(video);
+        },
+        () => {}, // no camera: no replay, the goofy picture still shows
+      );
+    }
+    let t0 = 0;
+    const off = useMatchStore.subscribe((s, prev) => {
+      if (s.beat === 'LOOK!' && prev.beat !== 'LOOK!') t0 = performance.now();
+      if (s.beat === '3' && prev.beat !== '3') setFlash(null);
+      const r = s.lastResult;
+      if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
+      const you = r.readings[0] ?? null;
+      const ai = aiDirection(r.readings[1]);
+      const words = resultWords(you, ai, r.outcome);
+      const profile = currentProfile(useProfileStore.getState());
+      const goofy = makeGoofy(profile?.photo ?? '').then((img) => {
+        if (img) {
+          useProfileStore.getState().addShame(img);
+          useProfileStore.getState().setLastGoofy(img);
+        }
+        return img;
+      });
+      const frames = killcam ? killcam.clip(t0 - 800, t0 + 500) : [];
+      const youLabel =
+        you?.kind === 'DIRECTION'
+          ? `${you.direction} — IN SYNC!`
+          : you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START'
+            ? 'TOO EARLY'
+            : 'FROZE';
+      void (async () => {
+        if (frames.length >= 6) {
+          killcam?.pause(true);
+          setFlash({ caption: words.hint, replay: true, img: null });
+          await new Promise((res) => requestAnimationFrame(res));
+          const canvas = canvasRef.current;
+          if (canvas && live) await playReplay(canvas, frames, t0, { finger: ai ?? '?', you: youLabel });
+          killcam?.pause(false);
+        }
+        const img = await goofy;
+        if (live) setFlash((f) => (f || frames.length < 6 ? { caption: words.hint, replay: false, img } : f));
+      })();
+    });
+    return () => {
+      live = false;
+      off();
+      killcam?.stop();
+      video.srcObject = null;
+    };
+  }, [needsCamera]);
+  return { flash, canvasRef };
 }
 
 export interface RecalibrationProps {
@@ -115,23 +250,23 @@ export interface RecalibrationProps {
 export function MatchScreen({
   input,
   tracker,
-  scene,
   recalibration,
 }: {
   input: DirectionInputProvider;
   tracker: WebcamHeadTracker | null;
-  scene: ReactNode;
   /** The calibration screen, shown over the paused match. Absent in keyboard mode. */
   recalibration?: (props: RecalibrationProps) => ReactNode;
 }) {
   const { host, mustRecalibrate } = useEndlessRun(input);
   useDriftInReady(tracker);
+  const { flash, canvasRef } = useCatchFlash(input.capabilities.needsCamera);
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
   const [leaving, setLeaving] = useState(false);
   // 'required' after three voids; 'optional' from the "face front" prompt.
   const [calibrating, setCalibrating] = useState<'required' | 'optional' | null>(null);
   const needsCalibration = recalibration !== undefined;
+  const required = needsCalibration && pauseReason === 'RECALIBRATE';
   const heading = useFocusOnMount<HTMLHeadingElement>();
   // When a dialog closes, focus returns to the Pause button.
   const pauseButton = useRef<HTMLButtonElement>(null);
@@ -141,7 +276,6 @@ export function MatchScreen({
     if (dialogWasOpen.current && !dialogOpen) pauseButton.current?.focus();
     dialogWasOpen.current = dialogOpen;
   }, [dialogOpen]);
-  const required = needsCalibration && pauseReason === 'RECALIBRATE';
 
   const resume = () => {
     setLeaving(false);
@@ -169,7 +303,7 @@ export function MatchScreen({
   return (
     <>
       {calibrating && recalibration && (
-        <div className="fixed inset-0 z-10 overflow-y-auto bg-cobalt">
+        <div className="dl-root dl-legacy" style={{ position: 'fixed', inset: 0, zIndex: 10, overflowY: 'auto' }}>
           {recalibration({
             onDone: calibrationDone,
             onBack: calibrationBack,
@@ -177,80 +311,88 @@ export function MatchScreen({
           })}
         </div>
       )}
-      <main
-        inert={calibrating !== null}
-        className="safe-area mx-auto flex h-dvh w-full max-w-xl flex-col gap-2 text-center landscape:grid landscape:max-w-6xl landscape:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] landscape:grid-rows-[auto_minmax(0,1fr)_auto]"
-      >
+      <main inert={calibrating !== null} className="dl-main" style={{ paddingTop: 8 }}>
         <h1 ref={heading} tabIndex={-1} className="sr-only">
           Endless run
         </h1>
-        <div className="landscape:col-span-2">
-          <TopBar />
-        </div>
-        <div className="relative min-h-0 flex-1 overflow-hidden landscape:row-span-2">
-          {scene}
-          <BeatLines />
-        </div>
-        {/* A fixed height, so the 3D view does not resize during a round. */}
-        <section className="flex h-[clamp(12rem,30dvh,15rem)] shrink-0 flex-col items-center justify-center overflow-y-auto landscape:h-auto landscape:min-h-0">
-          <RoundStatus webcam={needsCalibration} onRecalibrate={openFromPrompt} />
-        </section>
-        <footer className="flex flex-col items-center gap-1">
-          <HealthNotice input={input} />
-          <div className="flex w-full items-end gap-2">
-            <SelfView input={input} />
-            {/* The right-hand space is left for the mute button. */}
-            <div className="flex grow flex-wrap justify-center gap-2 pr-14">
-              <GlossButton
-                ref={pauseButton}
-                variant="primary"
-                size="sm"
-                disabled={dialogOpen}
-                onClick={() => host.current?.pause()}
-              >
-                Pause
-              </GlossButton>
-              <GlossButton
-                variant="plain"
-                size="sm"
-                disabled={leaving}
-                onClick={() => {
-                  host.current?.pause();
-                  setLeaving(true);
-                }}
-              >
-                Leave
-              </GlossButton>
-            </div>
+        <div className="dl-arena">
+          <Hud>
+            <button
+              ref={pauseButton}
+              type="button"
+              className="dl-btn sm"
+              disabled={dialogOpen}
+              onClick={() => host.current?.pause()}
+            >
+              Pause
+            </button>
+            <button
+              type="button"
+              className="dl-btn sm"
+              disabled={leaving}
+              onClick={() => {
+                host.current?.pause();
+                setLeaving(true);
+              }}
+            >
+              Leave
+            </button>
+          </Hud>
+          <Arena webcam={needsCalibration} onRecalibrate={openFromPrompt} />
+          <div className="dl-arena-foot">
+            <HealthNotice input={input} />
           </div>
-        </footer>
+          <div className="dl-selfview">
+            <SelfView input={input} />
+          </div>
+          {flash && (
+            <div className="dl-flash">
+              <div>
+                {flash.replay ? (
+                  <canvas ref={canvasRef} width={640} height={480} />
+                ) : (
+                  flash.img && <img src={flash.img} alt="Your goofy caught face" />
+                )}
+                <p>{flash.caption}</p>
+              </div>
+            </div>
+          )}
+        </div>
         <EdgePulse />
-        {leaving ? (
-          <Dialog key="leave" label="Leave the run?">
-            <p>End this run? Your score counts.</p>
-            <GlossButton onClick={() => host.current?.leave()}>End run</GlossButton>
-            <GlossButton variant="primary" onClick={resume}>
-              Keep playing
-            </GlossButton>
-          </Dialog>
-        ) : (
-          phase === 'PAUSED' && (
-            <Dialog key="pause" label="Paused">
-              <p>
-                {pauseReason === 'RECALIBRATE'
-                  ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
-                  : 'Paused'}
-              </p>
-              {required ? (
-                <GlossButton onClick={() => setCalibrating('required')}>Recalibrate</GlossButton>
-              ) : (
-                <GlossButton onClick={resume}>Resume</GlossButton>
-              )}
-              <GlossButton variant="plain" onClick={() => setLeaving(true)}>
-                Leave
-              </GlossButton>
-            </Dialog>
-          )
+        {(leaving || phase === 'PAUSED') && (
+          <div className="dl-overlay">
+            {leaving ? (
+              <div className="dl-card" role="group" aria-label="Leave the run?" style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+                <p style={{ margin: 0, fontWeight: 900 }}>End this run? Your score counts.</p>
+                <button type="button" className="dl-btn" onClick={() => host.current?.leave()}>
+                  End run
+                </button>
+                <button type="button" className="dl-btn go" onClick={resume}>
+                  Keep playing
+                </button>
+              </div>
+            ) : (
+              <div className="dl-card" style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+                <p role="status" style={{ margin: 0, fontWeight: 900 }}>
+                  {pauseReason === 'RECALIBRATE'
+                    ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                    : 'Paused'}
+                </p>
+                {required ? (
+                  <button type="button" className="dl-btn go" onClick={() => setCalibrating('required')}>
+                    Recalibrate
+                  </button>
+                ) : (
+                  <button type="button" className="dl-btn go" onClick={resume}>
+                    Resume
+                  </button>
+                )}
+                <button type="button" className="dl-btn" onClick={() => setLeaving(true)}>
+                  Leave
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </main>
     </>

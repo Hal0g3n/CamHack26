@@ -1,43 +1,84 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { playSound } from '../../audio/play';
 import { loseSound, winSound } from '../../audio/sfx';
 import { useMatchStore } from '../../stores/matchStore';
-import { useSessionStore } from '../../stores/sessionStore';
+import { currentProfile, useProfileStore } from '../../stores/profileStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { GlossButton } from '../kit/GlossButton';
-import { StarBurst } from '../hud/StarBurst';
-import { Badge } from '../kit/Badge';
-import { Page } from '../kit/Page';
-import { Panel } from '../kit/Panel';
+import { makeGoofy } from '../dl/goofy';
+import { useConsoleNav } from '../dl/useConsoleNav';
 
-export function ResultsScreen({ scene }: { scene: ReactNode }) {
-  const goTo = useSessionStore((s) => s.goTo);
+function savePicture(src: string) {
+  const a = document.createElement('a');
+  a.href = src;
+  a.download = `caught-${Date.now()}.jpg`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** Game over: the goofy caught picture, the score and the player's best. */
+export function ResultsScreen({ onAgain, onHome }: { onAgain: () => void; onHome: () => void }) {
+  useConsoleNav(onHome);
   const score = useMatchStore((s) => s.score);
   const newBest = useMatchStore((s) => s.newBest);
-  const best = useSettingsStore((s) => s.bestScore);
+  const deviceBest = useSettingsStore((s) => s.bestScore);
+  const profiles = useProfileStore((s) => s.profiles);
+  const currentId = useProfileStore((s) => s.currentId);
+  const lastGoofy = useProfileStore((s) => s.lastGoofy);
+  const me = useMemo(() => currentProfile({ profiles, currentId }), [profiles, currentId]);
+  const [remixed, setRemixed] = useState<string | null>(null);
+  const picture = remixed ?? lastGoofy;
+  const best = me ? me.best : deviceBest;
+
+  // A run ended without a catch (e.g. by leaving) still gets a picture.
+  useEffect(() => {
+    if (lastGoofy) return;
+    let live = true;
+    void makeGoofy(me?.photo ?? '').then((img) => {
+      if (live && img) useProfileStore.getState().setLastGoofy(img);
+    });
+    return () => {
+      live = false;
+    };
+  }, [lastGoofy, me?.photo]);
+
   useEffect(() => playSound(newBest ? winSound : loseSound), [newBest]);
+
+  const remix = async () => {
+    const img = await makeGoofy(me?.photo ?? '');
+    if (!img) return;
+    setRemixed(img);
+    useProfileStore.getState().addShame(img);
+  };
+
   return (
-    <Page title="Run over">
-      {scene}
-      <Panel className="w-full">
-        <p className="font-display text-4xl">Score: {score}</p>
-        <p>Best: {best}</p>
-      </Panel>
-      {newBest && (
-        <div className="relative isolate py-4">
-          <StarBurst />
-          <Badge
-            tone="gold"
-            icon={<path d="M12 1l3 7.5 8 .6-6 5.2 2 7.9-7-4.3-7 4.3 2-7.9-6-5.2 8-.6z" />}
-          >
-            New best!
-          </Badge>
+    <main className="dl-main">
+      <section className="dl-card">
+        <div className="dl-overgrid">
+          {picture ? <img className="dl-overimg" src={picture} alt="Your goofy caught face" /> : <div className="dl-overimg" style={{ aspectRatio: '13 / 15' }} />}
+          <div>
+            <h2 className="dl-h2">Caught!</h2>
+            <div className="dl-score">{score}</div>
+            <p style={{ fontWeight: 900, fontSize: 18 }}>
+              {newBest && score > 0 ? 'New best!' : `Best: ${best}`} {me ? `· ${me.name}` : ''}
+            </p>
+            <div className="dl-btns">
+              <button type="button" className="dl-btn go big" data-nav data-first onClick={onAgain}>
+                Again
+              </button>
+              <button type="button" className="dl-btn" data-nav onClick={() => void remix()}>
+                Remix face
+              </button>
+              <button type="button" className="dl-btn" data-nav disabled={!picture} onClick={() => picture && savePicture(picture)}>
+                Save pic
+              </button>
+              <button type="button" className="dl-btn" data-nav onClick={onHome}>
+                Home
+              </button>
+            </div>
+          </div>
         </div>
-      )}
-      <GlossButton onClick={() => goTo('match')}>Play again</GlossButton>
-      <GlossButton variant="plain" onClick={() => goTo('title')}>
-        Exit
-      </GlossButton>
-    </Page>
+      </section>
+    </main>
   );
 }

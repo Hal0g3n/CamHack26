@@ -3,7 +3,12 @@ import type { MatchMode } from '../engine';
 import type { FaceAsset } from '../face/FaceSource';
 
 export type Screen =
-  | 'title'
+  | 'title' // the "Press start" title screen
+  | 'home'
+  | 'options'
+  | 'players'
+  | 'newPlayer'
+  | 'scores'
   | 'settings'
   | 'endlessStart'
   | 'faceCapture'
