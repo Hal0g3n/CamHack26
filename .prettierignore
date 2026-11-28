@@ -1,0 +1,8 @@
+dist/
+node_modules/
+package-lock.json
+public/mediapipe/
+docs/
+CLAUDE.md
+.github/
+src/styles/theme.css
