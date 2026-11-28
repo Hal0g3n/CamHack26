@@ -7,9 +7,9 @@ export type Matrix2D = [number, number, number, number, number, number];
 
 // Canonical layout in 0–1 canvas coordinates (ARCHITECTURE §5.5).
 // The eyes are close together, which leaves room for hair and some background.
-const EYE_Y = 0.47;
-const EYE_LEFT_X = 0.39;
-const EYE_RIGHT_X = 0.61;
+const EYE_Y = 0.45;
+const EYE_LEFT_X = 0.37;
+const EYE_RIGHT_X = 0.63;
 const OVAL_INSET = 0.04;
 // Points checked around the ellipse of the photo that the face plate shows.
 const PLATE_EDGE_POINTS = 72;

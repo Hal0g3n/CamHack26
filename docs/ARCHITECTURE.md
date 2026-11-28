@@ -168,7 +168,7 @@ calibration locally, but confirm neutral at each session.
 1. **Viewfinder:** mirrored preview with a reticle. Enable capture when exactly one face is centred, |yaw| and |pitch| are under 8°, roll is under 12°, the eye distance is at least 90 source px, and mean brightness inside the face is acceptable (see `TrackingConfig`). The gate needs only angle **magnitudes**, so it works before the sign check in Phase 3.
 2. **Snapshot:** take the **unmirrored** raw frame and run landmarks on that exact frame.
 3. **Align:** find both eye centres. Do not rely on "left/right eye" labels: the eye with the smaller
-   x in the unmirrored frame goes to (0.39, 0.47), the other to (0.61, 0.47), on a 512×512 canvas,
+   x in the unmirrored frame goes to (0.37, 0.45), the other to (0.63, 0.45), on a 512×512 canvas,
    using a similarity transform (rotate, scale, translate) that levels the eye line. The crop leaves
    room for hair and some background. Then `fitFaceTransform` zooms about the eye midpoint: it zooms
    in as far as needed to keep the plate's ellipse (inscribed in the canvas) inside the camera frame,
