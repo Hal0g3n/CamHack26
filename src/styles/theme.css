@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-cyan: #00B8FF;          /* primary, gradient start */
+  --color-sky: #1E90FF;           /* primary, gradient end */
+  --color-cobalt: #0A2463;        /* depth, backgrounds */
+  --color-tangerine: #FF6B00;     /* attacker, CTA, beat tension */
+  --color-tangerine-hi: #FF8C1A;
+  --color-magenta: #FF2A6D;       /* hit, life lost, warnings */
+  --color-lime: #A3E635;          /* defender, safe */
+  --color-gold: #FFD60A;          /* dodge burst, victory */
+  --color-white: #FFFFFF;
+  --color-ink: #0F172A;           /* outlines, hard shadows, text */
+
+  --font-display: "Lilita One", system-ui, sans-serif;
+  --font-body: "Nunito", system-ui, sans-serif;
+
+  --radius-pill: 9999px;
+  --radius-panel: 1.5rem;
+  --shadow-hard: 0 6px 0 var(--color-ink);
+  --shadow-hard-sm: 0 3px 0 var(--color-ink);
+  --ease-squash: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root {
+  --sheen: rgba(255, 255, 255, 0.45);
+  --outline-w: 4px;
+  --tilt: -4deg;
+  --dur-snap: 120ms;
+  --dur-pop: 260ms;
+  --grad-primary: linear-gradient(180deg, var(--color-cyan), var(--color-sky));
+  --grad-action: linear-gradient(180deg, var(--color-tangerine-hi), var(--color-tangerine));
+  --grad-arena: radial-gradient(circle at 50% 35%, var(--color-sky), var(--color-cobalt) 70%);
+}
