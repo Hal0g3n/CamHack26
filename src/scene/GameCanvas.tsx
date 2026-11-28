@@ -1,0 +1,85 @@
+import { Canvas } from '@react-three/fiber';
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import type { Role } from '../engine';
+import type { FaceAsset } from '../face/FaceSource';
+import { Arena } from './Arena';
+import { FacePlate } from './FacePlate';
+import { createHeadAnimator, type HeadAnimator } from './headAnimator';
+import { HeadRig } from './HeadRig';
+import { Helmet } from './Helmet';
+import { Lights } from './Lights';
+import { PointerFinger } from './PointerFinger';
+import { useReducedMotion } from './useReducedMotion';
+
+export interface GameCanvasProps {
+  face: FaceAsset | null;
+  role?: Role; // the role of the head shown
+  showFinger?: boolean;
+  /** Connects the animator to whatever drives it. Must be a stable function. */
+  drive?: (animator: HeadAnimator) => () => void;
+}
+
+function Unavailable() {
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-2">
+      <p>The 3D view stopped or is not available in this browser.</p>
+      <button type="button" className="underline" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </div>
+  );
+}
+
+class WebGlBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <Unavailable /> : this.props.children;
+  }
+}
+
+export default function GameCanvas({
+  face,
+  role = 'ATTACKER',
+  showFinger = true,
+  drive,
+}: GameCanvasProps) {
+  const reducedMotion = useReducedMotion();
+  const [animator] = useState(() => createHeadAnimator());
+  const [lost, setLost] = useState(false);
+
+  useEffect(() => animator.setReducedMotion(reducedMotion), [animator, reducedMotion]);
+  useEffect(() => drive?.(animator), [animator, drive]);
+
+  if (lost) return <Unavailable />;
+  return (
+    <WebGlBoundary>
+      <Canvas
+        dpr={[1, 2]}
+        camera={{ position: [0, 0.2, 6.8], fov: 40 }}
+        style={{ background: 'var(--grad-arena)' }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener('webglcontextlost', () => {
+            // Unmounting also releases the context, so only report a loss while still shown.
+            if (gl.domElement.isConnected) setLost(true);
+          });
+        }}
+      >
+        <Lights />
+        <Arena reducedMotion={reducedMotion} />
+        <HeadRig
+          animator={animator}
+          head={
+            <>
+              <Helmet role={role} />
+              <FacePlate face={face} />
+            </>
+          }
+          finger={showFinger && <PointerFinger />}
+        />
+      </Canvas>
+    </WebGlBoundary>
+  );
+}
