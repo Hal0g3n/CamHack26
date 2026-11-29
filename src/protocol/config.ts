@@ -31,7 +31,7 @@ export interface NetConfig {
 }
 
 export const DEFAULT_NET = {
-  protocolBuild: 'versus-3', // 2: Duel rule; 3: two-beat countdown, wider window
+  protocolBuild: 'versus-4', // 2: Duel rule; 3: two-beat countdown, wider window; 4: slower Versus
   syncJoinSamples: 8,
   syncJoinIntervalMs: 100,
   syncBetweenRounds: 3,

@@ -82,8 +82,10 @@ After every round, resolved or void, `roundId` +1.
 
 All times are milliseconds relative to **`T0`**, the "LOOK!" beat. All values live in one
 `TimingConfig` object that is shared by client and server ([ARCHITECTURE.md](ARCHITECTURE.md#72-config-objects)).
-`beatMs` is 600 in Versus; in Endless it shrinks after each batch (§6.1), and every value written
-below as `beatMs` moves with it.
+`beatMs` is 600 in Endless at the start and shrinks after each batch (§6.1); every value written
+below as `beatMs` moves with it. **Online Versus is slower** (`VERSUS_TIMING`, 2026-11-29, by the
+project owner): `beatMs` 900, a 2000 role card (`roundIntroMs`) between the schedule and "READY",
+reveal 1500, hit feedback 1800 and role swap 1500. The grace, window and drain are unchanged.
 
 | Phase | Time | What happens |
 |---|---|---|
@@ -91,9 +93,9 @@ below as `beatMs` moves with it.
 | `BEAT_COUNTDOWN` | `−2·beatMs`, `−beatMs` | "READY", "SET" (−1200 / −600 at 100 BPM) |
 | `ACTIVE_WINDOW` | 0 to +650 | "LOOK!" at 0. A turn **onset** is valid from **−150 to +650, both included** |
 | `LOCK_IN` | +650 to +800 | A candidate may still be confirmed by a frame captured up to **+800, included**. The reading is final when the first frame captured after +800 arrives, or at **+900** wall clock (`lateFrameGraceMs`), whichever is first |
-| `RESOLVE` | local: once the reading is final; online: when the result arrives (server deadline +1500) | Reveal both directions; **500** |
-| `HIT_FEEDBACK` | 1500 | Impact, life loss, dizzy stars, smug bounce |
-| `ROLE_SWAP` | 1000 | Versus only, after `SAFE` or `FORFEIT`: badges exchange |
+| `RESOLVE` | local: once the reading is final; online: when the result arrives (server deadline +1500) | Reveal both directions; **500** (Versus 1500) |
+| `HIT_FEEDBACK` | 1500 (Versus 1800) | Impact, life loss, dizzy stars, smug bounce |
+| `ROLE_SWAP` | 1500 | Versus only, after every round: a "Swap!" card with the new role and what to do |
 | void notice | 1200 | Reason banner (`VOID` phase), then `READY` |
 
 ```

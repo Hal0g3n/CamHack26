@@ -70,6 +70,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: the LAG and LIAR unique rounds are gone; **MULTI-FINGER** (two hands, dodge both;
   not in Left / right mode) replaces them. Checked by typecheck, lint, build and an engine script;
   the two-hand layout has not been checked in a browser.
+- 2026-11-29: a slower 1v1 Duel (`VERSUS_TIMING`: 900 ms beat, a 2 s role card before each
+  countdown, longer reveal, hit and swap), READY/SET/LOOK! steps and role cues on the Versus screen,
+  protocol `versus-4`. Not typechecked, linted or built (no packages in that session), not run.
 
 ## Stack
 

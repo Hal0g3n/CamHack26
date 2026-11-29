@@ -18,6 +18,11 @@ export interface TimingConfig {
   readonly attackRevealMs: number;
   readonly hitFeedbackMs: number;
   readonly roleSwapMs: number;
+  /**
+   * Online Versus: time between the schedule and READY, for a "you attack / you dodge" card so
+   * both players are set before the countdown. 0 elsewhere.
+   */
+  readonly roundIntroMs: number;
   readonly voidNoticeMs: number;
   readonly serverCommitDeadlineMs: number;
   /** Endless OFFBEAT: the pause between SET and T0 for this round; 0 otherwise. */
@@ -75,6 +80,7 @@ export const DEFAULT_TIMING = {
   attackRevealMs: -160,
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,
+  roundIntroMs: 0,
   voidNoticeMs: 1200,
   serverCommitDeadlineMs: 1500,
   offbeatPauseMs: 0,
@@ -83,6 +89,20 @@ export const DEFAULT_TIMING = {
   uniqueBannerMs: 2500,
   speedUpBannerMs: 1800,
   desyncBeatFraction: 0.55,
+} as const satisfies TimingConfig;
+
+/**
+ * Online Versus (1v1 Duel): a slower countdown and longer pauses between rounds, so both players
+ * know their role and are ready before LOOK (2026-11-29, by the project owner). The judge window,
+ * grace and drain are the same as everywhere else.
+ */
+export const VERSUS_TIMING = {
+  ...DEFAULT_TIMING,
+  beatMs: 900,
+  roundIntroMs: 2000,
+  resolveRevealMs: 1500,
+  hitFeedbackMs: 1800,
+  roleSwapMs: 1500,
 } as const satisfies TimingConfig;
 
 export const DEFAULT_RULES = {

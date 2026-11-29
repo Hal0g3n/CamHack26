@@ -1,6 +1,6 @@
 // The player's side of an online match. It relays the referee's messages and never resolves a
 // round itself.
-import { DEFAULT_TIMING, endMatch, type MatchOver, type MatchState, type Seat } from '../engine';
+import { VERSUS_TIMING, endMatch, type MatchOver, type MatchState, type Seat } from '../engine';
 import type { ClockSync } from '../net/clockSync';
 import type { RoomSocket } from '../net/socket';
 import type { HostEvent, MatchHost } from './MatchHost';
@@ -39,7 +39,7 @@ export function createRemoteMatchHost(socket: RoomSocket, clockSync: ClockSync):
           roundId: msg.roundId,
           t0Ms: msg.t0Server - clockSync.offsetMs(),
           attackerSeat: msg.attackerSeat,
-          timing: DEFAULT_TIMING,
+          timing: VERSUS_TIMING,
         });
         break;
       case 'round_result':
