@@ -199,24 +199,24 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | MC-19 | E0 | `[L, R]` | `SAFE`; `score 1`; `dodges 1` |
 | MC-20 | E0 | `[L, R]` with `{ unique: true }` | `SAFE`; `score 2`; `dodges 1` |
 | MC-21 | E0 | `[L, L]` with `{ unique: true }` | `HIT`; lives `[2,3]`; `score 0`; `dodges 0` |
-| MC-22 | E0, `resolvedRounds 4` | `[L, R]` | `score 1` (last round of batch 1) |
-| MC-23 | E0, `resolvedRounds 5` | `[L, R]` | `score 2` (batch 2) |
-| MC-24 | E0, `resolvedRounds 5` | `[L, R]` with `{ unique: true }` | `score 4` |
-| MC-25 | E0, `resolvedRounds 10`, `score 7` | `[L, R]` with `{ unique: true }` | `score 13` (adds 6) |
+| MC-22 | E0, `resolvedRounds 2` | `[L, R]` | `score 1` (last round of batch 1) |
+| MC-23 | E0, `resolvedRounds 3` | `[L, R]` | `score 2` (batch 2) |
+| MC-24 | E0, `resolvedRounds 3` | `[L, R]` with `{ unique: true }` | `score 4` |
+| MC-25 | E0, `resolvedRounds 10`, `score 7` | `[L, R]` with `{ unique: true }` | `score 15` (batch 4, adds 8) |
 
 ## 7. TM: `timingForRound` and `predictorWeight` (Endless ramp)
 
-`batch = floor(resolvedRounds / 5) + 1` sets `beatMs`; `step = floor(dodges / 5)` sets the predictor
+`batch = floor(resolvedRounds / 3) + 1` sets `beatMs`; `step = floor(dodges / 5)` sets the predictor
 weight. Compare weights with `toBeCloseTo` (floating point).
 
 | ID | Mode, `resolvedRounds` | batch | `beatMs` |
 |---|---|---|---|
 | TM-01 | Endless, 0 | 1 | 600 |
-| TM-02 | Endless, 4 | 1 | 600 |
-| TM-03 | Endless, 5 | 2 | 575 |
-| TM-04 | Endless, 25 | 6 | 475 |
-| TM-05 | Endless, 30 | 7 | 450 |
-| TM-06 | Endless, 500 | 101 | 450 |
+| TM-02 | Endless, 2 | 1 | 600 |
+| TM-03 | Endless, 3 | 2 | 575 |
+| TM-04 | Endless, 15 | 6 | 475 |
+| TM-05 | Endless, 18 | 7 | 450 |
+| TM-06 | Endless, 500 | 167 | 100 (technical floor) |
 | TM-07 | Versus, any | — | 600 (base unchanged) |
 
 | ID | `dodges` | step | Predictor weight |
@@ -243,12 +243,12 @@ batch, counting from 0. Every call to `rollUniqueRound` draws exactly two number
 
 | ID | Input | Expected |
 |---|---|---|
-| UR-01 | Endless, `resolvedRounds % 5 ≠ slot`, `K`, any RNG | `null` |
-| UR-02 | Endless, `resolvedRounds 7`, `slot 2`, kinds `[]` | `null` |
+| UR-01 | Endless, `resolvedRounds % 3 ≠ slot`, `K`, any RNG | `null` |
+| UR-02 | Endless, `resolvedRounds 8`, `slot 2`, kinds `[]` | `null` |
 | UR-03 | Versus, any | `null` |
-| UR-04 | Endless, `resolvedRounds 7`, `slot 2`, `K`, AI `UP`, 10 000 rolls | all fire; each kind about a third; no `MULTI-FINGER` `second` is `UP`, and the other three are about equal; every `OFFBEAT` pause is in `[500, 1100]` |
+| UR-04 | Endless, `resolvedRounds 8`, `slot 2`, `K`, AI `UP`, 10 000 rolls | all fire; each kind about a third; no `MULTI-FINGER` `second` is `UP`, and the other three are about equal; every `OFFBEAT` pause is in `[500, 1100]` |
 | UR-05 | After any call | the RNG has advanced by exactly 2 draws |
-| UR-07 | `uniqueSlot(seed, batch)` over many seeds and batches | always 1, 2, 3 or 4, each about a quarter; the same inputs give the same slot |
+| UR-07 | `uniqueSlot(seed, batch)` over many seeds and batches | always 1 or 2, each about a half; the same inputs give the same slot |
 | UR-06 | `beatAt` with `T0 10000`, `beatMs 600`, `offbeatPauseMs 800` | countdown starts 8000; "READY" 8000, "SET" 8600, `WAIT` 9200, "LOOK!" 10000 |
 | UR-08 | Only `LEFT` and `RIGHT` allowed: `K`, then kinds `[MULTI-FINGER]` | `K` never gives `MULTI-FINGER`; `[MULTI-FINGER]` gives `null` |
 | UR-09 | `resolveRound`, AI `UP`, `alsoPointed LEFT`, unique, first round; player `UP`, `LEFT`, `RIGHT`, then `NO_TURN` | `HIT`, `HIT`, `SAFE` (score 2), `HIT` |
@@ -262,9 +262,9 @@ batch, counting from 0. Every call to `rollUniqueRound` draws exactly two number
 | BR-03 | `resolveBattleRound`, seats 0 and 1, arrow `UP`, second `LEFT`; they turn `LEFT`, `RIGHT` | seat 0 loses a life; seat 1 does not |
 | BR-04 | As BR-03, but both turn `UP` and `LEFT` | `saved true`; nobody loses a life |
 | BR-05 | Arrow `LEFT`, allowed `[LEFT, RIGHT]`; seats turn `UP`, `RIGHT` | seat 0 caught (`UP` is not in play); seat 1 safe |
-| BR-06 | `createRoundPlanner` with `pickDirection`, rounds `resolvedRounds` 0, 1, … | one unique round per 5, never the 1st; `beatMs` as TM; `speedUp` only on the first round of a faster batch; `countInMs` = banners + `2·beatMs` + `offbeatPauseMs` |
+| BR-06 | `createRoundPlanner` with `pickDirection`, rounds `resolvedRounds` 0, 1, … | one unique round per 3, never the 1st; `beatMs` as TM; `speedUp` only on the first round of a faster batch; `countInMs` = banners + `2·beatMs` + `offbeatPauseMs` |
 | BR-07 | The same planner after `reset()` | the next round has `speedUp false` |
-| BR-08 | Referee: round N of a battle, default settings | `beatMs = max(600 − 25 · floor((N − 1) / 5), 450)`; `t0` is `maxOneWay + scheduleMarginMs + countInMs` ahead; the schedule carries the finger |
+| BR-08 | Referee: round N of a battle, default settings | `beatMs = max(600 − 25 · floor((N − 1) / 3), 100)`; `t0` is `maxOneWay + scheduleMarginMs + countInMs` ahead; the schedule carries the finger |
 | BR-09 | A guest sends `start`; the host sends `start` with `lives 2` or `directions 3` | no battle starts |
 
 ## 9. AI: prediction and choice

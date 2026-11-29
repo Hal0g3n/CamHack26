@@ -137,7 +137,7 @@ export function BattleLobbyScreen({
         </div>
         <p className="dl-muted">
           Everyone dodges the same finger. Keep this tab visible while you play. If everyone is caught in the same
-          round, nobody loses a life. Rounds come in batches of 5: it gets faster after each one, and special
+          round, nobody loses a life. Rounds come in batches of 3: it gets faster after each one, and special
           rounds can be switched on or off when the host starts.
         </p>
       </section>
