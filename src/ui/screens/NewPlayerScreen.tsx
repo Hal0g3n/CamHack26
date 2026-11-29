@@ -39,8 +39,7 @@ export function NewPlayerScreen({ onCreate, onBack }: { onCreate: (name: string)
             onChange={(e) => setName(e.target.value)}
           />
           <p className="dl-muted">
-            Next you&apos;ll take a face photo. It&apos;s what gets goofed up every time you get caught, and it never leaves this
-            device.
+            Next you&apos;ll take a face photo. It&apos;s what gets goofed up every time you get caught.
           </p>
           <div className="dl-btns">
             <button type="submit" className="dl-btn go" data-nav disabled={!ok}>

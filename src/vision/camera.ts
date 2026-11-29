@@ -1,4 +1,4 @@
-// One shared camera stream. Video never leaves the device.
+// One shared camera stream.
 
 export type CameraProblem =
   'insecure' | 'unsupported' | 'denied' | 'not-found' | 'in-use' | 'unknown';

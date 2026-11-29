@@ -1,4 +1,4 @@
-// The player's own camera, mirrored, as plain video. It never leaves the device.
+// The player's own camera, mirrored, as plain video.
 import { useEffect, useRef, useState } from 'react';
 import type { DirectionInputProvider, InputHealth } from '../../input/DirectionInputProvider';
 import { openCamera } from '../../vision/camera';
