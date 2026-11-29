@@ -123,7 +123,9 @@
 /* Home: logo, player chip, tiles */
 .dl-home { min-height: calc(100vh - 44px); min-height: calc(100dvh - 44px); display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: 32px; }
 .dl-hometop { display: flex; justify-content: flex-start; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin: 0 0 22px; text-align: left; }
-.dl-homelogo { margin: 0; color: var(--dl-ink); }
+/* The title sits in the window's top-left corner (the player chip is top-right); the row keeps its room. */
+.dl-homelogo { position: fixed; z-index: 10; top: 18px; left: max(18px, 2vw); margin: 0; color: var(--dl-ink); }
+.dl-hometop { min-height: clamp(130px, 17vh, 170px); }
 .dl-homelogo .words { display: block; font: 400 clamp(34px, 4.4vw, 56px)/0.9 var(--dl-display); text-shadow: 4px 4px 0 var(--dl-pop); transform: rotate(-4deg); transform-origin: left center; letter-spacing: 0.5px; }
 .dl-homelogo .line { display: block; white-space: nowrap; }
 .dl-homelogo .line + .line { margin-left: 0.45em; }
@@ -210,7 +212,8 @@
 @media (max-width: 700px) {
   .dl-home { min-height: 0; padding-top: 8px; }
   .dl-hometop { flex-direction: column; align-items: stretch; }
-  .dl-homelogo { text-align: center; }
+  .dl-homelogo { position: static; text-align: center; }
+  .dl-hometop { min-height: 0; }
   .dl-homelogo .words { font-size: clamp(30px, 10vw, 42px); transform-origin: center; }
   .dl-homelogo .line + .line { margin-left: 0; }
   .dl-homelogo small { font-size: 14px; }
