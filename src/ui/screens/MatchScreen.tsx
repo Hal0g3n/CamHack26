@@ -261,6 +261,17 @@ const CAUGHT_FACE_AFTER_ONSET_MS = 100;
 const CAUGHT_FACE_FREEZE_MS = 250;
 /** A frame and the eye points must be this close in time to be lined up together. */
 const FACE_MATCH_MS = 80;
+/**
+ * The replay runs from a little before "LOOK!" to well after the turn starts, so the whole turn is
+ * in it. The result arrives before the turn has finished, so the clip is cut only once its end
+ * has been recorded.
+ */
+const REPLAY_FROM_MS = -450;
+const REPLAY_AFTER_ONSET_MS = 750;
+const REPLAY_FREEZE_MS = 1000;
+/** The replay plays at this speed (the "x0.4" caption), but never longer than the cap. */
+const REPLAY_SPEED = 0.4;
+const REPLAY_MAX_MS = 3600;
 /** Eye positions kept for lining up the caught frame. */
 const FACE_HISTORY_MS = 2000;
 
@@ -351,7 +362,8 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
         }
         return img;
       });
-      const frames = killcam ? killcam.clip(t0 - 800, t0 + 500) : [];
+      const onset = you?.kind === 'DIRECTION' ? Math.max(0, you.onsetMs) : null;
+      const replayTo = t0 + (onset !== null ? onset + REPLAY_AFTER_ONSET_MS : REPLAY_FREEZE_MS);
       const youLabel =
         you?.kind === 'DIRECTION'
           ? `${you.direction} — IN SYNC!`
@@ -360,18 +372,25 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
             : 'FROZE';
       void (async () => {
         // Let the pointing hand be seen first: the flash covers the arena.
-        await new Promise((res) => setTimeout(res, DEFAULT_TIMING.resolveRevealMs));
+        await new Promise((res) =>
+          setTimeout(res, Math.max(DEFAULT_TIMING.resolveRevealMs, replayTo + 40 - performance.now())),
+        );
         if (!live) return;
-        if (frames.length >= 6) {
+        const frames = killcam ? killcam.clip(t0 + REPLAY_FROM_MS, replayTo) : [];
+        const replayed = frames.length >= 6;
+        if (replayed) {
           killcam?.pause(true);
           setFlash({ caption: words.hint, replay: true, img: null, details });
           await new Promise((res) => requestAnimationFrame(res));
           const canvas = canvasRef.current;
-          if (canvas && live) await playReplay(canvas, frames, t0, { finger: ai ?? '?', you: youLabel });
+          if (canvas && live) {
+            const spanMs = frames[frames.length - 1]!.t - frames[0]!.t;
+            await playReplay(canvas, frames, t0, { finger: ai ?? '?', you: youLabel }, Math.min(REPLAY_MAX_MS, spanMs / REPLAY_SPEED));
+          }
           killcam?.pause(false);
         }
         const img = await goofy;
-        if (live) setFlash((f) => (f || frames.length < 6 ? { caption: words.hint, replay: false, img, details } : f));
+        if (live) setFlash((f) => (f || !replayed ? { caption: words.hint, replay: false, img, details } : f));
       })();
     });
     return () => {

@@ -1,8 +1,8 @@
-// Instant replay: keeps the last ~1.6 s of webcam frames and plays the catch back in slow motion.
+// Instant replay: keeps the last ~2 s of webcam frames and plays the catch back in slow motion.
 // Frames stay in memory on this device and are dropped when the match screen closes.
 import { noooSound } from './blip';
 
-const N = 50;
+const N = 64;
 const W = 480;
 const H = 360;
 
