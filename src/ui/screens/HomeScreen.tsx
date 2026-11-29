@@ -105,7 +105,6 @@ function Logo() {
         <span className="line">C{EYE_A}UGHT</span>
         <span className="line">L{EYE_A}CKING!</span>
       </span>
-      <small>Turn your head. Don&apos;t get caught.</small>
     </h1>
   );
 }
