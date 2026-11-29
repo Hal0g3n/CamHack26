@@ -251,8 +251,16 @@ interface Flash {
   details: ShameDetails | null;
 }
 
-/** How long after "LOOK!" the caught face is taken: mid-turn, when it shows most. */
-const CAUGHT_FACE_AFTER_MS = 300;
+/**
+ * The caught face is taken from a short span around the catch: from just before "LOOK!" to just
+ * after the turn starts (by the onset; a freeze uses a fixed span). Within it, the frame where the
+ * face is most front-on wins, so it is never the back of a turned head.
+ */
+const CAUGHT_FACE_FROM_MS = -250;
+const CAUGHT_FACE_AFTER_ONSET_MS = 100;
+const CAUGHT_FACE_FREEZE_MS = 250;
+/** A frame and the eye points must be this close in time to be lined up together. */
+const FACE_MATCH_MS = 80;
 /** Eye positions kept for lining up the caught frame. */
 const FACE_HISTORY_MS = 2000;
 
@@ -303,15 +311,26 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
         faces.push({ t: f.tMs, face: { eyeA: { ...f.face.eyeA }, eyeB: { ...f.face.eyeB } } });
         while (faces.length && faces[0]!.t < f.tMs - FACE_HISTORY_MS) faces.shift();
       }) ?? (() => {});
-    /** The real camera frame from just after "LOOK!", lined up; else the profile photo. */
-    const caughtBase = (t0: number): { base: string; real: boolean } => {
+    /** The real camera frame of the catch, lined up; else the profile photo. */
+    const caughtBase = (t0: number, onsetMs: number | null): { base: string; real: boolean } => {
       const photo = currentProfile(useProfileStore.getState())?.photo ?? '';
-      const frame = killcam?.frameAt(t0 + CAUGHT_FACE_AFTER_MS);
-      if (!frame || !faces.length) return { base: photo, real: false };
-      let near = faces[0]!;
-      for (const f of faces) if (Math.abs(f.t - frame.t) < Math.abs(near.t - frame.t)) near = f;
-      if (Math.abs(near.t - frame.t) > 150) return { base: photo, real: false };
-      const aligned = alignCaughtFrame(frame.canvas, near.face);
+      if (!killcam || !faces.length) return { base: photo, real: false };
+      const to = t0 + (onsetMs !== null ? Math.max(0, onsetMs) + CAUGHT_FACE_AFTER_ONSET_MS : CAUGHT_FACE_FREEZE_MS);
+      // Each frame with eye points close in time, scored by eye spacing (wider = more front-on).
+      const scored = killcam
+        .clip(t0 + CAUGHT_FACE_FROM_MS, to)
+        .map((frame) => {
+          let near = faces[0]!;
+          for (const f of faces) if (Math.abs(f.t - frame.t) < Math.abs(near.t - frame.t)) near = f;
+          const spacing = Math.hypot(near.face.eyeA.x - near.face.eyeB.x, near.face.eyeA.y - near.face.eyeB.y);
+          return { frame, face: near.face, spacing, ok: Math.abs(near.t - frame.t) <= FACE_MATCH_MS };
+        })
+        .filter((s) => s.ok);
+      if (!scored.length) return { base: photo, real: false };
+      // The latest frame that is nearly as front-on as the best one: closest to the catch.
+      const best = Math.max(...scored.map((s) => s.spacing));
+      const pick = [...scored].reverse().find((s) => s.spacing >= best * 0.92)!;
+      const aligned = alignCaughtFrame(pick.frame.canvas, pick.face);
       return aligned ? { base: aligned, real: true } : { base: photo, real: false };
     };
     let t0 = 0;
@@ -324,7 +343,7 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
       const ai = aiDirection(r.readings[1]);
       const words = resultWords(you, ai, r.outcome, s.unique !== null);
       const details = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
-      const { base } = caughtBase(t0);
+      const { base } = caughtBase(t0, you?.kind === 'DIRECTION' ? you.onsetMs : null);
       const goofy = makeGoofy(base, { faceOnly: true }).then((img) => {
         if (img) {
           const id = useProfileStore.getState().addShame(img, details);
