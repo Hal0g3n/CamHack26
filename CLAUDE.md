@@ -87,8 +87,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   showing solo unchanged and a simulation of the real referee and client with bot players. Not run in
   a browser, over PeerJS, with a camera or across devices.
 - 2026-11-29: a bigger "Faster!" banner (solo and battle royale): three full-screen "FASTER"s on
-  the new beat, with the READY, SET and LOOK! sounds, then a silent beat. Checked by typecheck,
-  lint and build; not yet checked in a browser or by ear.
+  the new beat, with the READY, SET and LOOK! sounds, then a silent beat. In a unique round that is
+  also a speed-up, they come before the unique-round card. Checked by typecheck, lint and build;
+  not yet checked in a browser or by ear.
 - 2026-11-29: the 1v1 Duel screen follows the owner's sketches (`reference images/`): your camera,
   the round, their **live video** side by side, arrows under each (theirs only at the result). Video
   is a PeerJS call (`net/socket.ts` `VideoChannel`), shown the whole round (owner's choice: a defender can see the attacker turn).

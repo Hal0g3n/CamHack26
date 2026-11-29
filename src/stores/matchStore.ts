@@ -42,8 +42,11 @@ export interface MatchView {
   unique: UniqueRound | null;
   /** Solo and battle royale: banners for the scheduled round, shown in the READY phase, before the countdown. */
   roundIntro: { unique: UniqueRound | null; speedUp: boolean } | null;
-  /** Solo and battle royale: how many "FASTER"s of the speed-up banner have been called. */
-  fasterCount: number;
+  /**
+   * Solo and battle royale: how many "FASTER"s have been called while the speed-up banner is up;
+   * null otherwise. A unique round's card waits until it is null.
+   */
+  fasterCount: number | null;
   /** Solo and battle royale: the settings of this run or battle. */
   solo: SoloOptions;
   /** `myRole` is the role in that round: `role` moves on at the role swap. */
@@ -82,7 +85,7 @@ const initial = (): MatchView => ({
   attackPreview: null,
   unique: null,
   roundIntro: null,
-  fasterCount: 0,
+  fasterCount: null,
   solo: DEFAULT_SOLO,
   lastResult: null,
   pauseReason: null,

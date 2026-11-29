@@ -166,8 +166,11 @@ function resultWords(
  */
 export function RoundAnnouncement({ scored = true }: { scored?: boolean }) {
   const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
+  const fasterCount = useMatchStore((s) => s.fasterCount);
   if (!intro) return null;
-  if (!intro.unique) return <FasterBanner />;
+  // A speed-up comes first; a unique round's card follows it.
+  if (fasterCount !== null) return <FasterBanner count={fasterCount} />;
+  if (!intro.unique) return null;
   const about = UNIQUE_TEXT[intro.unique.kind];
   return (
     <div className="dl-announce" role="status">
@@ -181,8 +184,7 @@ export function RoundAnnouncement({ scored = true }: { scored?: boolean }) {
 }
 
 /** One huge FASTER per beat, until they fill the screen. Screen readers hear it once. */
-function FasterBanner() {
-  const count = useMatchStore((s) => s.fasterCount);
+function FasterBanner({ count }: { count: number }) {
   return (
     <>
       <p className="sr-only" role="status">

@@ -282,7 +282,10 @@ change during a run. Timing for each round is fixed when it is scheduled. When a
 lower than the previous scheduled round's, a **"Faster!" banner** plays before "READY" (project
 owner, 2026-11-29). On each of three beats, at the new tempo, a huge "FASTER" appears, with the
 countdown's "READY", "SET" and "LOOK!" sounds in turn; each takes a third of the screen, so the
-third fills it. One silent beat follows, with all three still up, then the usual countdown.
+third fills it. One silent beat follows, with all three still up, then the usual countdown. In a
+unique round that is also a speed-up (project owner, 2026-11-29), the "FASTER" calls and their
+silent beat come first, then the unique-round card, then the countdown. `DESYNC` never delays the
+"FASTER" sounds.
 
 **Fairness invariant:** the AI fixes its direction when the round is **scheduled**, using only the
 seed, match state and **earlier** rounds. It never reads the current round's frames.
@@ -330,7 +333,8 @@ direction, which gave away a safe move) and added `MULTI-FINGER` on 2026-11-29.
   round is still unique when it is scheduled again, but it rolls its kind again.
 - **Announcement:** "Unique round!", the kind's name and its description, plus "Double points!",
   on a card above everything (also above the catch replay). It plays with a sting for
-  `uniqueBannerMs` (2500) after the round is scheduled and before "READY".
+  `uniqueBannerMs` (2500) after the round is scheduled and before "READY". In a speed-up round the
+  card and its sting wait for the "FASTER" banner to end (§6.1).
 - **Scoring:** a dodge scores double the batch's points (`unique.multiplier`, §6.1). A hit costs one
   life as usual.
 

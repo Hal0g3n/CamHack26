@@ -1,4 +1,4 @@
-import { fasterOffsetsMs, type TimingConfig } from '../engine';
+import type { TimingConfig } from '../engine';
 import { getAudioContext, getSfxOutput } from './audioContext';
 import { countdownClick, lookStab, windowCloseClick, type Sound } from './sfx';
 
@@ -29,20 +29,19 @@ export function createBeatScheduler(ctx: AudioContext) {
       t0Ms: number,
       timing: TimingConfig,
       delayMs = 0,
-      speedUp = false,
+      fasterCallsMs: readonly number[] = [],
     ): () => void {
       const out = ctx.createGain(); // one per round, so a round can be silenced
       out.connect(getSfxOutput());
-      const at = (offsetMs: number, play: (when: number) => void) => {
-        const when = toAudioTime(ctx, t0Ms + offsetMs + delayMs);
+      const at = (offsetMs: number, play: (when: number) => void, lateMs = delayMs) => {
+        const when = toAudioTime(ctx, t0Ms + offsetMs + lateMs);
         if (when >= ctx.currentTime - MAX_LATE_S) play(Math.max(when, ctx.currentTime));
       };
-      if (speedUp) {
-        fasterOffsetsMs(timing).forEach((offsetMs, i) => {
-          const sound = FASTER_SOUNDS[i % FASTER_SOUNDS.length]!;
-          at(offsetMs, (w) => sound(ctx, out, w));
-        });
-      }
+      // Never late: DESYNC delays only the countdown, which follows its card.
+      fasterCallsMs.forEach((offsetMs, i) => {
+        const sound = FASTER_SOUNDS[i % FASTER_SOUNDS.length]!;
+        at(offsetMs, (w) => sound(ctx, out, w), 0);
+      });
       // SET is followed by the OFFBEAT pause (0 in other rounds), then T0.
       const set = -timing.offbeatPauseMs - timing.beatMs;
       at(set - timing.beatMs, (w) => countdownClick(ctx, out, w, 'READY'));
@@ -60,8 +59,8 @@ export function scheduleRoundBeats(
   t0Ms: number,
   timing: TimingConfig,
   delayMs = 0,
-  speedUp = false,
+  fasterCallsMs: readonly number[] = [],
 ): () => void {
   shared ??= createBeatScheduler(getAudioContext());
-  return shared.scheduleRoundBeats(t0Ms, timing, delayMs, speedUp);
+  return shared.scheduleRoundBeats(t0Ms, timing, delayMs, fasterCallsMs);
 }

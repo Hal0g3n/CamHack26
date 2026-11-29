@@ -38,11 +38,15 @@ function soundFor({ phase, lastResult, pauseReason }: MatchView): Sound | undefi
   }
 }
 
+/** The intro whose unique-round card is up, if any. */
+const uniqueCard = ({ roundIntro, fasterCount }: MatchView) =>
+  roundIntro?.unique && fasterCount === null ? roundIntro : null;
+
 export function bindGameSounds(): () => void {
   return useMatchStore.subscribe((state, previous) => {
-    // The unique-round banner. The "FASTER" calls are beats, so `beatScheduler` plays them.
-    const intro = state.roundIntro;
-    if (intro?.unique && intro !== previous.roundIntro) playSound(uniqueSting);
+    // The unique-round card, which waits for any "FASTER" calls (`beatScheduler` plays those).
+    const card = uniqueCard(state);
+    if (card && card !== uniqueCard(previous)) playSound(uniqueSting);
     if (state.phase === previous.phase) return;
     const sound = soundFor(state);
     if (sound) playSound(sound);

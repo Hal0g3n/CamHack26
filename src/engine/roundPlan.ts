@@ -48,13 +48,21 @@ export const roundTiming = (
 export const speedUpMs = (timing: TimingConfig): number =>
   (timing.speedUpCalls + timing.speedUpRestBeats) * timing.beatMs;
 
-/** When each "FASTER" is called, relative to T0. The banner ends where READY starts. */
-export const fasterOffsetsMs = (timing: TimingConfig): number[] => {
+/**
+ * The "FASTER" banner's times, relative to T0: each call, and its end. It ends where READY starts,
+ * or in a unique round where that round's card takes over, which then lasts until READY.
+ */
+export const fasterBannerMs = (
+  timing: TimingConfig,
+  unique: boolean,
+): { callsMs: number[]; endMs: number } => {
   const readyMs = -timing.offbeatPauseMs - 2 * timing.beatMs;
-  return Array.from(
-    { length: timing.speedUpCalls },
-    (_, i) => readyMs - speedUpMs(timing) + i * timing.beatMs,
-  );
+  const endMs = readyMs - (unique ? timing.uniqueBannerMs : 0);
+  const startMs = endMs - speedUpMs(timing);
+  return {
+    callsMs: Array.from({ length: timing.speedUpCalls }, (_, i) => startMs + i * timing.beatMs),
+    endMs,
+  };
 };
 
 /** One planner per run or battle. */
