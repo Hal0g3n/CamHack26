@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   DEFAULT_TIMING,
   UNIQUE_KINDS,
@@ -39,6 +39,8 @@ function useEndlessRun(input: DirectionInputProvider) {
   const mustRecalibrate = useRef(false);
   const hostRef = useRef<MatchHost | null>(null);
   const controllerRef = useRef<ReturnType<typeof createRoundController> | null>(null);
+  /** Stable, so the catch effect does not restart on every render. */
+  const holdNextRound = useCallback((held: boolean) => controllerRef.current?.setHeld(held), []);
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -95,7 +97,7 @@ function useEndlessRun(input: DirectionInputProvider) {
   } = {
     host: hostRef,
     mustRecalibrate,
-    holdNextRound: (held) => controllerRef.current?.setHeld(held),
+    holdNextRound,
   };
   return run;
 }
@@ -306,8 +308,6 @@ function useCatchFlash(
   /** Holds the next round back while the replay plays, so the countdown cannot cut it off. */
   holdNextRound: (held: boolean) => void,
 ) {
-  const holdRef = useRef(holdNextRound);
-  holdRef.current = holdNextRound;
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Also read by the self view in a LAG round. */
@@ -391,8 +391,8 @@ function useCatchFlash(
       const words = resultWords(you, ai, r.outcome, s.unique !== null);
       const details = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
       const { base } = caughtBase(t0, you);
-      holdRef.current(true);
-      const release = () => setTimeout(() => live && holdRef.current(false), POSTER_HOLD_MS);
+      holdNextRound(true);
+      const release = () => setTimeout(() => live && holdNextRound(false), POSTER_HOLD_MS);
       const goofy = makeGoofy(base, { faceOnly: true }).then((img) => {
         if (img) {
           const id = useProfileStore.getState().addShame(img, details);
@@ -441,14 +441,14 @@ function useCatchFlash(
     });
     return () => {
       live = false;
-      holdRef.current(false);
+      holdNextRound(false);
       off();
       offFaces();
       killcam?.stop();
       killcamRef.current = null;
       video.srcObject = null;
     };
-  }, [needsCamera, tracker]);
+  }, [needsCamera, tracker, holdNextRound]);
   return { flash, canvasRef, killcamRef };
 }
 
