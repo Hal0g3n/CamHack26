@@ -17,11 +17,11 @@ export type HostEvent =
       t0Ms: number;
       attackerSeat: Seat;
       timing: TimingConfig;
-      /** Endless only: the AI's committed direction, shown from T0 + attackRevealMs. Never set online. */
+      /** Solo and battle royale: the finger, shown from T0 + attackRevealMs. Never set in 1v1 Duel. */
       attackPreview?: Direction;
-      /** Endless only: this round is a unique round (GAME_DESIGN §6.1.1). */
+      /** Solo and battle royale: this round is a unique round (GAME_DESIGN §6.1.1). */
       unique?: UniqueRound;
-      /** Endless only: the beat is faster than the last round's, so a "Faster!" banner plays first. */
+      /** Solo and battle royale: the beat is faster than the last round's, so a "Faster!" banner plays first. */
       speedUp?: boolean;
     }
   | {
@@ -31,6 +31,8 @@ export type HostEvent =
       outcome: RoundOutcome;
       state: MatchState;
       recalibrate: boolean;
+      /** Battle royale: caught, but everyone was, so it cost nothing. */
+      saved?: boolean;
     }
   | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' }
   | { type: 'RESUMED'; state: MatchState }

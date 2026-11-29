@@ -128,16 +128,28 @@ function resultWords(
   unique: boolean,
   points: number,
   second: Direction | null,
+  /** `scored` is false in battle royale, which has no points. */
+  { scored = true, saved = false }: { scored?: boolean; saved?: boolean } = {},
 ) {
+  if (saved)
+    return { text: 'Saved!', tone: 'safe', hint: 'Everyone got caught, so nobody loses a life.' };
   if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
   if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
   const fingers = ai ? [ai, ...(second ? [second] : [])] : [];
   const pointed = fingers.length ? `I pointed ${fingers.map(lower).join(' and ')}` : 'I pointed';
   if (outcome.kind === 'SAFE') {
     const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
-    const text = unique ? `Out of sync! Double! +${points}` : `Out of sync! +${points}`;
+    let text = 'Out of sync!';
+    if (scored) text = unique ? `Out of sync! Double! +${points}` : `Out of sync! +${points}`;
     return { text, tone: 'safe', hint: pointed + went };
   }
+  // Battle royale only: solo replays these rounds instead.
+  if (!you || you.kind === 'VOID')
+    return {
+      text: 'Lost you!',
+      tone: 'caught',
+      hint: you ? "Your face wasn't tracked. That counts as caught." : "Your turn didn't arrive. That counts as caught.",
+    };
   // Left / right only: the host judged an up or down turn as no turn.
   if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && !fingers.includes(you.direction))
     return { text: 'Caught!', tone: 'caught', hint: `You looked ${lower(you.direction)}. Only left and right count!` };
@@ -150,9 +162,9 @@ function resultWords(
 
 /**
  * Announces a unique round (or a faster beat) once it is scheduled, before its countdown starts.
- * It sits above the catch replay, so it is never hidden.
+ * It sits above the catch replay, so it is never hidden. Battle royale uses it too, unscored.
  */
-function RoundAnnouncement() {
+export function RoundAnnouncement({ scored = true }: { scored?: boolean }) {
   const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
   const beatMs = useMatchStore((s) => s.beatMs);
   if (!intro) return null;
@@ -164,7 +176,7 @@ function RoundAnnouncement() {
         {about && <p className="dl-announce-name">{about.name}</p>}
         <p className="dl-announce-about">
           {about
-            ? `${about.about} Double points!`
+            ? `${about.about}${scored ? ' Double points!' : ''}`
             : `The beat is now ${beatMs} ms.`}
         </p>
       </div>
@@ -174,9 +186,17 @@ function RoundAnnouncement() {
 
 /**
  * The 2D arena: sunburst, the cartoon hand and the chant, all read from the match store.
- * Battle royale uses it too; there the finger is the host referee's.
+ * Battle royale uses it too; there the finger is the host referee's, and there are no points.
  */
-export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
+export function Arena({
+  webcam,
+  onRecalibrate,
+  scored = true,
+}: {
+  webcam: boolean;
+  onRecalibrate: () => void;
+  scored?: boolean;
+}) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const facePrompt = useMatchStore((s) => s.facePrompt);
@@ -216,6 +236,7 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
         unique !== null,
         result.points,
         second,
+        { scored, saved: result.saved },
       )
     : null;
 

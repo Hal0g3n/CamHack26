@@ -200,6 +200,8 @@ the master gain so mute and volume apply, and fades out on the play screens (mat
   opens big to pin, save or tear down.
 - **Home:** Options is the small tile in the right-hand column's first row; the Hall of Shame tile (a
   small WANTED poster with the player's latest face) sits beside it.
+- **Battle royale play** uses the Endless arena, early finger and round announcements, with no
+  points text. The host's settings popup is the Solo menu's (`ui/screens/GameSettingsMenu.tsx`).
 - **Battle royale finale** (`ui/screens/BattleFinale.tsx`): when a battle ends, the lobby opens on a
   Wall of Shame: the winner, joke awards (Most predictable, Frozen solid, Perfectly in sync,
   Professional dodger) and one poster per caught player, made locally from the room's snapshots.

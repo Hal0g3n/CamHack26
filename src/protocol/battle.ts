@@ -1,13 +1,20 @@
 // Battle royale messages and their checks (docs/MULTIPLAYER.md §11). Rooms use their own PeerJS ID
 // prefix, so a battle code never reaches a Duel room. Parsing returns a result and never throws.
 import { z } from 'zod';
-import { DEFAULT_BATTLE, type Direction, type RoundReading } from '../engine';
+import {
+  DEFAULT_BATTLE,
+  SOLO_CHOICES,
+  type Direction,
+  type RoundReading,
+  type SoloOptions,
+  type UniqueRound,
+} from '../engine';
 import { DEFAULT_NET } from './config';
 
 // Zod otherwise probes for `eval`, which the Content Security Policy forbids.
 z.config({ jitless: true });
 
-export const BATTLE_BUILD = 'battle-2';
+export const BATTLE_BUILD = 'battle-3'; // 3: solo's rounds and settings
 export const BATTLE_PEER_PREFIX = `${DEFAULT_NET.peerIdPrefix}br-`;
 /** A face thumbnail is a small JPEG data URL (about 128 px). */
 export const THUMB_MAX_CHARS = 40_000;
@@ -27,6 +34,8 @@ export interface BattleRoomView {
   code: string;
   phase: 'LOBBY' | 'IN_MATCH' | 'MATCH_OVER';
   players: BattlePlayerView[];
+  /** The settings of the battle being played, or of the last one: the same choices as solo. */
+  options: SoloOptions;
   /** The last battle's winner, shown in the lobby. */
   winnerSeat: number | null;
 }
@@ -43,7 +52,7 @@ export type BattleClientBody =
   | { t: 'thumb'; thumb: string }
   | { t: 'ping'; id: number; c0: number }
   | { t: 'rtt_report'; rttMs: number }
-  | { t: 'start' } // host's own player only
+  | { t: 'start'; options: SoloOptions } // host's own player only
   | { t: 'ready'; battleId: string; roundId: number }
   | { t: 'round_commit'; battleId: string; roundId: number; reading: RoundReading }
   | { t: 'leave' };
@@ -54,13 +63,25 @@ export type BattleServerBody =
   | { t: 'thumb'; seat: number; thumb: string }
   | { t: 'pong'; id: number; c0: number; s: number }
   | { t: 'battle_start'; battleId: string; room: BattleRoomView }
-  | { t: 'round_schedule'; battleId: string; roundId: number; t0Server: number; beatMs: number }
+  | {
+      t: 'round_schedule';
+      battleId: string;
+      roundId: number;
+      t0Server: number;
+      beatMs: number;
+      /** The finger, sent ahead so every player sees it start before LOOK (owner's decision). */
+      arrow: Direction;
+      unique: UniqueRound | null;
+      /** A "Faster!" banner plays first. */
+      speedUp: boolean;
+    }
   | {
       t: 'round_result';
       battleId: string;
       roundId: number;
-      /** Revealed only once every commit is in or the deadline has passed. */
       arrow: Direction;
+      /** MULTI-FINGER's second finger. */
+      second: Direction | null;
       outcomes: BattleOutcomeView[];
       saved: boolean;
       room: BattleRoomView;
@@ -86,6 +107,23 @@ const thumb = z
   .max(THUMB_MAX_CHARS)
   .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/);
 
+/** One of the listed choices, as in the solo settings. */
+const oneOf = <T extends number>(choices: readonly T[]) =>
+  z.custom<T>((value) => choices.includes(value as T));
+const options = z.object({
+  lives: oneOf<number>(SOLO_CHOICES.lives),
+  speed: z.enum(['chill', 'normal', 'fast']),
+  directions: oneOf<2 | 4>(SOLO_CHOICES.directions),
+  unique: z.boolean(),
+});
+const maxLives = Math.max(...SOLO_CHOICES.lives);
+
+const uniqueRound = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('MULTI-FINGER'), second: direction }),
+  z.object({ kind: z.literal('OFFBEAT'), pauseMs: z.int().min(0).max(5000) }),
+  z.object({ kind: z.literal('DESYNC') }),
+]);
+
 const reading = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('DIRECTION'), direction, onsetMs: time }),
   z.object({ kind: z.literal('NEUTRAL'), reason: z.enum(['NO_TURN', 'FALSE_START']) }),
@@ -98,7 +136,7 @@ const reading = z.discriminatedUnion('kind', [
 const playerView = z.object({
   seat,
   name,
-  lives: z.int().min(0).max(DEFAULT_BATTLE.startingLives),
+  lives: z.int().min(0).max(maxLives),
   alive: z.boolean(),
   hasThumb: z.boolean(),
 });
@@ -107,6 +145,7 @@ const room = z.object({
   code: z.string().length(DEFAULT_NET.roomCodeLength),
   phase: z.enum(['LOBBY', 'IN_MATCH', 'MATCH_OVER']),
   players: z.array(playerView).max(DEFAULT_BATTLE.maxPlayers),
+  options,
   winnerSeat: seat.nullable(),
 });
 
@@ -115,7 +154,7 @@ const clientMsg = z.discriminatedUnion('t', [
   z.object({ v, t: z.literal('thumb'), thumb }),
   z.object({ v, t: z.literal('ping'), id: count, c0: time }),
   z.object({ v, t: z.literal('rtt_report'), rttMs: z.number().min(0) }),
-  z.object({ v, t: z.literal('start') }),
+  z.object({ v, t: z.literal('start'), options }),
   z.object({ v, t: z.literal('ready'), battleId: id, roundId: count }),
   z.object({ v, t: z.literal('round_commit'), battleId: id, roundId: count, reading }),
   z.object({ v, t: z.literal('leave') }),
@@ -134,6 +173,9 @@ const serverMsg = z.discriminatedUnion('t', [
     roundId: count,
     t0Server: time,
     beatMs: z.int().min(200).max(2000),
+    arrow: direction,
+    unique: uniqueRound.nullable(),
+    speedUp: z.boolean(),
   }),
   z.object({
     v,
@@ -141,6 +183,7 @@ const serverMsg = z.discriminatedUnion('t', [
     battleId: id,
     roundId: count,
     arrow: direction,
+    second: direction.nullable(),
     outcomes: z
       .array(z.object({ seat, reading: reading.nullable(), caught: z.boolean(), livesAfter: count }))
       .max(DEFAULT_BATTLE.maxPlayers),

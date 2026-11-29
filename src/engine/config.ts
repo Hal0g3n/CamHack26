@@ -14,7 +14,7 @@ export interface TimingConfig {
   readonly trackingGapMs: number;
   readonly minTrackedFrames: number;
   readonly resolveRevealMs: number;
-  /** Endless: the hand starts pointing at T0 + this. Negative: before LOOK. */
+  /** Solo and battle royale: the hand starts pointing at T0 + this. Negative: before LOOK. */
   readonly attackRevealMs: number;
   readonly hitFeedbackMs: number;
   readonly roleSwapMs: number;
@@ -76,7 +76,7 @@ export const DEFAULT_TIMING = {
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
-  // Minus the finger's 0.16 s extension (`dl-finger`, dontlook.css): fully out on LOOK. Unused online.
+  // Minus the finger's 0.16 s extension (`dl-finger`, dontlook.css): fully out on LOOK. Unused in 1v1 Duel.
   attackRevealMs: -160,
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,

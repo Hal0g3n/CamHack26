@@ -36,10 +36,10 @@ const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules:
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
     rules: [
       [`Up to ${DEFAULT_BATTLE.maxPlayers} players`, 'Each on their own computer, with their own camera.', 'crowd'],
-      ['Dodge the finger', 'On LOOK, look any way except where it points.', 'hand'],
+      ['Dodge the finger', 'On LOOK, look any way except where it points. Watch for special rounds!', 'hand'],
       ['Caught = −1 life', 'Looking where it points, freezing or leaving the frame all count.', 'heart'],
       ['All caught, all safe', 'If everyone is caught in the same round, nobody loses a life.', 'shield'],
-      [`Out after ${DEFAULT_BATTLE.startingLives}`, 'Lose every life and you are out, but you can keep watching.', 'out'],
+      ['Out of lives', 'The host picks how many. Lose them all and you are out, but you can keep watching.', 'out'],
       ['Last one standing', 'They win. The host can start a rematch.', 'crown'],
     ],
   },

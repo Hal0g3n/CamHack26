@@ -253,6 +253,20 @@ batch, counting from 0. Every call to `rollUniqueRound` draws exactly two number
 | UR-08 | Only `LEFT` and `RIGHT` allowed: `K`, then kinds `[MULTI-FINGER]` | `K` never gives `MULTI-FINGER`; `[MULTI-FINGER]` gives `null` |
 | UR-09 | `resolveRound`, AI `UP`, `alsoPointed LEFT`, unique, first round; player `UP`, `LEFT`, `RIGHT`, then `NO_TURN` | `HIT`, `HIT`, `SAFE` (score 2), `HIT` |
 
+## 8b. BR: shared catch rule, round planner and battle royale
+
+| ID | Input | Expected |
+|---|---|---|
+| BR-01 | `isCaught(reading, UP, LEFT)` for `UP`, `LEFT`, `RIGHT`, `NEUTRAL`, `VOID`, `null` | `true`, `true`, `false`, `true`, `true`, `true` |
+| BR-02 | `matchedFinger(reading, UP, LEFT)` for `UP`, `LEFT`, `NEUTRAL` | `UP`, `LEFT`, `UP` |
+| BR-03 | `resolveBattleRound`, seats 0 and 1, arrow `UP`, second `LEFT`; they turn `LEFT`, `RIGHT` | seat 0 loses a life; seat 1 does not |
+| BR-04 | As BR-03, but both turn `UP` and `LEFT` | `saved true`; nobody loses a life |
+| BR-05 | Arrow `LEFT`, allowed `[LEFT, RIGHT]`; seats turn `UP`, `RIGHT` | seat 0 caught (`UP` is not in play); seat 1 safe |
+| BR-06 | `createRoundPlanner` with `pickDirection`, rounds `resolvedRounds` 0, 1, … | one unique round per 5, never the 1st; `beatMs` as TM; `speedUp` only on the first round of a faster batch; `countInMs` = banners + `2·beatMs` + `offbeatPauseMs` |
+| BR-07 | The same planner after `reset()` | the next round has `speedUp false` |
+| BR-08 | Referee: round N of a battle, default settings | `beatMs = max(600 − 25 · floor((N − 1) / 5), 450)`; `t0` is `maxOneWay + scheduleMarginMs + countInMs` ahead; the schedule carries the finger |
+| BR-09 | A guest sends `start`; the host sends `start` with `lives 2` or `directions 3` | no battle starts |
+
 ## 9. AI: prediction and choice
 
 `L` = `LEFT`, `R` = `RIGHT`, `U` = `UP`, `D` = `DOWN`. Distributions are listed as UP, DOWN, LEFT, RIGHT.

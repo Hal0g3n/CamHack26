@@ -1,5 +1,6 @@
 // One battle royale room, from connecting to leaving. Like the Duel session, it lives outside React
 // and writes what the screens show to the battle store.
+import { matchedFinger, type SoloOptions } from '../engine';
 import { faceThumb } from '../face/thumb';
 import { createBattleSocket, type BattleSocket } from '../net/battleSocket';
 import { createClockSync, type ClockSync } from '../net/clockSync';
@@ -108,7 +109,13 @@ export function createBattleSession(options: BattleSessionOptions) {
       case 'round_result':
         store.setState((s) => ({
           room: msg.room,
-          lastResult: { roundId: msg.roundId, arrow: msg.arrow, outcomes: msg.outcomes, saved: msg.saved },
+          lastResult: {
+            roundId: msg.roundId,
+            arrow: msg.arrow,
+            second: msg.second,
+            outcomes: msg.outcomes,
+            saved: msg.saved,
+          },
           catches: [
             ...s.catches,
             ...msg.outcomes
@@ -116,7 +123,8 @@ export function createBattleSession(options: BattleSessionOptions) {
               .map((o) => ({
                 seat: o.seat,
                 roundId: msg.roundId,
-                arrow: msg.arrow,
+                // The finger this player matched, for their poster.
+                arrow: matchedFinger(o.reading, msg.arrow, msg.second),
                 reading: o.reading,
                 livesAfter: o.livesAfter,
                 saved: msg.saved,
@@ -204,7 +212,7 @@ export function createBattleSession(options: BattleSessionOptions) {
       return matchHost;
     },
     /** Host only: start a battle with everyone in the room. */
-    startBattle: () => socket?.send({ t: 'start' }),
+    startBattle: (chosen: SoloOptions) => socket?.send({ t: 'start', options: chosen }),
     leave() {
       if (!left) {
         socket?.send({ t: 'leave' });

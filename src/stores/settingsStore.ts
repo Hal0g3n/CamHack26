@@ -13,6 +13,8 @@ interface Settings {
   calibration: Thresholds | null;
   /** The Endless pre-game options, kept for the next run. */
   solo: SoloOptions;
+  /** The host's battle royale settings: the same choices as solo, saved separately. */
+  battle: SoloOptions;
 }
 
 interface SettingsStore extends Settings {
@@ -21,6 +23,7 @@ interface SettingsStore extends Settings {
   setReducedMotion(reducedMotion: boolean | null): void;
   setCalibration(calibration: Thresholds): void;
   setSolo(change: Partial<SoloOptions>): void;
+  setBattle(change: Partial<SoloOptions>): void;
   /** Saves `score` if it beats the best. Returns whether it did. */
   recordScore(score: number): boolean;
 }
@@ -32,6 +35,7 @@ const DEFAULTS: Settings = {
   bestScore: 0,
   calibration: null,
   solo: DEFAULT_SOLO,
+  battle: DEFAULT_SOLO,
 };
 const VERSION = 1;
 
@@ -79,6 +83,7 @@ function sanitise(stored: unknown): Settings {
         : DEFAULTS.bestScore,
     calibration: validThresholds(s.calibration),
     solo: validSolo(s.solo),
+    battle: validSolo(s.battle),
   };
 }
 
@@ -91,6 +96,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
       setCalibration: (calibration) => set({ calibration }),
       setSolo: (change) => set(({ solo }) => ({ solo: { ...solo, ...change } })),
+      setBattle: (change) => set(({ battle }) => ({ battle: { ...battle, ...change } })),
       recordScore(score) {
         if (score <= get().bestScore) return false;
         set({ bestScore: score });

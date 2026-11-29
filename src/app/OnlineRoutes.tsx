@@ -144,7 +144,7 @@ export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefine
     );
   }
   if (screen === 'battleLobby' && battle) {
-    return <BattleLobbyScreen onStart={() => battle?.startBattle()} onLeave={leaveRoom} />;
+    return <BattleLobbyScreen onStart={(options) => battle?.startBattle(options)} onLeave={leaveRoom} />;
   }
 
   if (screen === 'versus' && host && loaded) {

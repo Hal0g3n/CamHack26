@@ -288,16 +288,26 @@ reconnect), with its own messages so Versus is untouched.
   never reaches a Duel room and the reverse. Seat 0 is the host's own player over the loopback;
   guests take the lowest free seat up to 5. A seventh joiner gets `ROOM_FULL`. Someone who joins
   during a battle watches it and plays the next.
-- **Messages:** `src/protocol/battle.ts` (types and Zod schemas, build `battle-2`). Pings, pongs
+- **Messages:** `src/protocol/battle.ts` (types and Zod schemas, build `battle-3`). Pings, pongs
   and RTT reports are the same as Versus, so `createClockSync` serves both.
 - **Faces:** each player sends **one** JPEG thumbnail (about 128 px, at most 40,000 characters) of
   the same face snapshot Duel sends, after the notice on the setup screen. The referee relays it
   once to every other player. Goofy caught pictures are made on each device from those
   thumbnails. No live frames are ever sent.
+- **Settings:** the host's `start` carries the settings (`SoloOptions`; the schema accepts only the
+  listed choices). Only seat 0 may send it. The room view carries them as `options`, so every player
+  has them at `battle_start`, and so does someone who joins later.
 - **Round:** players send `ready` after holding neutral; the referee schedules when all players
-  still in are ready (or after `readyLimitMs`), with the finger already chosen. Players commit
-  their reading; the referee resolves when every player still in has committed, or at
-  `T0 + serverCommitDeadlineMs`, and only then sends the direction with every outcome.
+  still in are ready (or after `readyLimitMs`), planning the round as in Endless
+  ([GAME_DESIGN §6.4](GAME_DESIGN.md#64-battle-royale-online-added-2026-11-29-by-the-project-owner)).
+  `round_schedule` carries `t0Server`, `beatMs`, `arrow`, `unique` and `speedUp`; the client
+  rebuilds the timing with `roundTiming` and shows the finger from `T0 + attackRevealMs`. `T0` is
+  `maxOneWay + scheduleMarginMs` plus the round's banners, countdown and OFFBEAT pause ahead.
+  Players commit their reading; the referee resolves when every player still in has committed, or
+  at `T0 + serverCommitDeadlineMs`, and sends `round_result` with `arrow`, `second` (MULTI-FINGER)
+  and every outcome. No player's reading is sent before that.
+- **Trust:** unlike Versus, the finger is sent before the commits (owner's decision, 2026-11-29:
+  cheating is not a concern here).
 - **Code:** `match/battleReferee.ts` (referee), `match/BattleMatchHost.ts` (a player's view as a
   `MatchHost`, so the shared round controller drives it), `match/battleSession.ts`,
   `net/battleSocket.ts`, `stores/battleStore.ts`, `ui/screens/BattleLobbyScreen.tsx` and

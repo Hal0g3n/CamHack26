@@ -1,16 +1,27 @@
-import { DEFAULT_BATTLE } from '../../engine';
+import { useState } from 'react';
+import { DEFAULT_BATTLE, type SoloOptions } from '../../engine';
 import { useBattleStore } from '../../stores/battleStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
 import { RoomCode } from '../kit/RoomCode';
 import { rivalName } from '../describe';
 import { BattleFinale } from './BattleFinale';
+import { GameSettingsMenu } from './GameSettingsMenu';
 
 /** The battle royale room: the code to share, everyone's card, the last winner and Start. */
-export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; onLeave: () => void }) {
+export function BattleLobbyScreen({
+  onStart,
+  onLeave,
+}: {
+  onStart: (options: SoloOptions) => void;
+  onLeave: () => void;
+}) {
   const finale = useBattleStore((s) => s.finale);
   const closeFinale = () => useBattleStore.setState({ finale: null });
-  // Esc or B closes the Wall of Shame first, then leaves.
-  useConsoleNav(finale ? closeFinale : onLeave);
+  // The host's game settings popup, as in solo.
+  const [menuWanted, setMenuWanted] = useState(false);
+  const options = useSettingsStore((s) => s.battle);
+  const setOptions = useSettingsStore((s) => s.setBattle);
   const code = useBattleStore((s) => s.code);
   const room = useBattleStore((s) => s.room);
   const mySeat = useBattleStore((s) => s.mySeat);
@@ -18,6 +29,13 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
   const players = room?.players ?? [];
   const isHost = mySeat === 0;
   const enough = players.length >= DEFAULT_BATTLE.minPlayers;
+  // It closes by itself if too few players are left.
+  const menuOpen = menuWanted && isHost && enough;
+  // Esc or B closes the popup or the Wall of Shame first, then leaves.
+  let back = onLeave;
+  if (menuOpen) back = () => setMenuWanted(false);
+  else if (finale) back = closeFinale;
+  useConsoleNav(back);
   const nameOf = (seat: number, name: string) => (seat === mySeat ? 'You' : rivalName(name || `Player ${seat + 1}`));
   const winner = room?.winnerSeat === null || room?.winnerSeat === undefined ? null : players.find((p) => p.seat === room.winnerSeat);
 
@@ -30,6 +48,19 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
 
   return (
     <>
+    {menuOpen && (
+      <GameSettingsMenu
+        title="Battle royale"
+        options={options}
+        onChange={setOptions}
+        note="These settings apply to everyone in the battle."
+        onClose={() => setMenuWanted(false)}
+        onStart={() => {
+          setMenuWanted(false);
+          onStart(options);
+        }}
+      />
+    )}
     {finale && (
       <BattleFinale
         finale={finale}
@@ -38,13 +69,13 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
           isHost && enough
             ? () => {
                 closeFinale();
-                onStart();
+                setMenuWanted(true);
               }
             : undefined
         }
       />
     )}
-    <main className="dl-main" inert={finale !== null}>
+    <main className="dl-main" inert={finale !== null || menuOpen}>
       <section className="dl-card">
         <div className="dl-screenhead">
           <button type="button" className="dl-btn sm dl-back" data-nav onClick={onLeave}>
@@ -99,14 +130,15 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
         </p>
         <div className="dl-btns">
           {isHost && (
-            <button type="button" className="dl-btn go big" data-nav data-first disabled={!enough} onClick={onStart}>
+            <button type="button" className="dl-btn go big" data-nav data-first disabled={!enough} onClick={() => setMenuWanted(true)}>
               {winner ? 'Rematch' : 'Start battle'}
             </button>
           )}
         </div>
         <p className="dl-muted">
           Everyone dodges the same finger. Keep this tab visible while you play. If everyone is caught in the same
-          round, nobody loses a life.
+          round, nobody loses a life. Rounds come in batches of 5: it gets faster after each one, and special
+          rounds can be switched on or off when the host starts.
         </p>
       </section>
     </main>

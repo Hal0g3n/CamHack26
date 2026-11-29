@@ -119,7 +119,7 @@ reveal 1500, hit feedback 1800 and role swap 1500. The grace, window and drain a
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −150 to +800 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
-| `attackRevealMs` | −160 | Endless: the finger starts extending at `T0 − 160` and is fully out on "LOOK!" (project owner, 2026-11-29). Unused online |
+| `attackRevealMs` | −160 | Endless and battle royale: the finger starts extending at `T0 − 160` and is fully out on "LOOK!" (project owner, 2026-11-29). Unused in Versus |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
 | `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between "SET" and `T0` (§6.1.1) |
 | `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
@@ -304,8 +304,9 @@ playtests (Open Decisions).
 
 #### 6.1.1 Unique rounds
 
-Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
-Solo menu can turn them off (default on, §6.1.2).
+Twists from the MVP, decided by the project owner on 2026-11-29. They are in Endless and battle
+royale (§6.4), and the settings popup can turn them off (default on, §6.1.2). Battle royale has no
+points, so they score nothing extra there.
 
 The project owner removed `LAG` (a late self view, no real challenge) and `LIAR` (a spoken false
 direction, which gave away a safe move) and added `MULTI-FINGER` on 2026-11-29.
@@ -345,6 +346,9 @@ whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
 
 Only runs with every default set a best score (device and player). Other runs still count as played.
 
+The popup is one component (`ui/screens/GameSettingsMenu.tsx`) shared with battle royale (§6.4), so
+a new setting appears in both.
+
 ### 6.2 Online 1v1
 
 Two browsers join by room code. There is no local hotseat. Each player sees the **opponent's captured
@@ -368,21 +372,43 @@ Practice uses `beatMs` 600 and the usual window (§4). Offer a skip button.
 ### 6.4 Battle royale (online, added 2026-11-29 by the project owner)
 
 Up to **6** players, each on their own computer and camera, join one room by code. The host's
-browser referees, as in Versus, and picks the finger's direction: uniform over the four
-directions, one draw from the referee's seeded RNG, fixed when the round is scheduled and revealed
-only with the result.
+browser referees, as in Versus. Everyone dodges the same finger.
 
-- Everyone starts with **3 lives**. Every player still in dodges the same finger in each round.
-- **Caught** = turned the same way as the finger, froze (`NEUTRAL`, a false start included), lost
-  tracking (`VOID`), or sent no commit. Unlike Versus, a missing or untracked reading is **not** a
-  void here: it counts as caught (owner's decision).
+**One system with Endless (project owner, 2026-11-29).** Battle rounds are set up by the same code
+as Endless rounds (`createRoundPlanner`, `engine/roundPlan.ts`) and use the same catch rule
+(`isCaught`) and the same settings (`SoloOptions`), so a change to the core gameplay reaches both:
+
+- **Batches and tempo:** batches of `batchSize` (5) rounds, 25 ms faster after each, down to 450,
+  with the "Faster!" banner (§6.1). Every battle round resolves, so every round counts. This
+  replaced a 25 ms step every 2 rounds.
+- **Unique rounds:** one in each batch, never its first, with the same kinds, banner and sting
+  (§6.1.1). With `MULTI-FINGER`, matching either finger is caught.
+- **Finger lead-up:** the finger extends from `T0 − 160` (`attackRevealMs`). The referee picks it
+  uniformly over the directions in play (one draw), fixed when the round is scheduled, and **sends
+  it with the schedule** so every player sees it at the same moment. A modified client could read it
+  early; the owner accepts this.
+- **Settings:** when the host presses **Start battle** or **Rematch**, the same popup as "Play solo"
+  opens (§6.1.2): lives (1, 3, 5), starting speed, directions and unique rounds, with the same
+  defaults. Its Start button begins the battle, and the settings hold until it ends. Only the host
+  sees it. The host's choices are saved on their device, separately from their solo choices. In Left
+  / right, the finger points only left or right, an up or down turn is caught, and `MULTI-FINGER` is
+  never rolled.
+
+**Where battle royale differs:**
+
+- **No points.** There is no score, "+N" or "Double points!".
+- **Caught** = turned the same way as a finger, froze (`NEUTRAL`, a false start included), lost
+  tracking (`VOID`), or sent no commit. Unlike Endless and Versus, there is no false-start warning
+  and nothing is a void or a replay (owner's decision).
 - Each caught player loses a life; at 0 they are out and watch. **If every player still in is
   caught in the same round, nobody loses a life.**
-- Last one standing wins; the room goes back to its lobby, where the host can start a rematch.
-- A round starts once every player still in holds neutral, or after 8 s. The beat starts at
-  600 ms and drops by 25 ms every 2 rounds, down to 450 ms. No out-of-sync rounds online.
+- Last one standing wins; the room goes back to its lobby, where the host can start a rematch. Each
+  battle has new unique-round positions.
+- A round starts once every player still in holds neutral, or after 8 s. A player is not counted as
+  ready while the "who got caught" overlay is up on their screen, so it never hides the countdown.
 - A player who leaves or drops is out. If the host leaves, the room closes.
-- Numbers: `DEFAULT_BATTLE` (`engine/battle.ts`). Rules: `resolveBattleRound`.
+- Numbers: `DEFAULT_BATTLE` (`engine/battle.ts`) for the room; lives, tempo and unique rounds as in
+  Endless (`engine/config.ts`). Rules: `resolveBattleRound`.
 
 ## 7. Open Decisions
 
@@ -432,5 +458,7 @@ Do not change these without asking. They can look unusual, so they are listed on
 - Online play is peer-to-peer (PeerJS). The host's browser referees and is trusted.
 - Online, a dropped connection ends the match with no winner. There is no reconnect.
 - Void caps stay 3 consecutive and 8 total; the round cap stays 40.
+- 2026-11-29: battle royale shares Endless's round set-up, catch rule and settings popup (§6.4). It
+  has no points, keeps its strict "caught" rule, and sends the finger with the schedule.
 - Online: an optional display name; a Ready button in the lobby; the 30 s ready limit on every
   round; the room closes if either player leaves after a match; no round recap on Results.

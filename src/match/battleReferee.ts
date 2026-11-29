@@ -1,19 +1,25 @@
 // The battle royale referee. It runs in the host's browser and is the only code that resolves a
-// battle round (docs/MULTIPLAYER.md §11). The finger's direction is fixed when the round is
-// scheduled and is sent only with the result, after every commit or the deadline.
+// battle round (docs/MULTIPLAYER.md §11). Rounds are planned as in solo (`createRoundPlanner`).
+// The finger is fixed when the round is scheduled and sent with the schedule, so every player can
+// see it start before LOOK (owner's decision: cheating is not a concern).
 import {
   DEFAULT_BATTLE,
-  DEFAULT_TIMING,
+  DEFAULT_SOLO,
+  DIRECTIONS,
+  UNIQUE_KINDS,
   battleArrow,
-  battleBeatMs,
   createRng,
+  createRoundPlanner,
   knockOut,
   newBattle,
   battleOver,
   resolveBattleRound,
+  soloConfig,
   type BattlePlayerState,
   type Direction,
   type RoundReading,
+  type SoloOptions,
+  type TimingConfig,
 } from '../engine';
 import {
   BATTLE_BUILD,
@@ -45,7 +51,10 @@ interface Player {
 interface OpenRound {
   roundId: number;
   t0Ms: number;
+  timing: TimingConfig;
   arrow: Direction;
+  /** MULTI-FINGER's second finger. */
+  second: Direction | null;
   readings: Map<number, RoundReading>;
   done: Set<number>;
   cancelDeadline: () => void;
@@ -74,6 +83,10 @@ export function createBattleReferee({
   let round: OpenRound | null = null;
   let ready = new Set<number>();
   let winnerSeat: number | null = null;
+  // The host's settings for the battle, and the planner they set up.
+  let options: SoloOptions = DEFAULT_SOLO;
+  let allowed: readonly Direction[] = DIRECTIONS;
+  let planner = createRoundPlanner({ seed, kinds: [] });
   let cancelReadyLimit = () => {};
 
   const send = (conn: Connection, body: BattleServerBody) =>
@@ -86,6 +99,7 @@ export function createBattleReferee({
     code,
     phase,
     winnerSeat,
+    options,
     players: [...players.values()]
       .sort((a, b) => a.seat - b.seat)
       .map((p) => {
@@ -93,7 +107,7 @@ export function createBattleReferee({
         return {
           seat: p.seat,
           name: p.name,
-          lives: state?.lives ?? DEFAULT_BATTLE.startingLives,
+          lives: state?.lives ?? options.lives,
           // A player who joined during a battle watches it.
           alive: phase === 'LOBBY' ? true : (state?.alive ?? false),
           hasThumb: p.thumb !== null,
@@ -132,20 +146,32 @@ export function createBattleReferee({
     if (phase !== 'IN_MATCH' || round) return;
     cancelReadyLimit();
     roundNo += 1;
-    const beatMs = battleBeatMs(roundNo);
+    // Every battle round resolves, so each one counts towards its batch.
+    const plan = planner.next(roundNo - 1, () => battleArrow(rng, allowed));
     const [min, max] = DEFAULT_NET.maxOneWayClampMs;
     const maxRtt = Math.max(0, ...[...players.values()].map((p) => p.rttMs));
     const maxOneWay = Math.min(Math.max(maxRtt / 2, min), max);
-    const t0Ms = clock.now() + 2 * beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
+    const t0Ms = clock.now() + maxOneWay + DEFAULT_NET.scheduleMarginMs + plan.countInMs;
     round = {
       roundId: roundNo,
       t0Ms,
-      arrow: battleArrow(rng), // fixed now, without any of this round's input
+      timing: plan.timing,
+      arrow: plan.direction, // fixed now, without any of this round's input
+      second: plan.unique?.kind === 'MULTI-FINGER' ? plan.unique.second : null,
       readings: new Map(),
       done: new Set(),
-      cancelDeadline: scheduler.at(t0Ms + DEFAULT_TIMING.serverCommitDeadlineMs, () => resolve()),
+      cancelDeadline: scheduler.at(t0Ms + plan.timing.serverCommitDeadlineMs, () => resolve()),
     };
-    broadcast({ t: 'round_schedule', battleId, roundId: roundNo, t0Server: t0Ms, beatMs });
+    broadcast({
+      t: 'round_schedule',
+      battleId,
+      roundId: roundNo,
+      t0Server: t0Ms,
+      beatMs: plan.timing.beatMs,
+      arrow: plan.direction,
+      unique: plan.unique,
+      speedUp: plan.speedUp,
+    });
   };
 
   /** Waits for every player still in to hold neutral, but not for ever. */
@@ -160,13 +186,14 @@ export function createBattleReferee({
     if (!open || phase !== 'IN_MATCH') return;
     round = null;
     open.cancelDeadline();
-    const result = resolveBattleRound(battle, open.arrow, open.readings);
+    const result = resolveBattleRound(battle, open.arrow, open.readings, open.second, allowed);
     battle = result.players;
     broadcast({
       t: 'round_result',
       battleId,
       roundId: open.roundId,
       arrow: open.arrow,
+      second: open.second,
       outcomes: result.outcomes,
       saved: result.saved,
       room: room(),
@@ -175,12 +202,23 @@ export function createBattleReferee({
     else awaitReady();
   };
 
-  const startBattle = () => {
+  const startBattle = (chosen: SoloOptions) => {
     if (phase !== 'LOBBY' || players.size < DEFAULT_BATTLE.minPlayers) return;
     stopTimers();
     battleCount += 1;
     battleId = `${code}-${battleCount}`;
-    battle = newBattle([...players.keys()]);
+    options = chosen;
+    const { rules, timing } = soloConfig(options);
+    allowed = options.directions === 2 ? (['LEFT', 'RIGHT'] as const) : DIRECTIONS;
+    battle = newBattle([...players.keys()], rules.startingLives);
+    // A new seed for each battle, so a rematch has new unique-round positions.
+    planner = createRoundPlanner({
+      seed: Math.floor(rng.next() * 2 ** 32),
+      rules,
+      timing,
+      allowed,
+      kinds: options.unique ? UNIQUE_KINDS : [],
+    });
     roundNo = 0;
     winnerSeat = null;
     phase = 'IN_MATCH';
@@ -231,11 +269,11 @@ export function createBattleReferee({
     reject(conn, 'BAD_MESSAGE', conn.invalid >= DEFAULT_NET.maxInvalidMessages);
   };
 
-  const plausible = (reading: RoundReading, t0Ms: number) => {
+  const plausible = (reading: RoundReading, { t0Ms, timing }: OpenRound) => {
     if (reading.kind === 'VOID') return true;
     if (clock.now() < t0Ms + DEFAULT_NET.commitEarlyMarginMs) return false;
     if (reading.kind !== 'DIRECTION') return true;
-    const { earlyGraceMs, windowMs } = DEFAULT_TIMING;
+    const { earlyGraceMs, windowMs } = timing;
     return reading.onsetMs >= -earlyGraceMs && reading.onsetMs <= windowMs;
   };
 
@@ -290,7 +328,7 @@ export function createBattleReferee({
         broadcastRoom();
         break;
       case 'start':
-        if (seat === 0) startBattle();
+        if (seat === 0) startBattle(msg.options);
         break;
       case 'ready':
         if (phase !== 'IN_MATCH' || round || msg.battleId !== battleId || msg.roundId !== roundNo + 1) break;
@@ -303,7 +341,7 @@ export function createBattleReferee({
         if (!aliveSeats().includes(seat)) break; // spectators do not play
         open.done.add(seat);
         // An implausible commit counts as missing, which is caught.
-        if (plausible(msg.reading, open.t0Ms)) open.readings.set(seat, msg.reading);
+        if (plausible(msg.reading, open)) open.readings.set(seat, msg.reading);
         if (aliveSeats().every((s) => open.done.has(s))) resolve();
         break;
       }

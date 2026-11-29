@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
-import { DEFAULT_BATTLE } from '../../engine';
+import { DEFAULT_SOLO } from '../../engine';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
@@ -15,7 +15,7 @@ import { EdgePulse } from '../hud/HudEffects';
 import { SelfView } from '../hud/SelfView';
 import { useDriftInReady } from '../useDriftInReady';
 import { useFocusOnMount } from '../useFocusOnMount';
-import { Arena, type RecalibrationProps } from './MatchScreen';
+import { Arena, RoundAnnouncement, type RecalibrationProps } from './MatchScreen';
 
 type Controller = ReturnType<typeof createRoundController>;
 
@@ -37,6 +37,9 @@ function useBattleRun(input: DirectionInputProvider, host: MatchHost) {
     });
     controller.start();
     controllerRef.current = controller;
+    // start() resets the match store; the arena reads the battle's settings from it.
+    const options = useBattleStore.getState().room?.options ?? DEFAULT_SOLO;
+    useMatchStore.setState({ solo: options, lives: [options.lives, options.lives] });
     void input.start();
     return () => {
       controller.stop();
@@ -55,14 +58,15 @@ function PlayerStrip() {
   const room = useBattleStore((s) => s.room);
   const thumbs = useBattleStore((s) => s.thumbs);
   const mySeat = useBattleStore((s) => s.mySeat);
+  const startingLives = room?.options.lives ?? DEFAULT_SOLO.lives;
   return (
     <div className="dl-bstrip">
       {room?.players.map((p) => (
         <div key={p.seat} className={p.alive ? '' : 'out'}>
           {thumbs[p.seat] ? <img src={thumbs[p.seat]} alt="" /> : <span className="ph" />}
           {nameOf(p.seat, mySeat, p.name)}
-          <span className="lives" role="img" aria-label={`${p.lives} of ${DEFAULT_BATTLE.startingLives} lives`}>
-            {Array.from({ length: DEFAULT_BATTLE.startingLives }, (_, i) => (
+          <span className="lives" role="img" aria-label={`${p.lives} of ${startingLives} lives`}>
+            {Array.from({ length: startingLives }, (_, i) => (
               <i key={i} className={i < p.lives ? '' : 'gone'} />
             ))}
           </span>
@@ -77,13 +81,17 @@ interface Shown {
   goofy: Record<number, string>;
 }
 
-/** After each round: who was caught, with their goofy faces, made here from their snapshots. */
-function CaughtOverlay() {
+/**
+ * After each round: who was caught, with their goofy faces, made here from their snapshots. The
+ * next round is held back while it is up, so it never hides the countdown or the early finger.
+ */
+function CaughtOverlay({ onShowing }: { onShowing: (showing: boolean) => void }) {
   const result = useBattleStore((s) => s.lastResult);
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     if (!result) return;
     let live = true;
+    onShowing(true);
     const caught = result.outcomes.filter((o) => o.caught);
     const { thumbs } = useBattleStore.getState();
     void Promise.all(
@@ -91,16 +99,24 @@ function CaughtOverlay() {
     ).then((pairs) => {
       if (live) setShown({ result, goofy: Object.fromEntries(pairs.filter(([, img]) => img)) });
     });
-    const id = window.setTimeout(() => setShown(null), caught.length || result.saved ? SHOW_CAUGHT_MS : SHOW_SAFE_MS);
+    const id = window.setTimeout(
+      () => {
+        live = false; // faces that are still being made must not reopen it
+        setShown(null);
+        onShowing(false);
+      },
+      caught.length || result.saved ? SHOW_CAUGHT_MS : SHOW_SAFE_MS,
+    );
     return () => {
       live = false;
       window.clearTimeout(id);
+      onShowing(false);
     };
-  }, [result]);
+  }, [result, onShowing]);
   const room = useBattleStore((s) => s.room);
   const mySeat = useBattleStore((s) => s.mySeat);
   if (!shown) return null;
-  const { outcomes, saved, arrow } = shown.result;
+  const { outcomes, saved, arrow, second } = shown.result;
   const caught = outcomes.filter((o) => o.caught);
   const knocked = saved ? 0 : caught.filter((o) => o.livesAfter === 0).length;
   const name = (seat: number) => nameOf(seat, mySeat, room?.players.find((p) => p.seat === seat)?.name ?? '');
@@ -126,7 +142,11 @@ function CaughtOverlay() {
             </figure>
           ))}
         </div>
-        <p style={{ fontWeight: 900 }}>The finger pointed {arrow.toLowerCase()}.</p>
+        <p style={{ fontWeight: 900 }}>
+          {second
+            ? `The fingers pointed ${arrow.toLowerCase()} and ${second.toLowerCase()}.`
+            : `The finger pointed ${arrow.toLowerCase()}.`}
+        </p>
       </div>
     </div>
   );
@@ -153,15 +173,14 @@ export function BattleScreen({
   const closed = useBattleStore((s) => s.closed);
   const [leaving, setLeaving] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
-  const openCalibration = () => {
-    controller.current?.setHeld(true);
-    setCalibrating(true);
-  };
+  // The next round waits while the calibration or the caught overlay is up.
+  const [caughtUp, setCaughtUp] = useState(false);
+  useEffect(() => {
+    controller.current?.setHeld(calibrating || caughtUp);
+  }, [controller, calibrating, caughtUp]);
+  const openCalibration = () => setCalibrating(true);
   // Stable, as the calibration screen requires.
-  const [closeCalibration] = useState(() => () => {
-    controller.current?.setHeld(false);
-    setCalibrating(false);
-  });
+  const [closeCalibration] = useState(() => () => setCalibrating(false));
 
   return (
     <>
@@ -183,7 +202,7 @@ export function BattleScreen({
             </button>
           </div>
           <PlayerStrip />
-          <Arena webcam={recalibration !== undefined} onRecalibrate={openCalibration} />
+          <Arena webcam={recalibration !== undefined} onRecalibrate={openCalibration} scored={false} />
           {out && !closed && (
             <p className="dl-pill dl-spectate" role="status">
               You&apos;re out. Watching the rest…
@@ -195,7 +214,8 @@ export function BattleScreen({
           <div className="dl-selfview">
             <SelfView input={input} />
           </div>
-          <CaughtOverlay />
+          <CaughtOverlay onShowing={setCaughtUp} />
+          <RoundAnnouncement scored={false} />
         </div>
         <EdgePulse />
         {(leaving || closed) && (

@@ -1,3 +1,4 @@
+import { isCaught } from './catch';
 import { DEFAULT_RULES, dodgePoints, type RulesConfig } from './config';
 import type {
   Direction,
@@ -136,11 +137,7 @@ export function resolveRound(
   const defence = readings[defender];
   let kind: Exclude<RoundOutcome['kind'], 'VOID'>;
   if (attack?.kind !== 'DIRECTION') kind = 'FORFEIT';
-  else if (defence?.kind !== 'DIRECTION') kind = 'HIT';
-  else {
-    const caught = defence.direction === attack.direction || defence.direction === opts.alsoPointed;
-    kind = caught ? 'HIT' : 'SAFE';
-  }
+  else kind = isCaught(defence, attack.direction, opts.alsoPointed) ? 'HIT' : 'SAFE';
 
   const lifeLostSeat = kind === 'HIT' ? defender : null;
   const lives: SeatPair<number> = [...state.lives];

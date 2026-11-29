@@ -5,6 +5,8 @@ import type { BattleOutcomeView, BattleRoomView } from '../protocol/battle';
 export interface BattleResultView {
   roundId: number;
   arrow: Direction;
+  /** MULTI-FINGER's second finger. */
+  second: Direction | null;
   outcomes: BattleOutcomeView[];
   saved: boolean;
 }

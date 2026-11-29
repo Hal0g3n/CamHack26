@@ -45,7 +45,7 @@ export function createRoundController(deps: RoundControllerDeps) {
     timing: TimingConfig;
     abort: AbortController;
     submitted: boolean;
-    /** Endless: the AI's direction, written to the store from T0 + attackRevealMs. */
+    /** Solo and battle royale: the finger, written to the store from T0 + attackRevealMs. */
     attackPreview: Direction | null;
   } | null = null;
   /** Timers and sounds of the current step; all are cancelled together. */
@@ -209,6 +209,7 @@ export function createRoundController(deps: RoundControllerDeps) {
         outcome,
         myRole,
         points: state.score - store.getState().score,
+        saved: event.saved ?? false,
       },
       roundScheduled: false,
       phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',

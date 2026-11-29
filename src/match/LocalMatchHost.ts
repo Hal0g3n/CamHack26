@@ -2,7 +2,7 @@ import {
   DEFAULT_SOLO,
   DIRECTIONS,
   aiChoose,
-  batchNumber,
+  createRoundPlanner,
   soloConfig,
   type SoloOptions,
   appendDodge,
@@ -11,9 +11,6 @@ import {
   endMatch,
   resolveRound,
   resumeAfterRecalibration,
-  rollUniqueRound,
-  timingForRound,
-  uniqueSlot,
   type Direction,
   type RoundReading,
   type SeatPair,
@@ -24,9 +21,6 @@ import type { Clock } from './clock';
 import type { HostEvent, MatchHost } from './MatchHost';
 
 const LEFT_RIGHT: readonly Direction[] = ['LEFT', 'RIGHT'];
-
-/** A separate stream for unique rounds, so the AI's draws stay as in TEST_VECTORS. */
-const UNIQUE_STREAM = 0x9e3779b9;
 
 /**
  * Endless: plays the server's role with the same engine and timeline. `options` are the pre-game
@@ -45,16 +39,19 @@ export function createLocalMatchHost({
   uniqueKinds?: readonly UniqueKind[];
 }): MatchHost {
   const rng = createRng(seed);
-  const uniqueRng = createRng((seed ^ UNIQUE_STREAM) >>> 0);
   const { rules, timing: baseTiming } = soloConfig(options);
   const allowed = options.directions === 2 ? LEFT_RIGHT : DIRECTIONS;
-  const kinds = options.unique ? uniqueKinds : [];
+  const planner = createRoundPlanner({
+    seed,
+    rules,
+    timing: baseTiming,
+    allowed,
+    kinds: options.unique ? uniqueKinds : [],
+  });
   const listeners = new Set<(e: HostEvent) => void>();
   let state = createMatch('ENDLESS', 1, rules);
   let history: Direction[] = [];
   let open: { roundId: number; aiReading: RoundReading; unique: UniqueRound | null } | null = null;
-  /** The beat of the last scheduled round, for the "Faster!" banner. */
-  let lastBeatMs: number | null = null;
   let paused: 'USER' | 'RECALIBRATE' | null = null;
 
   const emit = (event: HostEvent) => {
@@ -69,37 +66,16 @@ export function createLocalMatchHost({
     },
     markReady(roundId) {
       if (state.over || paused || open || roundId !== state.roundId) return;
-      const ramped = timingForRound(baseTiming, state, rules);
-      // The AI commits first, before the round is announced; the unique round never changes it.
-      const direction = aiChoose(history, state.dodges, rng, rules, allowed);
-      const aiReading: RoundReading = { kind: 'DIRECTION', direction, onsetMs: 0 };
-      const slot = uniqueSlot(seed, batchNumber(state.resolvedRounds, rules), rules);
-      const unique = rollUniqueRound(
-        state,
-        kinds,
-        direction,
-        uniqueRng,
-        slot,
-        rules,
-        ramped,
-        allowed,
+      // The AI commits first, before the round is announced.
+      const { direction, unique, timing, speedUp, countInMs } = planner.next(
+        state.resolvedRounds,
+        () => aiChoose(history, state.dodges, rng, rules, allowed),
       );
-      const timing =
-        unique?.kind === 'OFFBEAT' ? { ...ramped, offbeatPauseMs: unique.pauseMs } : ramped;
-      const speedUp = lastBeatMs !== null && timing.beatMs < lastBeatMs;
-      lastBeatMs = timing.beatMs;
-      open = { roundId, aiReading, unique };
-      const bannerMs =
-        (unique ? timing.uniqueBannerMs : 0) + (speedUp ? timing.speedUpBannerMs : 0);
+      open = { roundId, aiReading: { kind: 'DIRECTION', direction, onsetMs: 0 }, unique };
       emit({
         type: 'ROUND_SCHEDULED',
         roundId,
-        t0Ms:
-          clock.now() +
-          timing.localScheduleLeadMs +
-          bannerMs +
-          2 * timing.beatMs +
-          timing.offbeatPauseMs,
+        t0Ms: clock.now() + timing.localScheduleLeadMs + countInMs,
         attackerSeat: state.attackerSeat,
         timing,
         attackPreview: direction,
@@ -145,7 +121,7 @@ export function createLocalMatchHost({
       if (!state.over) return;
       state = createMatch('ENDLESS', 1, rules);
       history = [];
-      lastBeatMs = null;
+      planner.reset();
       open = null;
       paused = null;
       emit({ type: 'RESUMED', state });

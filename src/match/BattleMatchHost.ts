@@ -1,15 +1,17 @@
 // A battle royale player's view of the battle as a `MatchHost`, so the shared round controller,
 // input and beats drive it. It only relays: the host's referee resolves every round. From this
-// player's side it looks like Endless: seat 0 is "me" and seat 1 is the finger.
+// player's side it looks like Endless: seat 0 is "me" and seat 1 is the finger. There are no points.
 import {
-  DEFAULT_BATTLE,
   DEFAULT_RULES,
   DEFAULT_TIMING,
   createMatch,
   endMatch,
+  roundTiming,
+  soloConfig,
   type MatchOver,
   type MatchState,
   type RoundReading,
+  type TimingConfig,
 } from '../engine';
 import type { ClockSync } from '../net/clockSync';
 import type { BattleSocket } from '../net/battleSocket';
@@ -20,6 +22,7 @@ export function createBattleMatchHost(socket: BattleSocket, clockSync: ClockSync
   let mySeat = 0; // the room seat; the match view always uses seat 0
   let battleId = '';
   let state: MatchState | null = null;
+  let baseTiming: TimingConfig = DEFAULT_TIMING;
 
   const emit = (event: HostEvent) => {
     for (const cb of [...listeners]) cb(event);
@@ -39,7 +42,9 @@ export function createBattleMatchHost(socket: BattleSocket, clockSync: ClockSync
       case 'battle_start': {
         battleId = msg.battleId;
         const me = msg.room.players.find((p) => p.seat === mySeat);
-        state = createMatch('ENDLESS', 1, { ...DEFAULT_RULES, startingLives: DEFAULT_BATTLE.startingLives });
+        state = createMatch('ENDLESS', 1, { ...DEFAULT_RULES, startingLives: msg.room.options.lives });
+        // The settings give the base timing; each round sends its beat.
+        baseTiming = soloConfig(msg.room.options).timing;
         // A player who joined mid-battle only watches.
         if (!me?.alive) state = endMatch(state, { winnerSeat: 1, reason: 'LIVES' });
         emit({ type: 'RESUMED', state });
@@ -53,7 +58,10 @@ export function createBattleMatchHost(socket: BattleSocket, clockSync: ClockSync
           roundId: msg.roundId,
           t0Ms: msg.t0Server - clockSync.offsetMs(),
           attackerSeat: 1,
-          timing: { ...DEFAULT_TIMING, beatMs: msg.beatMs },
+          timing: roundTiming(baseTiming, msg.beatMs, msg.unique),
+          attackPreview: msg.arrow,
+          ...(msg.unique && { unique: msg.unique }),
+          ...(msg.speedUp && { speedUp: msg.speedUp }),
         });
         break;
       case 'round_result': {
@@ -66,7 +74,6 @@ export function createBattleMatchHost(socket: BattleSocket, clockSync: ClockSync
           roundId: msg.roundId + 1,
           lives: [mine.livesAfter, state.lives[1]],
           resolvedRounds: state.resolvedRounds + 1,
-          score: state.score + (mine.caught ? 0 : 1),
           over: mine.livesAfter <= 0 ? { winnerSeat: 1, reason: 'LIVES' } : null,
         };
         state = next;
@@ -78,6 +85,7 @@ export function createBattleMatchHost(socket: BattleSocket, clockSync: ClockSync
           outcome: { kind: lost ? 'HIT' : 'SAFE', lifeLostSeat: lost ? 0 : null },
           state: next,
           recalibrate: false,
+          saved: mine.caught && !lost,
         });
         break;
       }

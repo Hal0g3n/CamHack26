@@ -36,13 +36,13 @@ export interface MatchView {
   voidConsecutive: SeatPair<number>;
   voidTotal: SeatPair<number>;
   ownReading: RoundReading | null;
-  /** Endless only: the AI's direction, set from T0 + `attackRevealMs` until the next round. */
+  /** Solo and battle royale: the finger, set from T0 + `attackRevealMs` until the next round. */
   attackPreview: Direction | null;
-  /** Endless only: the scheduled round is a unique round; kept until the next round is ready. */
+  /** Solo and battle royale: the scheduled round is a unique round; kept until the next round is ready. */
   unique: UniqueRound | null;
-  /** Endless only: banners for the scheduled round, shown in the READY phase, before the countdown. */
+  /** Solo and battle royale: banners for the scheduled round, shown in the READY phase, before the countdown. */
   roundIntro: { unique: UniqueRound | null; speedUp: boolean } | null;
-  /** Endless only: the pre-game options of this run. */
+  /** Solo and battle royale: the settings of this run or battle. */
   solo: SoloOptions;
   /** `myRole` is the role in that round: `role` moves on at the role swap. */
   lastResult: {
@@ -51,6 +51,8 @@ export interface MatchView {
     myRole: Role;
     /** Endless: what the round added to the score. */
     points: number;
+    /** Battle royale: caught, but saved because everyone was caught. */
+    saved: boolean;
   } | null;
   pauseReason: 'USER' | 'RECALIBRATE' | null;
   over: MatchOver | null;

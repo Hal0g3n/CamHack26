@@ -1,18 +1,14 @@
 // Battle royale (docs/GAME_DESIGN.md §6.4): every player dodges the same finger, picked by the
-// host's referee. Pure: no DOM, clock or Math.random.
-import { DEFAULT_TIMING } from './config';
+// host's referee. Rounds are set up by the same planner as solo (`roundPlan.ts`), with the same
+// settings (`SoloOptions`). Pure: no DOM, clock or Math.random.
+import { isCaught } from './catch';
 import type { Rng } from './rng';
 import { DIRECTIONS, type Direction, type RoundReading } from './types';
 
-/** Numbers for battle royale. */
+/** Numbers for battle royale only. Lives, tempo and batches are solo's (`config.ts`). */
 export interface BattleConfig {
   readonly maxPlayers: number;
   readonly minPlayers: number;
-  readonly startingLives: number;
-  /** The beat gets faster after every this many rounds. */
-  readonly speedUpEveryRounds: number;
-  readonly beatStepMs: number;
-  readonly beatMinMs: number;
   /** A round is scheduled once every player still in is ready, or after this long. */
   readonly readyLimitMs: number;
 }
@@ -20,10 +16,6 @@ export interface BattleConfig {
 export const DEFAULT_BATTLE = {
   maxPlayers: 6,
   minPlayers: 2,
-  startingLives: 3,
-  speedUpEveryRounds: 2,
-  beatStepMs: 25,
-  beatMinMs: 450,
   readyLimitMs: 8000,
 } as const satisfies BattleConfig;
 
@@ -51,37 +43,32 @@ export interface BattleResolution {
   over: { winnerSeat: BattleSeat | null } | null;
 }
 
-export const newBattle = (
-  seats: readonly BattleSeat[],
-  config: BattleConfig = DEFAULT_BATTLE,
-): BattlePlayerState[] => seats.map((seat) => ({ seat, lives: config.startingLives, alive: true }));
-
-/** The beat for a 1-based round number: faster every few rounds, down to the minimum. */
-export function battleBeatMs(round: number, config: BattleConfig = DEFAULT_BATTLE): number {
-  const step = Math.floor((round - 1) / config.speedUpEveryRounds);
-  return Math.max(DEFAULT_TIMING.beatMs - config.beatStepMs * step, config.beatMinMs);
-}
+export const newBattle = (seats: readonly BattleSeat[], lives: number): BattlePlayerState[] =>
+  seats.map((seat) => ({ seat, lives, alive: true }));
 
 /** The finger's direction. Uniform, one draw; fixed when the round is scheduled (fair AI). */
-export function battleArrow(rng: Rng): Direction {
+export function battleArrow(rng: Rng, allowed: readonly Direction[] = DIRECTIONS): Direction {
   const r = rng.next();
-  return DIRECTIONS[Math.min(DIRECTIONS.length - 1, Math.floor(r * DIRECTIONS.length))]!;
+  return allowed[Math.min(allowed.length - 1, Math.floor(r * allowed.length))]!;
 }
 
 /**
- * A player is caught unless they turned a different way. A freeze, a false start, a lost face and a
- * missing commit all count as caught (owner's decision, 2026-11-29). If every player still in is
- * caught, nobody loses a life.
+ * A player is caught unless they turned a different way (`isCaught`). A freeze, a false start, a
+ * lost face and a missing commit all count as caught (owner's decision, 2026-11-29), and so does a
+ * turn that is not in play (Left / right only). If every player still in is caught, nobody loses a
+ * life. `second` is MULTI-FINGER's second finger.
  */
 export function resolveBattleRound(
   players: readonly BattlePlayerState[],
   arrow: Direction,
   readings: ReadonlyMap<BattleSeat, RoundReading>,
+  second: Direction | null = null,
+  allowed: readonly Direction[] = DIRECTIONS,
 ): BattleResolution {
   const alive = players.filter((p) => p.alive);
   const caughtOf = (seat: BattleSeat) => {
-    const r = readings.get(seat);
-    return r?.kind !== 'DIRECTION' || r.direction === arrow;
+    const r = readings.get(seat) ?? null;
+    return isCaught(r, arrow, second) || (r?.kind === 'DIRECTION' && !allowed.includes(r.direction));
   };
   const caughtSeats = new Set(alive.filter((p) => caughtOf(p.seat)).map((p) => p.seat));
   const saved = alive.length > 1 && caughtSeats.size === alive.length;

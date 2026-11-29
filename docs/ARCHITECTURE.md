@@ -343,9 +343,11 @@ interface Scheduler { at(tMs: number, cb: () => void): () => void } // returns c
 // src/match/MatchHost.ts
 type HostEvent =
   | { type: 'ROUND_SCHEDULED'; roundId: number; t0Ms: number; attackerSeat: Seat; timing: TimingConfig;
-      attackPreview?: Direction }      // Endless only: the AI's committed direction; never set online
+      attackPreview?: Direction;       // Endless and battle royale: the finger; never set in Versus
+      unique?: UniqueRound; speedUp?: boolean }   // Endless and battle royale
   | { type: 'ROUND_RESULT'; roundId: number; readings: SeatPair<RoundReading | null>;
-      outcome: RoundOutcome; state: MatchState; recalibrate: boolean }
+      outcome: RoundOutcome; state: MatchState; recalibrate: boolean;
+      saved?: boolean }                // battle royale: caught, but everyone was
   | { type: 'PAUSED'; reason: 'USER' | 'RECALIBRATE' }
   | { type: 'RESUMED'; state: MatchState }
   // immediate: the match ended outside a round result, so no result phases play first
@@ -392,11 +394,12 @@ Examples: TEST_VECTORS §2 (RD).
 **`LocalMatchHost`** (Endless):
 
 - Creates the match with `createMatch('ENDLESS', 1)`, a seeded `Rng`, and an empty dodge history.
-- On `markReady(roundId)` for the current round: compute `timing = timingForRound(DEFAULT_TIMING,
-  state)`, then **commit the AI first**: `aiChoose(history, state.dodges, rng)` gives the AI's
-  `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
-  `t0Ms = clock.now() + localScheduleLeadMs + 2·timing.beatMs` and `attackPreview` set to the AI's
-  direction. The round controller keeps it and writes it to `matchStore.attackPreview` from
+- On `markReady(roundId)` for the current round: plan it with the shared round planner
+  (`createRoundPlanner`, also used by the battle royale referee). `planner.next(state.resolvedRounds,
+  pickDirection)` **commits the AI first** (`aiChoose(history, state.dodges, rng)` gives the AI's
+  `DIRECTION` reading, onset 0), then rolls the unique round and sets the timing. Only then emit
+  `ROUND_SCHEDULED` with `t0Ms = clock.now() + localScheduleLeadMs + countInMs` (banners, two beats
+  and any OFFBEAT pause) and `attackPreview` set to the AI's direction. The round controller keeps it and writes it to `matchStore.attackPreview` from
   T0 + `attackRevealMs` (negative: before "LOOK!"), when the hand starts to point.
 - On `submit(roundId, reading)` for the current round: `resolveRound(state, [reading, aiReading])`,
   update the history with `appendDodge`, emit `ROUND_RESULT`, then `PAUSED` (reason `RECALIBRATE`)
@@ -419,6 +422,9 @@ these.
 | `src/engine/match.ts` | `createMatch(mode, firstAttacker, rules?)`, `resolveRound(state, readings, rules?)`, `applyVoid(state, causes, rules?)`, `resumeAfterRecalibration(state)`, `endMatch(state, over)`, `roleOf(state, seat)` | 1 |
 | `src/engine/ai.ts` | `predictDodge(history)`, `aiChoose(history, dodges, rng, rules?)`, `appendDodge(history, outcome, playerReading)` | 1 |
 | `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `uniqueSlot(seed, batch, rules?)`, `rollUniqueRound(state, kinds, aiDirection, rng, slot, rules?, timing?, allowed?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
+| `src/engine/roundPlan.ts` | `createRoundPlanner({ seed, rules?, timing?, allowed?, kinds })` → `next(resolvedRounds, pickDirection)`, `reset()`; `RoundPlan`, `roundTiming(base, beatMs, unique)` | 2026-11-29 |
+| `src/engine/catch.ts` | `isCaught(reading, finger, second?)`, `matchedFinger(reading, finger, second?)` | 2026-11-29 |
+| `src/engine/battle.ts` | `BattleConfig`, `DEFAULT_BATTLE`, `newBattle(seats, lives)`, `battleArrow(rng, allowed?)`, `resolveBattleRound(players, arrow, readings, second?, allowed?)`, `battleOver`, `knockOut` | 2026-11-29 |
 | `src/engine/index.ts` | re-exports the above | 1 |
 | `src/match/clock.ts` | `Clock`, `Scheduler`, `performanceClock`, `timeoutScheduler` | 1 |
 | `src/match/phases.ts` | `Phase`, `phaseAt(now, t0Ms, timing)` | 1 |

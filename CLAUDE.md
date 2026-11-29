@@ -76,6 +76,11 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 
 - 2026-11-29: menu **background music** (`public/audio/music.mp3`, `audio/music.ts`), supplied by the
   owner. It loops on menus and fades out during play. Its licence is not confirmed. Not checked by ear.
+- 2026-11-29: battle royale uses Endless's core: a shared round planner (`engine/roundPlan.ts`) and
+  catch rule (`engine/catch.ts`), the early finger, unique rounds, batch tempo and the same settings
+  popup for the host; no points; protocol `battle-3`. Checked by typecheck, lint, build, a recording
+  showing solo unchanged and a simulation of the real referee and client with bot players. Not run in
+  a browser, over PeerJS, with a camera or across devices.
 
 ## Stack
 
@@ -211,10 +216,12 @@ docs/phases/   task cards
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
   round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker
   `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
-- **Battle royale (online, up to 6):** everyone dodges the host's finger; 3 lives; a freeze or lost
-  face counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
+- **Battle royale (online, up to 6):** everyone dodges the host's finger. Rounds are set up like
+  Endless (same planner, batches, tempo, unique rounds, early finger and settings popup, chosen by
+  the host at Start), with **no points**. The finger is sent with the schedule. A freeze or lost face
+  counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
 - Countdown "READY", "SET", then "LOOK!" at `T0`; onset −150 to +650 (both included); confirm by
-  +800, in every mode. The Endless finger extends from −160, fully out on "LOOK!". False start from `−beatMs`.
+  +800, in every mode. The Endless and battle royale finger extends from −160, fully out on "LOOK!". False start from `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 
 ## Docs index
