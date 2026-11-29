@@ -418,7 +418,7 @@ these.
 | `src/engine/judgeWindow.ts` | `judgeWindow(samples, window): RoundReading` | 1 |
 | `src/engine/match.ts` | `createMatch(mode, firstAttacker, rules?)`, `resolveRound(state, readings, rules?)`, `applyVoid(state, causes, rules?)`, `resumeAfterRecalibration(state)`, `endMatch(state, over)`, `roleOf(state, seat)` | 1 |
 | `src/engine/ai.ts` | `predictDodge(history)`, `aiChoose(history, dodges, rng, rules?)`, `appendDodge(history, outcome, playerReading)` | 1 |
-| `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `uniqueSlot(seed, batch, rules?)`, `rollUniqueRound(state, kinds, aiDirection, rng, slot, rules?, timing?, allowed?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
+| `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `uniqueCycle(resolvedRounds, rules?)`, `uniqueSlot(seed, cycle, rules?)`, `rollUniqueRound(state, kinds, aiDirection, rng, slot, rules?, timing?, allowed?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
 | `src/engine/index.ts` | re-exports the above | 1 |
 | `src/match/clock.ts` | `Clock`, `Scheduler`, `performanceClock`, `timeoutScheduler` | 1 |
 | `src/match/phases.ts` | `Phase`, `phaseAt(now, t0Ms, timing)` | 1 |

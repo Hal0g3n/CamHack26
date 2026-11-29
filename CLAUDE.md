@@ -79,7 +79,8 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: speed-ups every 3 rounds and uncapped. Endless batches are now 3 rounds (points,
   tempo and the unique round follow), battle royale speeds up every 3 rounds, and both drop 25 ms a
   step down to a 100 ms technical floor (was 450). The beat edge pulse stops below 334 ms (flash
-  safety). Not yet played at high tempo.
+  safety). Not yet played at high tempo. Unique rounds then got their own 5-round cycle
+  (`unique.everyRounds`, one per cycle, never its first), separate from the 3-round batches.
 - 2026-11-29: the 1v1 Duel screen follows the owner's sketches (`reference images/`): your camera,
   the round, their **live video** side by side, arrows under each (theirs only at the result). Video
   is a PeerJS call (`net/socket.ts` `VideoChannel`), blanked at the sender from SET until the result.
@@ -215,8 +216,8 @@ docs/phases/   task cards
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
   points. Rounds come in **batches of 3** (voids don't count). A dodge scores the batch number
-  (1, 2, 3…), and after each batch the beat gets 25 ms faster (uncapped; 100 ms technical floor), with a "Faster!" banner. Each
-  batch has one **unique round** (MULTI-FINGER, OFFBEAT, DESYNC), never its first, worth double; these
+  (1, 2, 3…), and after each batch the beat gets 25 ms faster (uncapped; 100 ms technical floor), with a "Faster!" banner. Every
+  5 rounds bring one **unique round** (MULTI-FINGER, OFFBEAT, DESYNC), never the first of the 5, worth double; these
   can be turned off in the Solo menu. Every 5 dodges the AI predicts better.
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
   round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker

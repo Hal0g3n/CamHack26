@@ -56,10 +56,12 @@ export interface RulesConfig {
     readonly beatStepMs: number;
     readonly beatMinMs: number;
   };
-  /** Endless unique rounds (GAME_DESIGN §6.1.1): one in each batch. */
+  /** Endless unique rounds (GAME_DESIGN §6.1.1): one in every `everyRounds` resolved rounds. */
   readonly unique: {
     /** A dodge in a unique round scores this many times the batch's points. */
     readonly multiplier: number;
+    /** Resolved rounds per unique cycle; each cycle has one unique round, never its first. */
+    readonly everyRounds: number;
   };
 }
 
@@ -122,6 +124,7 @@ export const DEFAULT_RULES = {
   },
   unique: {
     multiplier: 2,
+    everyRounds: 5,
   },
 } as const satisfies RulesConfig;
 
