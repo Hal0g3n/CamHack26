@@ -16,34 +16,35 @@ export const cleanCode = (text: string) =>
 const PRIVACY =
   'Your face photo goes to the other players (they could screenshot it) and is dropped when the room closes. Live video never leaves your computer. Share codes only with people you know.';
 
-const MODE_TEXT = {
+/** One rule card: a short heading and one line. */
+type Rule = readonly [title: string, text: string];
+
+const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules: readonly Rule[] }> = {
   duel: {
     title: '1v1 Duel',
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your opponent`,
-    howTo: [
-      'Two players, each on their own computer with their own camera.',
-      'One of you points and the other dodges. Roles swap every round.',
-      'Pointing: on the last CHAM, turn your head where you think they will look.',
-      'Dodging: on the last CHAM, look a different way.',
-      'If the dodger looks the same way, or freezes, the pointer scores a catch.',
-      'First to 3 catches wins.',
-      PRIVACY,
+    rules: [
+      ['Two players', 'Each on their own computer, with their own camera.'],
+      ['Take turns', 'One of you points, the other dodges. Roles swap every round.'],
+      ['Pointing', 'On the last CHAM, turn your head where you think they will look.'],
+      ['Dodging', 'On the last CHAM, look any other way.'],
+      ['Catch!', 'Same way as the pointer, or a freeze, and they score a catch.'],
+      ['First to 3', 'The first player to make 3 catches wins.'],
     ],
   },
   battle: {
     title: 'Battle royale',
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
-    howTo: [
-      `Up to ${DEFAULT_BATTLE.maxPlayers} players, each on their own computer with their own camera.`,
-      'Everyone dodges the same finger: on the last CHAM, look a different way.',
-      'Look where it points, freeze or leave the frame and you lose a life.',
-      'If everyone is caught in the same round, nobody loses a life.',
-      `Lose all ${DEFAULT_BATTLE.startingLives} lives and you're out, but you can keep watching.`,
-      'Last one standing wins. The host can start a rematch.',
-      PRIVACY,
+    rules: [
+      [`Up to ${DEFAULT_BATTLE.maxPlayers} players`, 'Each on their own computer, with their own camera.'],
+      ['Dodge the finger', 'On the last CHAM, look any way except where it points.'],
+      ['Caught = −1 life', 'Looking where it points, freezing or leaving the frame all count.'],
+      ['All caught, all safe', 'If everyone is caught in the same round, nobody loses a life.'],
+      [`Out after ${DEFAULT_BATTLE.startingLives}`, 'Lose every life and you are out, but you can keep watching.'],
+      ['Last one standing', 'They win. The host can start a rematch.'],
     ],
   },
-} as const;
+};
 
 /**
  * The room choice for both online games, laid out like the Cham Cham Cham lobby: a big Host card
@@ -146,14 +147,21 @@ export function OnlineScreen({
             )}
           </p>
         )}
-        <div className="dl-howto">
-          <h3>How it works</h3>
-          <ul>
-            {text.howTo.map((line) => (
-              <li key={line}>{line}</li>
+        <section className="dl-howto" aria-labelledby="how-it-works">
+          <h3 id="how-it-works">How it works</h3>
+          <ol>
+            {text.rules.map(([title, line], i) => (
+              <li key={title}>
+                <span className="n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <b>{title}</b>
+                <span>{line}</span>
+              </li>
             ))}
-          </ul>
-        </div>
+          </ol>
+          <p className="privacy">{PRIVACY}</p>
+        </section>
       </section>
     </main>
   );

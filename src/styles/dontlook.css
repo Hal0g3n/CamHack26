@@ -264,10 +264,17 @@ button.dl-track { cursor: pointer; }
 .dl-track.bad { background: #ffe1e6; }
 .dl-track.bad i { background: #ef4444; }
 
-/* Online setup: the rules as one list, all one size, under the Host and Join boxes. */
-.dl-howto { margin-top: 22px; border-top: 3px dashed rgba(29, 26, 57, 0.25); padding-top: 16px; }
-.dl-howto h3 { font: 400 20px var(--dl-display); margin: 0 0 10px; }
-.dl-howto ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; font: 700 16px/1.45 var(--dl-body); }
-.dl-howto li::marker { color: var(--dl-pop); }
-.dl-howto li:last-child { opacity: 0.75; }
+/* Online setup: the rules as numbered sticker cards under the Host and Join boxes. */
+.dl-howto { margin-top: 26px; }
+.dl-howto h3 { font: 400 22px var(--dl-display); margin: 0 0 14px; }
+.dl-howto ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .dl-howto ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .dl-howto ol { grid-template-columns: minmax(0, 1fr); } }
+.dl-howto li { position: relative; display: grid; gap: 4px; align-content: start; background: #fff; border: 3px solid var(--dl-ink); border-radius: 16px; box-shadow: 4px 4px 0 var(--dl-ink); padding: 14px 14px 14px 58px; min-height: 92px; }
+.dl-howto li:nth-child(3n + 2) { background: #fff3c4; }
+.dl-howto li:nth-child(3n + 3) { background: #e6f7f5; }
+.dl-howto .n { position: absolute; left: 12px; top: 12px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--dl-pop); color: #fff; border: 3px solid var(--dl-ink); font: 400 16px var(--dl-display); }
+.dl-howto li b { font: 400 16px/1.2 var(--dl-display); }
+.dl-howto li > span:last-child { font: 700 15px/1.4 var(--dl-body); opacity: 0.85; }
+.dl-howto .privacy { margin: 16px 0 0; padding: 10px 14px; border: 2px dashed rgba(29, 26, 57, 0.35); border-radius: 12px; font: 700 13px/1.45 var(--dl-body); opacity: 0.8; }
 }
