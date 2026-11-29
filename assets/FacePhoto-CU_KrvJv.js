@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{r as t,t as n}from"./react-Cu16e3Vp.js";import{h as r}from"./CameraSelect-BBFLst3B.js";var i=e(t(),1),a=n();function o({face:e,className:t=``,alt:n=`Your face photo`}){let o=(0,i.useMemo)(()=>r(e.opaque),[e]);return(0,a.jsx)(`img`,{src:o,alt:n,className:`rounded-full border-4 border-ink ${t}`})}export{o as t};
