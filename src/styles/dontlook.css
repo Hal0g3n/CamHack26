@@ -202,4 +202,12 @@ select.dl-input { min-height: 48px; font-size: 16px; }
 
 /* The player's setting, or the system preference when there is none (useReducedMotion). */
 .dl-root[data-reduced-motion='true'] * { animation: none !important; transition: none !important; }
+
+/* Solo pre-game menu: a small card over the home tiles. */
+.dl-solomenu { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; }
+.dl-solomenu .dl-opt { font-size: 16px; padding: 10px 16px; min-height: 48px; }
+.dl-solomenu .dl-opt .ov b { min-width: 7.5em; }
+.dl-solomenu .note { margin: 12px 0 0; font-weight: 800; font-size: 14px; min-height: 1.5em; }
+
+/* LAG rounds: the self view, a second late. */
 }

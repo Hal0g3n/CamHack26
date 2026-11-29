@@ -3,7 +3,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { blip } from '../dl/blip';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
-interface Row<T> {
+export interface Row<T> {
   key: string;
   label: string;
   values: readonly (readonly [T, string])[];
@@ -12,7 +12,7 @@ interface Row<T> {
 }
 
 /** One option row: left/right (or click) cycles the value, like a console menu. */
-function OptionRow<T>({ row, first }: { row: Row<T>; first?: boolean }) {
+export function OptionRow<T>({ row, first }: { row: Row<T>; first?: boolean }) {
   const index = Math.max(0, row.values.findIndex(([v]) => v === row.value));
   const cycle = (d: number) => {
     const next = row.values[(index + d + row.values.length) % row.values.length];
@@ -62,8 +62,6 @@ export function OptionsScreen({
   const setMute = useSettingsStore((s) => s.setMute);
   const setVolume = useSettingsStore((s) => s.setVolume);
   const setReducedMotion = useSettingsStore((s) => s.setReducedMotion);
-  const uniqueRounds = useSettingsStore((s) => s.uniqueRounds);
-  const setUniqueRounds = useSettingsStore((s) => s.setUniqueRounds);
   const volumes = [0.25, 0.5, 0.8, 1] as const;
   const nearest = volumes.reduce((a, b) => (Math.abs(b - volume) < Math.abs(a - volume) ? b : a));
   return (
@@ -92,15 +90,6 @@ export function OptionsScreen({
                 values: [[null, 'Follow device'], [true, 'Reduced'], [false, 'Full']],
                 value: reducedMotion,
                 set: setReducedMotion,
-              }}
-            />
-            <OptionRow
-              row={{
-                key: 'unique',
-                label: 'Unique rounds',
-                values: [[true, 'On'], [false, 'Off']],
-                value: uniqueRounds,
-                set: setUniqueRounds,
               }}
             />
           </div>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_RULES,
+  DEFAULT_SOLO,
   DEFAULT_TIMING,
   type Direction,
   type MatchMode,
@@ -10,6 +11,7 @@ import {
   type RoundReading,
   type Seat,
   type SeatPair,
+  type SoloOptions,
   type UniqueRound,
 } from '../engine';
 import type { Beat, Phase } from '../match/phases';
@@ -38,6 +40,8 @@ export interface MatchView {
   unique: UniqueRound | null;
   /** Endless only: banners for the scheduled round, shown in READY before beat 3. */
   roundIntro: { unique: UniqueRound | null; speedUp: boolean } | null;
+  /** Endless only: the pre-game options of this run. */
+  solo: SoloOptions;
   /** `myRole` is the role in that round: `role` moves on at the role swap. */
   lastResult: {
     readings: SeatPair<RoundReading | null>;
@@ -69,6 +73,7 @@ const initial = (): MatchView => ({
   attackPreview: null,
   unique: null,
   roundIntro: null,
+  solo: DEFAULT_SOLO,
   lastResult: null,
   pauseReason: null,
   over: null,

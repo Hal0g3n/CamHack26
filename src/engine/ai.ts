@@ -31,23 +31,31 @@ export function predictDodge(history: readonly Direction[]): DirectionDistributi
   return smoothed(history.slice(-FREQUENCY_WINDOW));
 }
 
-/** Always draws exactly two numbers, so the RNG stream does not depend on the history. */
+/**
+ * Always draws exactly two numbers, so the RNG stream does not depend on the history.
+ * `allowed` narrows the choice (Endless "left / right only"): the distribution is cut to those
+ * directions and scaled back to 1. With all four, the result is the same as before.
+ */
 export function aiChoose(
   history: readonly Direction[],
   dodges: number,
   rng: Rng,
   rules: RulesConfig = DEFAULT_RULES,
+  allowed: readonly Direction[] = DIRECTIONS,
 ): Direction {
   const r1 = rng.next();
   const r2 = rng.next();
   const prediction = r1 < predictorWeight(dodges, rules) ? predictDodge(history) : null;
   const distribution = prediction ?? UNIFORM;
+  const order = DIRECTIONS.filter((d) => allowed.includes(d));
+  // With all four, no scaling at all, so the old results stay bit-for-bit (TEST_VECTORS).
+  const total = order.length === DIRECTIONS.length ? 1 : order.reduce((sum, d) => sum + distribution[d], 0);
   let cumulative = 0;
-  for (const direction of DIRECTIONS) {
-    cumulative += distribution[direction];
+  for (const direction of order) {
+    cumulative += distribution[direction] / total;
     if (r2 < cumulative) return direction;
   }
-  return 'RIGHT'; // only reachable through floating-point rounding
+  return order[order.length - 1] ?? 'RIGHT'; // only reachable through floating-point rounding
 }
 
 export function appendDodge(

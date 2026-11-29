@@ -9,9 +9,10 @@ const ARROWS: Record<string, Dir> = {
   ArrowDown: 'down',
 };
 
+// Items under an open menu (marked `inert`) are skipped.
 const navItems = () =>
   Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter(
-    (e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null,
+    (e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null && !e.closest('[inert]'),
   );
 
 /** Moves focus to the nearest item in that direction, like a console menu. */

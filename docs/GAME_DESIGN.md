@@ -283,7 +283,7 @@ playtests (Open Decisions).
 #### 6.1.1 Unique rounds
 
 Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
-Options screen can turn them off (default on).
+Solo menu can turn them off (default on, §6.1.2).
 
 - **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
   seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
@@ -299,6 +299,20 @@ Options screen can turn them off (default on).
 | `LIAR` | On beat "1" (the second CHAM), a synthesised voice says a direction, and the chant shows it. It is always one of the three directions the AI did **not** pick (accepted: this rules one out) | the lie |
 | `OFFBEAT` | A pause after beat "1" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −100)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r3 · 600)` ms |
 | `DESYNC` | Every round sound plays `round(beatMs × 0.55)` late. The visuals and judging stay true | — |
+
+#### 6.1.2 Pre-game options (added 2026-11-29 at the owner's request)
+
+"Play solo" opens a small menu before the run. Choices are saved on the device and fixed for the
+whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
+
+| Option | Choices | Default | Effect |
+|---|---|---|---|
+| Lives | 1, 3, 5 | 3 | `startingLives` |
+| Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to 450 |
+| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT`. The LIAR's lie is then the other of the two |
+| Unique rounds | Off, On | On | §6.1.1 |
+
+Only runs with every default set a best score (device and player). Other runs still count as played.
 
 ### 6.2 Online 1v1
 

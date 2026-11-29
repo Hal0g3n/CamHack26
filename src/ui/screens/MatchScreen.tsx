@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import {
   DEFAULT_TIMING,
   UNIQUE_KINDS,
+  isDefaultSolo,
   type Direction,
   type RoundOutcome,
   type RoundReading,
@@ -38,11 +39,11 @@ function useEndlessRun(input: DirectionInputProvider) {
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    // Read once per run. LAG needs a camera picture to delay.
-    const uniqueKinds = useSettingsStore.getState().uniqueRounds
-      ? UNIQUE_KINDS.filter((k) => k !== 'LAG' || input.capabilities.needsCamera)
-      : [];
-    const newHost = createLocalMatchHost({ seed, clock: performanceClock, uniqueKinds });
+    // The pre-game options are fixed for the whole run. LAG needs a camera picture to delay.
+    const options = useSettingsStore.getState().solo;
+    const counts = isDefaultSolo(options);
+    const uniqueKinds = UNIQUE_KINDS.filter((k) => k !== 'LAG' || input.capabilities.needsCamera);
+    const newHost = createLocalMatchHost({ seed, clock: performanceClock, options, uniqueKinds });
     const controller = createRoundController({
       host: newHost,
       input,
@@ -51,13 +52,16 @@ function useEndlessRun(input: DirectionInputProvider) {
       audio: { scheduleRoundBeats },
     });
     controller.start();
+    // start() resets the match store to the default options.
+    useMatchStore.setState({ solo: options, lives: [options.lives, options.lives] });
     // Subscribed after the controller, whose start() resets the match store.
     const offBest = newHost.subscribe((e) => {
       if (e.type !== 'MATCH_OVER') return;
-      const deviceBest = useSettingsStore.getState().recordScore(e.state.score);
+      // Only runs with the default options set a best, so scores stay comparable.
+      const deviceBest = counts && useSettingsStore.getState().recordScore(e.state.score);
       // Each local player also keeps their own best (Top scores).
       const hasPlayer = useProfileStore.getState().currentId !== null;
-      const playerBest = useProfileStore.getState().recordRun(e.state.score);
+      const playerBest = useProfileStore.getState().recordRun(e.state.score, counts);
       useMatchStore.setState({ newBest: hasPlayer ? playerBest : deviceBest });
     });
     const offRecalibrate = newHost.subscribe((e) => {
@@ -107,6 +111,9 @@ function resultWords(
     const text = unique ? 'Out of sync! Double! +2' : 'Out of sync! +1';
     return { text, tone: 'safe', hint: pointed + went };
   }
+  // Left / right only: the host judged an up or down turn as no turn.
+  if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && you.direction !== ai)
+    return { text: 'Caught!', tone: 'caught', hint: `You looked ${lower(you.direction)}. Only left and right count!` };
   if (you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START')
     return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved before the last CHAM.' };
   if (you?.kind === 'NEUTRAL') return { text: 'In sync! Caught!', tone: 'caught', hint: 'You froze! Turn on the last CHAM.' };
@@ -118,13 +125,14 @@ function resultWords(
 function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
+  const beatMs = useMatchStore((s) => s.beatMs);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   const attackPreview = useMatchStore((s) => s.attackPreview);
   const unique = useMatchStore((s) => s.unique);
   const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
-  const beatMs = useMatchStore((s) => s.beatMs);
+  const twoWay = useMatchStore((s) => s.solo.directions === 2);
 
   const ai = aiDirection(result?.readings[1]);
   // Point from T0 + attackRevealMs (the controller fills attackPreview then), before the result.
@@ -160,7 +168,10 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   } else if (words) hint = words.hint;
   else if (phase === 'READY') hint = 'Hold still, face front.';
   else if (beat === 'WAIT') hint = 'Wait for it…';
-  else if (beat) hint = "Turn on the last CHAM, just not where I point!";
+  else if (beat)
+    hint = twoWay
+      ? 'Turn left or right on the last CHAM, just not where I point!'
+      : 'Turn on the last CHAM, just not where I point!';
   if (!result && ownReading?.kind === 'DIRECTION') hint = `You looked ${lower(ownReading.direction)}…`;
 
   return (
@@ -193,6 +204,7 @@ function Hud({ children }: { children: ReactNode }) {
     (s) => s.lives[0] + (s.phase === 'RESOLVE' && s.lastResult?.outcome.kind === 'HIT' ? 1 : 0),
   );
   const score = useMatchStore((s) => s.score);
+  const solo = useMatchStore((s) => s.solo);
   const deviceBest = useSettingsStore((s) => s.bestScore);
   const profiles = useProfileStore((s) => s.profiles);
   const currentId = useProfileStore((s) => s.currentId);
@@ -201,10 +213,10 @@ function Hud({ children }: { children: ReactNode }) {
   return (
     <div className="dl-hud">
       <span className="dl-pill">
-        Score {score} · Best {best}
+        Score {score} · {isDefaultSolo(solo) ? `Best ${best}` : 'Custom'}
       </span>
       <span className="dl-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        Lives <Hearts lives={lives} />
+        Lives <Hearts lives={lives} total={solo.lives} />
       </span>
       <span style={{ display: 'flex', gap: 8 }}>{children}</span>
     </div>

@@ -14,8 +14,9 @@ const rivalNow = () => {
   return rivalName(room?.seats[mySeat === 0 ? 1 : 0]?.name);
 };
 
-function status({ mode, mySeat, lives, score }: MatchView) {
-  const mine = `${lives[mySeat]} of ${DEFAULT_RULES.startingLives} lives.`;
+function status({ mode, mySeat, lives, score, solo }: MatchView) {
+  const total = mode === 'ENDLESS' ? solo.lives : DEFAULT_RULES.startingLives;
+  const mine = `${lives[mySeat]} of ${total} lives.`;
   return mode === 'VERSUS'
     ? `${mine} ${rivalNow()} has ${lives[mySeat === 0 ? 1 : 0]}.`
     : `${mine} Score ${score}.`;

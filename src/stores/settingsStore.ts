@@ -2,24 +2,25 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { clampRange, type Side, type Thresholds } from '../input/webcam/calibration';
 import { DEFAULT_TRACKING } from '../input/webcam/config';
+import { DEFAULT_SOLO, SOLO_CHOICES, type SoloOptions } from '../engine';
 
 interface Settings {
   mute: boolean;
   volume: number; // 0 to 1
   reducedMotion: boolean | null; // null: follow prefers-reduced-motion
   bestScore: number;
-  /** Endless: roll unique rounds (GAME_DESIGN §6.1.1). */
-  uniqueRounds: boolean;
   /** Calibrated head thresholds. Neutral is not saved: each session confirms it again. */
   calibration: Thresholds | null;
+  /** The Endless pre-game options, kept for the next run. */
+  solo: SoloOptions;
 }
 
 interface SettingsStore extends Settings {
   setMute(mute: boolean): void;
   setVolume(volume: number): void;
   setReducedMotion(reducedMotion: boolean | null): void;
-  setUniqueRounds(uniqueRounds: boolean): void;
   setCalibration(calibration: Thresholds): void;
+  setSolo(change: Partial<SoloOptions>): void;
   /** Saves `score` if it beats the best. Returns whether it did. */
   recordScore(score: number): boolean;
 }
@@ -29,8 +30,8 @@ const DEFAULTS: Settings = {
   volume: 0.8,
   reducedMotion: null,
   bestScore: 0,
-  uniqueRounds: true,
   calibration: null,
+  solo: DEFAULT_SOLO,
 };
 const VERSION = 1;
 
@@ -48,12 +49,26 @@ function validThresholds(stored: unknown): Thresholds | null {
     : { left, right, up, down };
 }
 
+function validSolo(stored: unknown): SoloOptions {
+  const o = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
+    Record<keyof SoloOptions, unknown>
+  >;
+  const pick = <T>(value: unknown, choices: readonly T[], fallback: T): T =>
+    choices.includes(value as T) ? (value as T) : fallback;
+  return {
+    lives: pick(o.lives, SOLO_CHOICES.lives, DEFAULT_SOLO.lives),
+    speed: pick(o.speed, ['chill', 'normal', 'fast'] as const, DEFAULT_SOLO.speed),
+    directions: pick(o.directions, SOLO_CHOICES.directions, DEFAULT_SOLO.directions),
+    unique: typeof o.unique === 'boolean' ? o.unique : DEFAULT_SOLO.unique,
+  };
+}
+
 /** Keeps each stored value only if it is valid. */
 function sanitise(stored: unknown): Settings {
   const s = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
     Record<keyof Settings, unknown>
   >;
-  const { mute, volume, reducedMotion, bestScore, uniqueRounds } = s;
+  const { mute, volume, reducedMotion, bestScore } = s;
   return {
     mute: typeof mute === 'boolean' ? mute : DEFAULTS.mute,
     volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : DEFAULTS.volume,
@@ -62,8 +77,8 @@ function sanitise(stored: unknown): Settings {
       typeof bestScore === 'number' && Number.isInteger(bestScore) && bestScore >= 0
         ? bestScore
         : DEFAULTS.bestScore,
-    uniqueRounds: typeof uniqueRounds === 'boolean' ? uniqueRounds : DEFAULTS.uniqueRounds,
     calibration: validThresholds(s.calibration),
+    solo: validSolo(s.solo),
   };
 }
 
@@ -74,8 +89,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setMute: (mute) => set({ mute }),
       setVolume: (volume) => set({ volume }),
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
-      setUniqueRounds: (uniqueRounds) => set({ uniqueRounds }),
       setCalibration: (calibration) => set({ calibration }),
+      setSolo: (change) => set(({ solo }) => ({ solo: { ...solo, ...change } })),
       recordScore(score) {
         if (score <= get().bestScore) return false;
         set({ bestScore: score });

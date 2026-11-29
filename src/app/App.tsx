@@ -24,6 +24,7 @@ import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
 import { ScoresScreen } from '../ui/screens/ScoresScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
+import { SoloMenu } from '../ui/screens/SoloMenu';
 import { stopCamera } from '../vision/camera';
 import { loadInput, type LoadedInput } from './inputMode';
 
@@ -131,6 +132,8 @@ function Screens() {
   );
   /** Where to go after the face photo and calibration steps. */
   const [after, setAfter] = useState<Screen>('home');
+  /** The solo pre-game menu, open over the (inert) home tiles. Only its own buttons close it. */
+  const [soloMenu, setSoloMenu] = useState(false);
 
   // The selected player's saved face becomes the session face on start-up.
   useEffect(() => {
@@ -177,15 +180,28 @@ function Screens() {
     case 'home':
     case 'endlessStart':
       return (
-        <HomeScreen
-          onPlay={input === undefined ? undefined : () => setUpThen('match')}
-          onOnline={enterOnline}
-          onBack={() => goTo('title')}
-          onOptions={() => goTo('options')}
-          onPlayers={() => goTo('players')}
-          onScores={() => goTo('scores')}
-          message={input === null ? 'Input did not load. Reload the page.' : null}
-        />
+        <>
+          <HomeScreen
+            onPlay={input === undefined ? undefined : () => setSoloMenu(true)}
+            onOnline={enterOnline}
+            // With the menu open, Esc and B close it instead of leaving home.
+            onBack={soloMenu ? () => setSoloMenu(false) : () => goTo('title')}
+            onOptions={() => goTo('options')}
+            onPlayers={() => goTo('players')}
+            onScores={() => goTo('scores')}
+            covered={soloMenu}
+            message={input === null ? 'Input did not load. Reload the page.' : null}
+          />
+          {soloMenu && (
+            <SoloMenu
+              onClose={() => setSoloMenu(false)}
+              onStart={() => {
+                setSoloMenu(false);
+                setUpThen('match');
+              }}
+            />
+          )}
+        </>
       );
     case 'options':
       return (

@@ -100,6 +100,50 @@ export const DEFAULT_RULES = {
   },
 } as const satisfies RulesConfig;
 
+/** Endless pre-game options (docs/GAME_DESIGN.md §6.1.2). */
+export type SoloSpeed = 'chill' | 'normal' | 'fast';
+export type SoloDirections = 2 | 4;
+export interface SoloOptions {
+  readonly lives: number;
+  readonly speed: SoloSpeed;
+  readonly directions: SoloDirections;
+  /** Unique rounds (docs/GAME_DESIGN.md §6.1.1). */
+  readonly unique: boolean;
+}
+
+export const SOLO_CHOICES = {
+  lives: [1, 3, 5],
+  /** Starting `beatMs` for each speed. The Endless ramp still applies on top. */
+  speedBeatMs: { chill: 760, normal: 600, fast: 470 },
+  directions: [2, 4],
+} as const;
+
+/** The defaults match the game as designed. Only runs with these count for best scores. */
+export const DEFAULT_SOLO: SoloOptions = {
+  lives: DEFAULT_RULES.startingLives,
+  speed: 'normal',
+  directions: 4,
+  unique: true,
+};
+
+export const isDefaultSolo = (o: SoloOptions): boolean =>
+  o.lives === DEFAULT_SOLO.lives &&
+  o.speed === DEFAULT_SOLO.speed &&
+  o.directions === DEFAULT_SOLO.directions &&
+  o.unique === DEFAULT_SOLO.unique;
+
+/** Rules and base timing for an Endless run with these options. */
+export function soloConfig(
+  o: SoloOptions,
+  rules: RulesConfig = DEFAULT_RULES,
+  timing: TimingConfig = DEFAULT_TIMING,
+): { rules: RulesConfig; timing: TimingConfig } {
+  return {
+    rules: { ...rules, startingLives: o.lives },
+    timing: { ...timing, beatMs: SOLO_CHOICES.speedBeatMs[o.speed] },
+  };
+}
+
 export function difficultyStep(dodges: number, rules: RulesConfig = DEFAULT_RULES): number {
   return Math.floor(dodges / rules.ramp.dodgesPerStep);
 }

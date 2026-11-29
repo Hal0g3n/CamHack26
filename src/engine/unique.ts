@@ -24,6 +24,8 @@ export function rollUniqueRound(
   rng: Rng,
   rules: RulesConfig = DEFAULT_RULES,
   timing: TimingConfig = DEFAULT_TIMING,
+  /** The directions in play (Left / right only: two). The lie is one of these. */
+  allowed: readonly Direction[] = DIRECTIONS,
 ): UniqueRound | null {
   const r1 = rng.next();
   const r2 = rng.next();
@@ -33,7 +35,7 @@ export function rollUniqueRound(
   const kind = kinds[Math.min(kinds.length - 1, Math.floor(r2 * kinds.length))]!;
   switch (kind) {
     case 'LIAR': {
-      const others = DIRECTIONS.filter((d) => d !== aiDirection);
+      const others = allowed.filter((d) => d !== aiDirection);
       return { kind, lie: others[Math.min(others.length - 1, Math.floor(r3 * others.length))]! };
     }
     case 'OFFBEAT': {

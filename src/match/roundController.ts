@@ -144,6 +144,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       beatMs: timing.beatMs,
       facePrompt: false,
       readySent: false,
+      // Written by tick() from T0 + attackRevealMs.
       attackPreview: null,
       unique,
       roundIntro: unique || event.speedUp ? { unique, speedUp: event.speedUp ?? false } : null,

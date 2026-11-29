@@ -29,8 +29,11 @@ interface ProfileStore {
   removeProfile(id: string): void;
   select(id: string): void;
   setPhoto(id: string, photo: string): void;
-  /** Counts a finished run. Returns whether it is this player's new best. */
-  recordRun(score: number): boolean;
+  /**
+   * Counts a finished run. Returns whether it is this player's new best. A run with custom
+   * options (`countsForBest` false) is counted as played but never sets a best.
+   */
+  recordRun(score: number, countsForBest?: boolean): boolean;
   addShame(img: string): void;
   setLastGoofy(img: string | null): void;
 }
@@ -67,14 +70,14 @@ export const useProfileStore = create<ProfileStore>()(
       select: (id) => set({ currentId: id }),
       setPhoto: (id, photo) =>
         set(({ profiles }) => ({ profiles: profiles.map((p) => (p.id === id ? { ...p, photo, circle: true } : p)) })),
-      recordRun(score) {
+      recordRun(score, countsForBest = true) {
         const { currentId, profiles } = get();
         const me = profiles.find((p) => p.id === currentId);
         if (!me) return false;
-        const best = score > me.best;
+        const best = countsForBest && score > me.best;
         set({
           profiles: profiles.map((p) =>
-            p.id === me.id ? { ...p, plays: p.plays + 1, best: Math.max(p.best, score) } : p,
+            p.id === me.id ? { ...p, plays: p.plays + 1, best: best ? score : p.best } : p,
           ),
         });
         return best;
