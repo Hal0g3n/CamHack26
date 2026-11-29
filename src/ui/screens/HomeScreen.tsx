@@ -95,15 +95,24 @@ function ShameTile({ onClick }: { onClick?: () => void }) {
   );
 }
 
-/** The game's name, with googly eyes for the O's. */
+/** An A with a googly eye in its hole; the pupil looks around. */
+const EYE_A = (
+  <span className="a">
+    A
+    <span className="eye">
+      <i />
+    </span>
+  </span>
+);
+
+/** The game's name on two lines, with googly eyes in the A's. */
 function Logo() {
-  const eye = <span className="eye" />;
   return (
     <h1 className="dl-homelogo">
-      <span className="sr-only">Don&apos;t Look!</span>
-      <span aria-hidden="true">
-        D{eye}N&apos;T L{eye}
-        {eye}K!
+      <span className="sr-only">Caught lacking!</span>
+      <span className="words" aria-hidden="true">
+        <span className="line">C{EYE_A}UGHT</span>
+        <span className="line">L{EYE_A}CKING!</span>
       </span>
       <small>Turn your head. Don&apos;t get caught.</small>
     </h1>
