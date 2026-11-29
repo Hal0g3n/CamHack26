@@ -111,13 +111,17 @@ export function createLocalMatchHost({
       if (open?.roundId !== roundId) return;
       const readings: SeatPair<RoundReading | null> = [reading, open.aiReading];
       const unique = open.unique !== null;
+      const alsoPointed = open.unique?.kind === 'MULTI-FINGER' ? open.unique.second : undefined;
       open = null;
       // Left / right only: an up or down turn does not count as a dodge, so it is judged as no turn.
       const judged: RoundReading =
         reading.kind === 'DIRECTION' && !allowed.includes(reading.direction)
           ? { kind: 'NEUTRAL', reason: 'NO_TURN' }
           : reading;
-      const result = resolveRound(state, [judged, readings[1]], rules, { unique });
+      const result = resolveRound(state, [judged, readings[1]], rules, {
+        unique,
+        alsoPointed,
+      });
       state = result.state;
       history = appendDodge(history, result.outcome, judged);
       if (result.recalibrate) paused = 'RECALIBRATE';

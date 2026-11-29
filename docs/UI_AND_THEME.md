@@ -164,13 +164,11 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 | Button | Bubble pop |
 | Unique round banner | Square-wave three-note siren |
 | "Faster!" banner | Rising three-note fanfare |
-| LIAR round | Speech synthesis says the decoy direction on "SET" |
 
 - Create or resume the `AudioContext` on a user gesture. If it becomes suspended, show "Tap to enable sound".
 - Schedule beats ahead on the audio clock, never with `setTimeout` alone.
 - Provide persistent mute and volume (`localStorage`), with mute reachable on every screen.
-- The countdown must not rely on speech; synthesised beeps work in every browser. The LIAR unique
-  round's voice is a decoy, not a cue, and the chant shows the same word.
+- The game uses no speech; synthesised beeps work in every browser.
 
 ## 7. Accessibility
 

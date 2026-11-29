@@ -6,7 +6,7 @@ import { getShameImage } from '../../stores/shameImages';
 export function stampText(d: Partial<ShameDetails>): string {
   if (d.looked === 'FROZE') return 'FROZE SOLID';
   if (d.looked === 'EARLY') return 'TOO EARLY';
-  // A unique round's kind (LAG, LIAR…) reads as "LAG ROUND"; other tags (KNOCKED OUT) as they are.
+  // A unique round's kind (DESYNC…) reads as "DESYNC ROUND"; other tags (KNOCKED OUT) as they are.
   if (d.tag) return d.tag.includes(' ') ? d.tag : `${d.tag} ROUND`;
   return '100% IN SYNC';
 }

@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, dodgePoints, type RulesConfig } from './config';
 import type {
+  Direction,
   MatchMode,
   MatchOver,
   MatchState,
@@ -96,8 +97,11 @@ export function resolveRound(
   state: MatchState,
   readings: SeatPair<RoundReading | null>,
   rules: RulesConfig = DEFAULT_RULES,
-  /** Endless: the round was a unique round (GAME_DESIGN §6.1.1), so a dodge scores more. */
-  opts: { unique?: boolean } = {},
+  /**
+   * Endless unique rounds (GAME_DESIGN §6.1.1): `unique` makes a dodge score more, and
+   * `alsoPointed` is the second finger of MULTI-FINGER, which catches like the first.
+   */
+  opts: { unique?: boolean; alsoPointed?: Direction } = {},
 ): RoundResolution {
   if (state.over) throw new Error('resolveRound called on a finished match');
 
@@ -133,7 +137,10 @@ export function resolveRound(
   let kind: Exclude<RoundOutcome['kind'], 'VOID'>;
   if (attack?.kind !== 'DIRECTION') kind = 'FORFEIT';
   else if (defence?.kind !== 'DIRECTION') kind = 'HIT';
-  else kind = attack.direction === defence.direction ? 'HIT' : 'SAFE';
+  else {
+    const caught = defence.direction === attack.direction || defence.direction === opts.alsoPointed;
+    kind = caught ? 'HIT' : 'SAFE';
+  }
 
   const lifeLostSeat = kind === 'HIT' ? defender : null;
   const lives: SeatPair<number> = [...state.lives];

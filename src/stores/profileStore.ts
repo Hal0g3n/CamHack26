@@ -27,7 +27,7 @@ export interface ShameShot {
   round: number | null;
   /** When the turn started, after "LOOK!". */
   reactionMs: number | null;
-  /** The unique round it happened in (LAG, LIAR…), if any. */
+  /** The unique round it happened in (MULTI-FINGER, DESYNC…), if any. */
   tag: string | null;
   /** The mean line under WANTED (older posters have none: "for being in sync"). */
   charge?: string | null;

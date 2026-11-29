@@ -430,7 +430,6 @@ these.
 | `src/input/dev/KeyboardProvider.ts` | `createKeyboardProvider({ clock, scheduler })` (dev only) | 1 |
 | `src/audio/beatScheduler.ts` | `createBeatScheduler(ctx)`, `scheduleRoundBeats(t0Ms, timing)` | 1 |
 | `src/audio/sfx.ts` | one function per sound in [UI §6](UI_AND_THEME.md#6-audio) | 1 (clicks), 4 |
-| `src/audio/voice.ts` | `sayDirection(d)`, `stopSpeaking()`: the LIAR round's spoken decoy | 2026-11-29 |
 | `src/audio/audioContext.ts`, `play.ts`, `gameSounds.ts` | `getAudioContext()`, `getSfxOutput()`, `playSound(sound)`, `bindGameSounds()` | 1, 4 |
 | `src/ui/kit/*.tsx` | one component per row of [UI §3](UI_AND_THEME.md#3-ui-kit-srcuikit), plus `Page`, `MuteButton`, `LiveRegion` | 4 |
 | `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |

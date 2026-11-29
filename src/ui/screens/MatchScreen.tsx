@@ -6,8 +6,8 @@ import {
   type Direction,
   type RoundOutcome,
   type RoundReading,
+  type UniqueRound,
 } from '../../engine';
-import { stopSpeaking } from '../../audio/voice';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { FacePoints, WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
@@ -46,11 +46,15 @@ function useEndlessRun(input: DirectionInputProvider) {
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    // The pre-game options are fixed for the whole run. LAG needs a camera picture to delay.
+    // The pre-game options are fixed for the whole run.
     const options = useSettingsStore.getState().solo;
     const counts = isDefaultSolo(options);
-    const uniqueKinds = UNIQUE_KINDS.filter((k) => k !== 'LAG' || input.capabilities.needsCamera);
-    const newHost = createLocalMatchHost({ seed, clock: performanceClock, options, uniqueKinds });
+    const newHost = createLocalMatchHost({
+      seed,
+      clock: performanceClock,
+      options,
+      uniqueKinds: UNIQUE_KINDS,
+    });
     const controller = createRoundController({
       host: newHost,
       input,
@@ -89,7 +93,6 @@ function useEndlessRun(input: DirectionInputProvider) {
       controller.stop();
       controllerRef.current = null;
       input.stop();
-      stopSpeaking();
     };
   }, [input, goTo]);
   const run: {
@@ -108,6 +111,13 @@ const lower = (d: Direction) => d.toLowerCase();
 const aiDirection = (r: RoundReading | null | undefined): Direction | null =>
   r?.kind === 'DIRECTION' ? r.direction : null;
 
+/** MULTI-FINGER's second finger. */
+const secondFinger = (u: UniqueRound | null): Direction | null =>
+  u?.kind === 'MULTI-FINGER' ? u.second : null;
+
+/** Two hands stand left to right as they point, so they never cross. */
+const HAND_ORDER: Record<Direction, number> = { LEFT: 0, UP: 1, DOWN: 2, RIGHT: 3 };
+
 /** The chant shown for each countdown beat. */
 const CHANT: Record<Beat, string> = { READY: 'READY', SET: 'SET', WAIT: '…', 'LOOK!': 'LOOK!' };
 
@@ -117,17 +127,19 @@ function resultWords(
   outcome: RoundOutcome,
   unique: boolean,
   points: number,
+  second: Direction | null,
 ) {
   if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
   if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
-  const pointed = ai ? `I pointed ${lower(ai)}` : 'I pointed';
+  const fingers = ai ? [ai, ...(second ? [second] : [])] : [];
+  const pointed = fingers.length ? `I pointed ${fingers.map(lower).join(' and ')}` : 'I pointed';
   if (outcome.kind === 'SAFE') {
     const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
     const text = unique ? `Out of sync! Double! +${points}` : `Out of sync! +${points}`;
     return { text, tone: 'safe', hint: pointed + went };
   }
   // Left / right only: the host judged an up or down turn as no turn.
-  if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && you.direction !== ai)
+  if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && !fingers.includes(you.direction))
     return { text: 'Caught!', tone: 'caught', hint: `You looked ${lower(you.direction)}. Only left and right count!` };
   if (you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START')
     return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved too long before LOOK.' };
@@ -185,15 +197,26 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   if (live && live !== held) setHeld(live);
   else if (beat === 'READY' && held) setHeld(null);
   const point = live ?? (beat === 'READY' ? null : held);
-  let pose: HandPose = 'fist';
-  if (point) pose = point;
-  else if (beat) pose = 'shake';
   const pointing = point !== null;
-  let chant = result ? '' : beat ? CHANT[beat] : '';
-  // The Liar shouts its decoy on SET.
-  if (!result && beat === 'SET' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
+  const idle: HandPose = beat ? 'shake' : 'fist';
+  // MULTI-FINGER shows two hands for the whole round. `unique` outlasts the result, like `point`.
+  const second = secondFinger(unique);
+  let poses: HandPose[] = [point ?? idle];
+  if (second) {
+    poses = point
+      ? [point, second].sort((a, b) => HAND_ORDER[a] - HAND_ORDER[b])
+      : [idle, idle];
+  }
+  const chant = result ? '' : beat ? CHANT[beat] : '';
   const words = result
-    ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null, result.points)
+    ? resultWords(
+        result.readings[0] ?? null,
+        ai,
+        result.outcome,
+        unique !== null,
+        result.points,
+        second,
+      )
     : null;
 
   let hint = '';
@@ -202,6 +225,7 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   else if (words) hint = words.hint;
   else if (phase === 'READY') hint = 'Hold still, face front.';
   else if (beat === 'WAIT') hint = 'Wait for it…';
+  else if (beat && second) hint = 'Two fingers! Turn where neither points!';
   else if (beat)
     hint = twoWay
       ? 'Turn left or right on LOOK, just not where I point!'
@@ -211,7 +235,11 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   return (
     <div className="dl-center">
       {/* One key while pointing, so the point plays once and does not replay when the result arrives. */}
-      <Hand key={pointing ? 'point' : `${beat ?? ''}-${result ? 'r' : ''}`} pose={pose} />
+      <div className={`dl-hands${poses.length > 1 ? ' two' : ''}`}>
+        {poses.map((pose, i) => (
+          <Hand key={`${i}-${pointing ? 'point' : `${beat ?? ''}-${result ? 'r' : ''}`}`} pose={pose} />
+        ))}
+      </div>
       <div key={chant} className={`dl-chant pop${chant.length > 6 ? ' long' : ''}`}>
         {chant}
       </div>
@@ -313,8 +341,6 @@ function useCatchFlash(
 ) {
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  /** Also read by the self view in a LAG round. */
-  const killcamRef = useRef<Killcam | null>(null);
   useEffect(() => {
     let live = true;
     let killcam: Killcam | null = null;
@@ -331,7 +357,6 @@ function useCatchFlash(
           video.srcObject = stream;
           video.play().catch(() => {});
           killcam = createKillcam(video);
-          killcamRef.current = killcam;
         },
         () => {}, // no camera: no replay, the goofy picture still shows
       );
@@ -393,8 +418,11 @@ function useCatchFlash(
       if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
-      const words = resultWords(you, ai, r.outcome, s.unique !== null, r.points);
-      const facts = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
+      const second = secondFinger(s.unique);
+      const words = resultWords(you, ai, r.outcome, s.unique !== null, r.points, second);
+      // The poster names the finger that was matched, otherwise the first.
+      const matched = second && you?.kind === 'DIRECTION' && you.direction === second ? second : ai;
+      const facts = shameDetails(you, matched, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
       const catchNo = ++catches;
       const { base } = caughtBase(t0, you);
       holdNextRound(true);
@@ -437,7 +465,7 @@ function useCatchFlash(
               canvas,
               frames,
               t0,
-              { finger: ai ?? '?', you: youLabel },
+              { finger: ai ? (second ? `${ai} + ${second}` : ai) : '?', you: youLabel },
               Math.min(REPLAY_MAX_MS, spanMs / REPLAY_SPEED),
               replayFaces(frames),
             );
@@ -455,11 +483,10 @@ function useCatchFlash(
       off();
       offFaces();
       killcam?.stop();
-      killcamRef.current = null;
       video.srcObject = null;
     };
   }, [needsCamera, tracker, holdNextRound]);
-  return { flash, canvasRef, killcamRef };
+  return { flash, canvasRef };
 }
 
 export interface RecalibrationProps {
@@ -480,7 +507,7 @@ export function MatchScreen({
 }) {
   const { host, mustRecalibrate, holdNextRound } = useEndlessRun(input);
   useDriftInReady(tracker);
-  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera, tracker, holdNextRound);
+  const { flash, canvasRef } = useCatchFlash(input.capabilities.needsCamera, tracker, holdNextRound);
   const flashName = useProfileStore((s) => currentProfile(s)?.name ?? 'You');
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
@@ -565,7 +592,7 @@ export function MatchScreen({
             <HealthNotice input={input} />
           </div>
           <div className="dl-selfview">
-            <SelfView input={input} lag={input.capabilities.needsCamera ? killcamRef : undefined} />
+            <SelfView input={input} />
           </div>
           <RoundAnnouncement />
           {flash && (

@@ -3,12 +3,11 @@ import { createRng, type Rng } from './rng';
 import { DIRECTIONS, type Direction, type MatchState } from './types';
 
 /** Endless unique rounds (GAME_DESIGN §6.1.1). */
-export type UniqueKind = 'LAG' | 'LIAR' | 'OFFBEAT' | 'DESYNC';
-export const UNIQUE_KINDS: readonly UniqueKind[] = ['LAG', 'LIAR', 'OFFBEAT', 'DESYNC']; // fixed order
+export type UniqueKind = 'MULTI-FINGER' | 'OFFBEAT' | 'DESYNC'; // also the names shown to players
+export const UNIQUE_KINDS: readonly UniqueKind[] = ['MULTI-FINGER', 'OFFBEAT', 'DESYNC']; // fixed order
 
 export type UniqueRound =
-  | { kind: 'LAG' }
-  | { kind: 'LIAR'; lie: Direction }
+  | { kind: 'MULTI-FINGER'; second: Direction }
   | { kind: 'OFFBEAT'; pauseMs: number }
   | { kind: 'DESYNC' };
 
@@ -28,6 +27,7 @@ export function uniqueSlot(seed: number, batch: number, rules: RulesConfig = DEF
  * This round's unique round, if it is at `slot` in its batch, after the AI has committed
  * `aiDirection`. Always draws exactly two numbers (kind, detail), so the stream does not depend on
  * the outcome. `kinds` keeps the order of `UNIQUE_KINDS`; empty means unique rounds are off.
+ * MULTI-FINGER needs at least three directions in play, so a safe one is left.
  */
 export function rollUniqueRound(
   state: Pick<MatchState, 'mode' | 'resolvedRounds'>,
@@ -37,18 +37,19 @@ export function rollUniqueRound(
   slot: number,
   rules: RulesConfig = DEFAULT_RULES,
   timing: TimingConfig = DEFAULT_TIMING,
-  /** The directions in play (Left / right only: two). The lie is one of these. */
+  /** The directions in play (Left / right only: two). The second finger is one of these. */
   allowed: readonly Direction[] = DIRECTIONS,
 ): UniqueRound | null {
   const r1 = rng.next();
   const r2 = rng.next();
-  if (state.mode !== 'ENDLESS' || kinds.length === 0) return null;
+  const usable = allowed.length < 3 ? kinds.filter((k) => k !== 'MULTI-FINGER') : kinds;
+  if (state.mode !== 'ENDLESS' || usable.length === 0) return null;
   if (state.resolvedRounds % rules.batchSize !== slot) return null;
-  const kind = kinds[Math.min(kinds.length - 1, Math.floor(r1 * kinds.length))]!;
+  const kind = usable[Math.min(usable.length - 1, Math.floor(r1 * usable.length))]!;
   switch (kind) {
-    case 'LIAR': {
+    case 'MULTI-FINGER': {
       const others = allowed.filter((d) => d !== aiDirection);
-      return { kind, lie: others[Math.min(others.length - 1, Math.floor(r2 * others.length))]! };
+      return { kind, second: others[Math.min(others.length - 1, Math.floor(r2 * others.length))]! };
     }
     case 'OFFBEAT': {
       const { offbeatPauseMinMs: min, offbeatPauseMaxMs: max } = timing;

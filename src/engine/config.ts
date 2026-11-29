@@ -27,8 +27,6 @@ export interface TimingConfig {
   /** Endless: banners shown after scheduling, before READY. */
   readonly uniqueBannerMs: number;
   readonly speedUpBannerMs: number;
-  /** Endless LAG: how late the self view runs. */
-  readonly lagMs: number;
   /** Endless DESYNC: round sounds are late by this share of the beat. */
   readonly desyncBeatFraction: number;
 }
@@ -84,7 +82,6 @@ export const DEFAULT_TIMING = {
   offbeatPauseMaxMs: 1100,
   uniqueBannerMs: 2500,
   speedUpBannerMs: 1800,
-  lagMs: 950,
   desyncBeatFraction: 0.55,
 } as const satisfies TimingConfig;
 

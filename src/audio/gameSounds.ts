@@ -2,7 +2,6 @@
 import type { RoundOutcome } from '../engine';
 import { useMatchStore, type MatchView } from '../stores/matchStore';
 import { playSound } from './play';
-import { sayDirection } from './voice';
 import {
   dizzySound,
   forfeitSound,
@@ -42,11 +41,9 @@ function soundFor({ phase, lastResult, pauseReason }: MatchView): Sound | undefi
 
 export function bindGameSounds(): () => void {
   return useMatchStore.subscribe((state, previous) => {
-    // Endless banners, then the Liar's shout on SET.
+    // Endless banners.
     const intro = state.roundIntro;
     if (intro && intro !== previous.roundIntro) playSound(intro.unique ? uniqueSting : speedUpSting);
-    if (state.unique?.kind === 'LIAR' && state.beat === 'SET' && previous.beat !== 'SET')
-      sayDirection(state.unique.lie);
     if (state.phase === previous.phase) return;
     const sound = soundFor(state);
     if (sound) playSound(sound);

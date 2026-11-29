@@ -310,6 +310,9 @@
 .dl-hand.d-LEFT { transform: scaleX(-1); }
 .dl-hand.d-UP { transform: rotate(-90deg); }
 .dl-hand.d-DOWN { transform: rotate(90deg); }
+/* MULTI-FINGER: two smaller hands side by side. */
+.dl-hands { display: flex; justify-content: center; align-items: center; gap: clamp(8px, 4vw, 56px); }
+.dl-hands.two .dl-hand { width: min(38vw, 230px); }
 .dl-result { font: 400 clamp(30px, 6vw, 56px) var(--dl-display); min-height: 1.2em; }
 .dl-result.safe { color: var(--dl-mint); text-shadow: 3px 3px 0 var(--dl-ink); }
 .dl-result.caught { color: var(--dl-pop); text-shadow: 3px 3px 0 var(--dl-ink); }

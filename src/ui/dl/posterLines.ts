@@ -21,8 +21,7 @@ const FROZE = [
   'for a world-class lamppost impression',
 ];
 const TAGS: Record<string, string[]> = {
-  LAG: ['for losing to a laggy finger. Blame the Wi-Fi'],
-  LIAR: ['for believing a liar. Trust no one'],
+  'MULTI-FINGER': ['for walking into one of two fingers'],
   OFFBEAT: ['for dancing to the wrong beat'],
   DESYNC: ['for trusting your ears. Big mistake'],
   'KNOCKED OUT': ['for getting knocked out. Better luck next time'],

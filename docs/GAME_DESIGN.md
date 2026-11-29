@@ -122,7 +122,7 @@ below as `beatMs` moves with it.
 | `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between "SET" and `T0` (§6.1.1) |
 | `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
 | `uniqueBannerMs` / `speedUpBannerMs` | 2500 / 1800 | Endless banners, added to the schedule lead before "READY" |
-| `lagMs` / `desyncBeatFraction` | 950 / 0.55 | Endless LAG self-view delay; DESYNC sound delay as a share of `beatMs` |
+| `desyncBeatFraction` | 0.55 | Endless DESYNC sound delay as a share of `beatMs` |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
 The window is accurate only if players move **on the rhythm**. Reacting to the "LOOK!" cue takes
@@ -305,6 +305,9 @@ playtests (Open Decisions).
 Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
 Solo menu can turn them off (default on, §6.1.2).
 
+The project owner removed `LAG` (a late self view, no real challenge) and `LIAR` (a spoken false
+direction, which gave away a safe move) and added `MULTI-FINGER` on 2026-11-29.
+
 - **One per batch (project owner, 2026-11-29):** each batch has exactly one unique round, at a random
   position from the 2nd to the 5th round of the batch, never the 1st. The position is
   `1 + floor(r · 4)` (counting from 0), where `r` is the first draw of an RNG seeded with
@@ -322,8 +325,7 @@ Solo menu can turn them off (default on, §6.1.2).
 
 | Kind | Effect | Detail from `r2` |
 |---|---|---|
-| `LAG` | The self view shows the camera `lagMs` (950 ms) late and hides the live arrow. Tracking and judging stay live. Webcam only: never rolled in keyboard mode | — |
-| `LIAR` | On "SET", a synthesised voice says a direction, and the chant shows it. It is always one of the three directions the AI did **not** pick (accepted: this rules one out) | the lie |
+| `MULTI-FINGER` | Two fingers point, on two hands side by side, both with the normal timing. Matching **either** one is a `HIT` (§3, rule 5); holding still is a `HIT` as usual. The first finger is the AI's pick. Needs all four directions (§6.1.2) | the second finger: uniform over the three directions the AI did not pick |
 | `OFFBEAT` | A pause after "SET" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −150)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r2 · 600)` ms |
 | `DESYNC` | Every round sound plays `round(beatMs × 0.55)` late. The visuals and judging stay true | — |
 
@@ -336,7 +338,7 @@ whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
 |---|---|---|---|
 | Lives | 1, 3, 5 | 3 | `startingLives` |
 | Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to 450 |
-| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT`. The LIAR's lie is then the other of the two |
+| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT`. `MULTI-FINGER` is never rolled, since two fingers would leave no safe turn |
 | Unique rounds | Off, On | On | §6.1.1 |
 
 Only runs with every default set a best score (device and player). Other runs still count as played.

@@ -44,7 +44,7 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   Typecheck, lint and build pass; the new look has not been checked in a browser.
 - 2026-11-29: a solo pre-game menu (lives, starting speed, directions, unique rounds;
   `ui/screens/SoloMenu.tsx`, GAME_DESIGN §6.1.2), merged from a teammate's branch, and Endless
-  unique rounds (`engine/unique.ts`, GAME_DESIGN §6.1.1), the LIAR voice (`audio/voice.ts`) and the
+  unique rounds (`engine/unique.ts`, GAME_DESIGN §6.1.1), a LIAR voice (since removed) and the
   "Faster!" banner. The ramp now counts `MatchState.dodges`. Checked by typecheck, lint, build and
   a script against the vectors; not yet checked in a browser, by ear or with a camera.
 - 2026-11-29: calibrate once. With saved thresholds a visit only centres the face (framing and
@@ -67,6 +67,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   scoring are kept. Checked by typecheck, lint, build and a script; not yet played in a browser.
 - 2026-11-29: the window widened to −150 to +650 (`windowMs` 650; confirm by +800) in every mode.
   Checked by typecheck, lint and build; not yet played with a camera.
+- 2026-11-29: the LAG and LIAR unique rounds are gone; **MULTI-FINGER** (two hands, dodge both;
+  not in Left / right mode) replaces them. Checked by typecheck, lint, build and an engine script;
+  the two-hand layout has not been checked in a browser.
 
 ## Stack
 
@@ -197,7 +200,7 @@ docs/phases/   task cards
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
   points. Rounds come in **batches of 5** (voids don't count). A dodge scores the batch number
   (1, 2, 3…), and after each batch the beat gets faster (to 450 ms), with a "Faster!" banner. Each
-  batch has one **unique round** (LAG, LIAR, OFFBEAT, DESYNC), never its first, worth double; these
+  batch has one **unique round** (MULTI-FINGER, OFFBEAT, DESYNC), never its first, worth double; these
   can be turned off in the Solo menu. Every 5 dodges the AI predicts better.
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
   round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker
