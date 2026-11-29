@@ -2,7 +2,7 @@
 // round (docs/MULTIPLAYER.md §3, §5, §6 and §8). It never reveals a reading before both commits
 // or the deadline.
 import {
-  DEFAULT_TIMING,
+  VERSUS_TIMING,
   createMatch,
   createRng,
   endMatch,
@@ -239,13 +239,18 @@ export function createReferee({
     const [min, max] = DEFAULT_NET.maxOneWayClampMs;
     const maxRtt = Math.max(0, ...players.map((p) => p?.rttMs ?? 0));
     const maxOneWay = Math.min(Math.max(maxRtt / 2, min), max);
-    const t0Ms = clock.now() + 2 * DEFAULT_TIMING.beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
+    const t0Ms =
+      clock.now() +
+      VERSUS_TIMING.roundIntroMs +
+      2 * VERSUS_TIMING.beatMs +
+      maxOneWay +
+      DEFAULT_NET.scheduleMarginMs;
     round = {
       roundId: match.roundId,
       t0Ms,
       readings: [null, null],
       done: [false, false],
-      cancelDeadline: scheduler.at(t0Ms + DEFAULT_TIMING.serverCommitDeadlineMs, resolve),
+      cancelDeadline: scheduler.at(t0Ms + VERSUS_TIMING.serverCommitDeadlineMs, resolve),
     };
     broadcast({
       t: 'round_schedule',
@@ -260,7 +265,7 @@ export function createReferee({
     if (reading.kind === 'VOID') return true;
     if (clock.now() < t0Ms + DEFAULT_NET.commitEarlyMarginMs) return false;
     if (reading.kind !== 'DIRECTION') return true;
-    const { earlyGraceMs, windowMs } = DEFAULT_TIMING;
+    const { earlyGraceMs, windowMs } = VERSUS_TIMING;
     return reading.onsetMs >= -earlyGraceMs && reading.onsetMs <= windowMs;
   };
 

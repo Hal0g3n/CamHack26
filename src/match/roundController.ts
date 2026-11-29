@@ -50,6 +50,8 @@ export function createRoundController(deps: RoundControllerDeps) {
   } | null = null;
   /** Timers and sounds of the current step; all are cancelled together. */
   let cancels: (() => void)[] = [];
+  /** The last scheduled round's timing; its result pauses follow it (Versus is slower). */
+  let lastTiming: TimingConfig = DEFAULT_TIMING;
   let unsubscribe: (() => void)[] = [];
 
   const after = (delayMs: number, cb: () => void) => {
@@ -73,6 +75,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       beat: null,
       facePrompt: false,
       readySent: false,
+      roundScheduled: false,
       roundId: nextRoundId,
       ownReading: null,
       attackPreview: null,
@@ -137,6 +140,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       attackPreview: event.attackPreview ?? null,
     };
     open = round;
+    lastTiming = timing;
     const role = attackerSeat === host.mySeat ? 'ATTACKER' : 'DEFENDER';
     store.setState({
       role,
@@ -144,6 +148,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       beatMs: timing.beatMs,
       facePrompt: false,
       readySent: false,
+      roundScheduled: true,
       // Written by tick() from T0 + attackRevealMs.
       attackPreview: null,
       unique,
@@ -200,25 +205,26 @@ export function createRoundController(deps: RoundControllerDeps) {
       ...matchFields(state),
       roundIntro: null,
       lastResult: { readings, outcome, myRole },
+      roundScheduled: false,
       phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',
       beat: null,
     });
 
     if (outcome.kind === 'VOID') {
-      after(DEFAULT_TIMING.voidNoticeMs, finish);
+      after(lastTiming.voidNoticeMs, finish);
       return;
     }
-    after(DEFAULT_TIMING.resolveRevealMs, () => {
+    after(lastTiming.resolveRevealMs, () => {
       // Duel rule: roles swap after every Versus round, a hit included.
       const swap = () => {
         if (state.mode === 'VERSUS' && !state.over && roleOf(state, host.mySeat) !== myRole) {
           store.setState({ phase: 'ROLE_SWAP', role: roleOf(state, host.mySeat) });
-          after(DEFAULT_TIMING.roleSwapMs, finish);
+          after(lastTiming.roleSwapMs, finish);
         } else finish();
       };
       if (outcome.kind === 'HIT') {
         store.setState({ phase: 'HIT_FEEDBACK' });
-        after(DEFAULT_TIMING.hitFeedbackMs, swap);
+        after(lastTiming.hitFeedbackMs, swap);
       } else {
         swap();
       }

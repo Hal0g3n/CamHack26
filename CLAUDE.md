@@ -62,6 +62,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: the countdown is "READY, SET, LOOK!" (two beats before `T0`), one window of −150 to
   +400 applies to every mode, and the Endless hand points on "LOOK!". Checked by typecheck, lint,
   build and a script; not yet checked in a browser, by ear or with a camera.
+- 2026-11-29: a slower 1v1 Duel (`VERSUS_TIMING`: 900 ms beat, a 2 s role card before each
+  countdown, longer reveal, hit and swap), READY/SET/LOOK! steps and role cues on the Versus screen,
+  protocol `versus-4`. Not typechecked, linted or built (no packages in that session), not run.
 
 ## Stack
 

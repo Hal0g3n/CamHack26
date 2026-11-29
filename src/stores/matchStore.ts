@@ -30,6 +30,8 @@ export interface MatchView {
   facePrompt: boolean;
   /** This player is ready and the round is not yet scheduled. */
   readySent: boolean;
+  /** A round is scheduled and its countdown has not started or is running (the intro card). */
+  roundScheduled: boolean;
   suddenDeath: boolean;
   voidConsecutive: SeatPair<number>;
   voidTotal: SeatPair<number>;
@@ -66,6 +68,7 @@ const initial = (): MatchView => ({
   beat: null,
   facePrompt: false,
   readySent: false,
+  roundScheduled: false,
   suddenDeath: false,
   voidConsecutive: [0, 0],
   voidTotal: [0, 0],

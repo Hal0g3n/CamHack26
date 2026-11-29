@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
-import { DEFAULT_RULES } from '../../engine';
+import { DEFAULT_RULES, type Role } from '../../engine';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import type { MatchHost } from '../../match/MatchHost';
+import type { Beat } from '../../match/phases';
 import { createRoundController } from '../../match/roundController';
 import { DEFAULT_NET } from '../../protocol/config';
 import { useMatchStore } from '../../stores/matchStore';
@@ -19,6 +20,7 @@ import { BeatLines, EdgePulse } from '../hud/HudEffects';
 import { Choice, Reveal } from '../hud/Reveal';
 import { SelfView } from '../hud/SelfView';
 import { VersusTopBar } from '../hud/VersusTopBar';
+import { RoleBadge } from '../kit/Badge';
 import { Button } from '../kit/Button';
 import { useDriftInReady } from '../useDriftInReady';
 import { useFocusOnMount } from '../useFocusOnMount';
@@ -69,11 +71,62 @@ function WaitingHint({ rival }: { rival: string }) {
   return <p role="status">{late ? `Waiting for ${rival}…` : ''}</p>;
 }
 
+const ROLE_HELP: Record<Role, { title: string; help: (rival: string) => string; cue: string }> = {
+  ATTACKER: {
+    title: 'You attack',
+    help: (rival) =>
+      `On LOOK!, turn your head to point. If ${rival} looks the same way, you catch them.`,
+    cue: 'Point on LOOK!',
+  },
+  DEFENDER: {
+    title: 'You dodge',
+    help: (rival) => `On LOOK!, look a different way from where ${rival} points.`,
+    cue: 'Dodge on LOOK!',
+  },
+};
+
+/** The big role card: before each countdown, and at the role swap. */
+function RoleCard({ role, rival, swapped }: { role: Role; rival: string; swapped: boolean }) {
+  const { title, help } = ROLE_HELP[role];
+  return (
+    <div role="status" className="flex max-w-md flex-col items-center gap-2">
+      {swapped && <p className="font-display text-xl text-pop">Swap!</p>}
+      <RoleBadge role={role} />
+      <p className="font-display text-3xl">{title}</p>
+      <p>{help(rival)}</p>
+      {!swapped && <p className="text-sm">Get ready… keep facing front.</p>}
+    </div>
+  );
+}
+
+const STEPS: readonly Beat[] = ['READY', 'SET', 'LOOK!'];
+
+/** READY, SET, LOOK! as three steps, so players can see how long is left. */
+function BeatSteps({ beat }: { beat: Beat | null }) {
+  const at = beat ? STEPS.indexOf(beat) : -1;
+  return (
+    <ol className="flex gap-2" aria-hidden="true">
+      {STEPS.map((step, i) => (
+        <li
+          key={step}
+          className={`rounded-full border-3 border-ink px-3 py-0.5 font-display text-sm ${
+            i <= at ? 'bg-yellow text-ink' : 'bg-card opacity-50'
+          }`}
+        >
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const readySent = useMatchStore((s) => s.readySent);
+  const roundScheduled = useMatchStore((s) => s.roundScheduled);
+  const role = useMatchStore((s) => s.role);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   const mySeat = useMatchStore((s) => s.mySeat);
@@ -81,6 +134,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
   const total = useMatchStore((s) => s.voidTotal[s.mySeat]);
   const rival = useRivalName();
 
+  if (phase === 'ROLE_SWAP') return <RoleCard role={role} rival={rival} swapped />;
   if (result) {
     const { readings, outcome, myRole } = result;
     const voidsLeft = Math.min(
@@ -106,10 +160,22 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
     );
   }
   if (ownReading) return <Choice who="You" reading={ownReading} />;
-  if (phase !== 'READY') return <Countdown beat={beat} />;
+  if (phase === 'READY' && roundScheduled)
+    return <RoleCard role={role} rival={rival} swapped={false} />;
+  if (phase !== 'READY')
+    return (
+      <div className="flex flex-col items-center gap-2">
+        <Countdown beat={beat} />
+        <BeatSteps beat={beat} />
+        <p className="font-display text-lg">
+          {ROLE_HELP[role].cue} {beat !== 'LOOK!' && 'Stay still until then.'}
+        </p>
+      </div>
+    );
   return (
     <div className="flex flex-col items-center gap-3">
       <p className="font-display text-2xl">Hold still, face front.</p>
+      <p className="text-sm">The next round starts when you are both ready.</p>
       {readySent && <WaitingHint rival={rival} />}
       {facePrompt && !readySent && (
         <div role="status" className="flex flex-col items-center gap-2">
