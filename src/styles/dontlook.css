@@ -72,9 +72,9 @@
 .dl-homelogo .line { display: block; white-space: nowrap; }
 .dl-homelogo .line + .line { margin-left: 0.45em; }
 /* The A's: a googly eye over the hole, its pupil looking around. */
-.dl-homelogo .a { position: relative; display: inline-block; }
-.dl-homelogo .a .eye { position: absolute; left: 50%; top: 58%; width: 0.44em; height: 0.44em; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 0.06em solid var(--dl-ink); }
-.dl-homelogo .a .eye i { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: var(--dl-ink); animation: dl-glance 5s ease-in-out infinite; }
+.dl-homelogo .a, .dl-logo .a { position: relative; display: inline-block; }
+.dl-homelogo .a .eye, .dl-logo .a .eye { position: absolute; left: 50%; top: 58%; width: 0.44em; height: 0.44em; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 0.06em solid var(--dl-ink); }
+.dl-homelogo .a .eye i, .dl-logo .a .eye i { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: var(--dl-ink); animation: dl-glance 5s ease-in-out infinite; }
 @keyframes dl-glance {
   0%, 10% { transform: none; }
   16%, 28% { transform: translate(-45%, 5%); }
@@ -146,7 +146,7 @@
 @keyframes dl-poke { to { transform: scaleX(-1) rotate(-11deg) translateX(6px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .dl-homelogo .a .eye i, .dl-playart .ring img, .dl-playart .ring .blank, .dl-playart .hand { animation: none; }
+  .dl-homelogo .a .eye i, .dl-logo .a .eye i, .dl-playart .ring img, .dl-playart .ring .blank, .dl-playart .hand { animation: none; }
   .dl-tile { transition: none; }
 }
 

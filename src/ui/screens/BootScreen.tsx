@@ -1,4 +1,5 @@
 import { HandArt } from '../dl/Hand';
+import { EYE_A } from '../dl/EyeA';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
 /** "Press start": the first screen. Any key or a click goes on. */
@@ -17,11 +18,14 @@ export function BootScreen({ onStart }: { onStart: () => void }) {
     >
       <div>
         <HandArt className="dl-boot-hand" />
-        <div className="dl-logo">
-          Don&apos;t
-          <br />
-          Look!
-        </div>
+        <h1 className="dl-logo">
+          <span className="sr-only">Caught lacking!</span>
+          <span aria-hidden="true">
+            C{EYE_A}UGHT
+            <br />
+            L{EYE_A}CKING!
+          </span>
+        </h1>
         <p className="dl-tag">
           Don&apos;t look where I&apos;m pointing!
           <span>The only game you win by being out of sync.</span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { currentProfile, useProfileStore, type ShameShot } from '../../stores/profileStore';
 import { useShameImage } from '../kit/WantedPoster';
 import { HandArt } from '../dl/Hand';
+import { EYE_A } from '../dl/EyeA';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
 const INK = '#201a38';
@@ -94,16 +95,6 @@ function ShameTile({ onClick }: { onClick?: () => void }) {
     </button>
   );
 }
-
-/** An A with a googly eye in its hole; the pupil looks around. */
-const EYE_A = (
-  <span className="a">
-    A
-    <span className="eye">
-      <i />
-    </span>
-  </span>
-);
 
 /** The game's name on two lines, with googly eyes in the A's. */
 function Logo() {
