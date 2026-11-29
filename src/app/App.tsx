@@ -75,17 +75,19 @@ function CalibrationRoute({
   tracker,
   onDone,
   onBack,
+  full,
 }: {
   tracker: NonNullable<LoadedInput['tracker']>;
   onDone: () => void;
   onBack: () => void;
+  full: boolean;
 }) {
   // The calibration screen requires a stable onDone.
   const [done] = useState(() => onDone);
   useEffect(() => () => tracker.stop(), [tracker]);
   return (
     <Suspense fallback={null}>
-      <CalibrationScreen tracker={tracker} onDone={done} onBack={onBack} />
+      <CalibrationScreen tracker={tracker} onDone={done} onBack={onBack} full={full} />
     </Suspense>
   );
 }
@@ -132,6 +134,8 @@ function Screens() {
   );
   /** Where to go after the face photo and calibration steps. */
   const [after, setAfter] = useState<Screen>('home');
+  /** Only Options → "Recalibrate my head" redoes every step; other routes just centre the face. */
+  const [fullCalibration, setFullCalibration] = useState(false);
   /** The solo pre-game menu, open over the (inert) home tiles. Only its own buttons close it. */
   const [soloMenu, setSoloMenu] = useState(false);
 
@@ -151,6 +155,7 @@ function Screens() {
   const setUpThen = (target: Screen) => {
     setMode('ENDLESS');
     setAfter(target);
+    setFullCalibration(false);
     if (!me) goTo('newPlayer');
     else if (input?.capabilities.needsCamera && !me.photo) goTo('faceCapture');
     else if (tracker && !calibrated) goTo('calibration');
@@ -161,6 +166,7 @@ function Screens() {
     // Online (Versus) setup goes back to the Online screen, with the photo as the avatar.
     if (mode === 'VERSUS') useOnlineStore.setState({ avatar: 'photo' });
     const done = mode === 'VERSUS' ? 'online' : after;
+    setFullCalibration(false);
     goTo(tracker && !calibrated ? 'calibration' : done);
   };
   const enterOnline = () => {
@@ -211,6 +217,7 @@ function Screens() {
             tracker
               ? () => {
                   setAfter('options');
+                  setFullCalibration(true);
                   goTo('calibration');
                 }
               : undefined
@@ -275,8 +282,16 @@ function Screens() {
       return tracker ? (
         <CalibrationRoute
           tracker={tracker}
-          onDone={() => goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : after)}
-          onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+          full={fullCalibration}
+          onDone={() => {
+            setFullCalibration(false);
+            goTo(useSessionStore.getState().mode === 'VERSUS' ? 'online' : after);
+          }}
+          onBack={() => {
+            setFullCalibration(false);
+            if (mode === 'VERSUS') goTo('online');
+            else toHome();
+          }}
         />
       ) : (
         <HomeScreen onPlay={() => goTo('match')} onBack={toHome} onOptions={() => goTo('options')} onPlayers={() => goTo('players')} onScores={() => goTo('scores')} />

@@ -206,7 +206,7 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
           <p style={{ margin: 0 }}>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
           {webcam && (
             <button type="button" className="dl-btn sm go" onClick={onRecalibrate}>
-              Recalibrate
+              Re-centre
             </button>
           )}
         </div>
@@ -459,12 +459,12 @@ export function MatchScreen({
               <div className="dl-card" style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                 <p role="status" style={{ margin: 0, fontWeight: 900 }}>
                   {pauseReason === 'RECALIBRATE'
-                    ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                    ? `Paused: too many void rounds in a row. Re-centre your face${required ? ' to resume.' : ', then resume.'}`
                     : 'Paused'}
                 </p>
                 {required ? (
                   <button type="button" className="dl-btn go" onClick={() => setCalibrating('required')}>
-                    Recalibrate
+                    Re-centre
                   </button>
                 ) : (
                   <button type="button" className="dl-btn go" onClick={resume}>

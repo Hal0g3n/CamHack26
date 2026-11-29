@@ -306,6 +306,7 @@ function Steps({
   onDone,
   onBack,
   backLabel,
+  full,
 }: {
   tracker: WebcamHeadTracker;
   stream: MediaStream;
@@ -313,12 +314,12 @@ function Steps({
   onDone: () => void;
   onBack: () => void;
   backLabel: string;
+  full: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [step, setStep] = useState<Step>('framing');
-  // With saved thresholds, only neutral is confirmed and then tested.
-  const [saved] = useState(() => useSettingsStore.getState().calibration !== null);
-  const neutralDone = useCallback(() => setStep(saved ? 'test' : 'turns'), [saved]);
+  // Without saved thresholds, or when asked, every step runs. Otherwise only neutral is confirmed.
+  const [fullRun] = useState(() => full || useSettingsStore.getState().calibration === null);
   const [aligned, setAligned] = useState(false);
   const passed = useRef(false);
 
@@ -359,10 +360,19 @@ function Steps({
       useSessionStore.getState().setCalibrated();
       onDone();
     },
+    centred: () => {
+      passed.current = true;
+      useSessionStore.getState().setCalibrated();
+      onDone();
+    },
   }));
+  const neutralDone = useCallback(
+    () => (fullRun ? setStep('turns') : handlers.centred()),
+    [fullRun, handlers],
+  );
 
   return (
-    <Page title="Calibration">
+    <Page title={fullRun ? 'Calibration' : 'Centre your face'}>
       <div className="relative w-full max-w-sm">
         <video
           ref={videoRef}
@@ -396,23 +406,28 @@ function Steps({
 /**
  * Used as its own screen and over a paused match. It starts the tracker but never stops it:
  * the screen that owns the tracker does that. `onDone` must be a stable function.
+ *
+ * With saved thresholds it only centres the face (framing and neutral). It runs every step when
+ * nothing is saved yet, or when `full` (Options → "Recalibrate my head").
  */
 export function CalibrationScreen({
   tracker,
   onDone,
   onBack,
   backLabel = 'Back',
+  full = false,
 }: {
   tracker: WebcamHeadTracker;
   onDone: () => void;
   onBack: () => void;
   backLabel?: string;
+  full?: boolean;
 }) {
   const { state, cameras, start } = useCamera();
   if (state.step !== 'live') {
     return (
       <CameraPermissionScreen
-        title="Calibration"
+        title={full || useSettingsStore.getState().calibration === null ? 'Calibration' : 'Centre your face'}
         reason="We use your camera to read which way you turn your head."
         status={state}
         cameras={cameras}
@@ -430,6 +445,7 @@ export function CalibrationScreen({
       onDone={onDone}
       onBack={onBack}
       backLabel={backLabel}
+      full={full}
     />
   );
 }

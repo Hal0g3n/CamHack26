@@ -102,7 +102,7 @@ No hand moves with a player's live pose during a round. In Versus it points only
 | About & privacy | Opened from Title: what stays on the device, what online play sends and who sees an IP address, credits, and a link to the full third-party licences |
 | Camera permission | Why the camera is needed; retry and fix-it states |
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, flat photo preview, retake |
-| Calibration | Step cards with arrows, live direction indicator, test step, practice beats |
+| Calibration | Step cards with arrows, live direction indicator, test step, practice beats. Once thresholds are saved, later visits show only "Centre your face" (framing and neutral) |
 | Endless start | "Start run" button, best score, one-line rules ("Dodge the finger! Turn ON the beat.") |
 | Online | Face-sharing notice, optional name, "My photo" or "Stock avatar", calibration if needed, then Host or Join by code |
 | Lobby | Room code, both players' status, connection warning, Ready, Leave |

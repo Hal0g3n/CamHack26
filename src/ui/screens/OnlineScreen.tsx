@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DEFAULT_NET } from '../../protocol/config';
 import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { FacePhoto } from '../kit/FacePhoto';
 import { Button } from '../kit/Button';
 import { Page } from '../kit/Page';
@@ -36,6 +37,7 @@ export function OnlineScreen({
   const ownFace = useSessionStore((s) => s.ownFace);
   const hasPhoto = ownFace !== null;
   const calibrated = useSessionStore((s) => s.calibrated);
+  const hasThresholds = useSettingsStore((s) => s.calibration !== null);
   const { name, avatar, notice, connecting } = useOnlineStore();
   const [code, setCode] = useState(initialCode);
   const choice = avatar ?? (hasPhoto ? 'photo' : null);
@@ -101,7 +103,7 @@ export function OnlineScreen({
           disabled={connecting}
           onClick={() => goTo('calibration')}
         >
-          {calibrated ? 'Recalibrate' : 'Calibrate'}
+          {calibrated ? 'Re-centre' : hasThresholds ? 'Centre my face' : 'Calibrate'}
         </Button>
       )}
       <Button disabled={!ready} onClick={onHost}>

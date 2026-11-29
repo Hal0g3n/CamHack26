@@ -150,13 +150,15 @@ numbers are `TrackingConfig` keys (§7.2).
 - **Drift:** during `READY` only, while `abs(ny)` and `abs(np)` are both under `exit`, neutral moves
   towards the head at no more than 0.5°/s, up to 5° in total from the confirmed neutral. A new neutral
   resets it. It is applied as a yaw and pitch offset.
-- **Persistence:** thresholds are saved locally; neutral is not. With saved thresholds, a new session
-  runs framing, neutral and test, with a "Full recalibration" button that redoes the four turns. A
-  first calibration runs every step.
+- **Persistence:** thresholds are saved locally; neutral is not. A first calibration (nothing saved)
+  runs every step. With saved thresholds, a new session only centres the face: framing and neutral,
+  titled "Centre your face". Options → "Recalibrate my head" runs every step again; its test step
+  keeps a "Full recalibration" button that redoes the four turns.
 - **Framing** checks the face, light, size and centring, but not the head angles.
 - **Within a session:** once the photo and calibration are done, "Endless" goes straight to the start
   screen, which offers "Retake photo" and "Recalibrate".
-- **Recalibration in a match** is the same short flow, shown over the paused match. After three voids,
+- **Recalibration in a match** (the "Re-centre" button) is the same centring flow, shown over the
+  paused match; so is "Re-centre" on the Online screen. After three voids,
   only finishing it resumes the run (the player may leave instead). From the `READY` "face front"
   prompt it can be cancelled. Cancelling any calibration restores the earlier one.
 

@@ -46,6 +46,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   unique rounds (`engine/unique.ts`, GAME_DESIGN §6.1.1), the LIAR voice (`audio/voice.ts`) and the
   "Faster!" banner. The ramp now counts `MatchState.dodges`. Checked by typecheck, lint, build and
   a script against the vectors; not yet checked in a browser, by ear or with a camera.
+- 2026-11-29: calibrate once. With saved thresholds a visit only centres the face (framing and
+  neutral); Options → "Recalibrate my head" runs every step (`CalibrationScreen` `full` prop,
+  ARCHITECTURE §5.4). In-match and Online buttons now say "Re-centre". Not yet checked with a camera.
 
 ## Stack
 
