@@ -9,6 +9,17 @@ const FADE_S = 0.6;
 /** Screens with beats: music would mask the clicks and READY / SET / LOOK! cues. */
 const PLAY_SCREENS: ReadonlySet<Screen> = new Set(['match', 'practice', 'versus', 'battle']);
 
+/** Whether something (the win fanfare) has the music turned down. */
+let ducked = false;
+/** Re-applies the music level; set while the music is bound. */
+let refresh: (() => void) | null = null;
+
+/** Turns the menu music down (or back up) while another clip plays over a menu. */
+export function duckMusic(on: boolean): void {
+  ducked = on;
+  refresh?.();
+}
+
 /** Loops the menu music, fading it out on play screens. Returns a cleanup. */
 export function bindMusic(): () => void {
   const el = new Audio(`${import.meta.env.BASE_URL}audio/music.mp3`);
@@ -38,7 +49,7 @@ export function bindMusic(): () => void {
     } else {
       // Rejected until the first gesture; the gesture listener below retries.
       el.play().catch(() => undefined);
-      fadeTo(MUSIC_GAIN);
+      fadeTo(ducked ? 0 : MUSIC_GAIN);
     }
   };
 
@@ -58,12 +69,14 @@ export function bindMusic(): () => void {
   window.addEventListener('keydown', onGesture);
 
   update(useSessionStore.getState().screen);
+  refresh = () => update(useSessionStore.getState().screen);
   const unsubscribe = useSessionStore.subscribe((state, previous) => {
     if (state.screen !== previous.screen) update(state.screen);
   });
 
   return () => {
     unsubscribe();
+    refresh = null;
     removeGesture();
     clearTimeout(pauseTimer);
     el.pause();

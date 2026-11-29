@@ -146,9 +146,17 @@ No hand moves with a player's live pose during a round. In Versus it points only
 
 ## 6. Audio
 
-All sound effects are synthesised with the Web Audio API. The one audio file is the menu music
+All sound effects are synthesised with the Web Audio API, apart from the online win fanfare below. The menu music is
 (`public/audio/music.mp3`, a third-party track, `src/audio/music.ts`): it loops on menus and lobbies, through
 the master gain so mute and volume apply, and fades out on the play screens (match, practice, versus, battle).
+
+**Online win fanfare** (`src/audio/winFanfare.ts`): when you win a 1v1 Duel (results screen) or a battle
+royale (Wall of Shame), "Yippee!" (`public/audio/yippee.m4a`) plays, then the victory jingle
+(`public/audio/victory.mp3`), both supplied by the owner (licence not confirmed). They go through the
+master gain and duck the menu music while they play. Three waves of stars (`ui/kit/WinBurst.tsx`) shoot
+from the window's centre until they leave it at the edges, and confetti (`ui/kit/Confetti.tsx`) falls once over the window;
+both are off under reduced motion and on the no-effects quality level. Losers and Endless keep the
+synthesised sounds.
 
 | Event | Sound |
 |---|---|
@@ -162,7 +170,7 @@ the master gain so mute and volume apply, and fades out on the play screens (mat
 | Void / warning | Neutral double beep |
 | Life lost | Short pop-crack |
 | Dizzy | Wobbly vibrato |
-| Win / lose | Major fanfare / descending motif |
+| Win / lose | Major fanfare / descending motif (online wins use the fanfare clips above) |
 | Button | Bubble pop |
 | Unique round banner | Square-wave three-note siren |
 | "Faster!" banner (full screen, one "FASTER" per beat) | The "READY", "SET" and "LOOK!" sounds, one per "FASTER" |

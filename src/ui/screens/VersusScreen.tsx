@@ -18,7 +18,7 @@ import { Hand, type HandPose } from '../dl/Hand';
 import { ConnectionNotice } from '../hud/ConnectionNotice';
 import { Countdown } from '../hud/Countdown';
 import { OwnCam, RivalCam, useSendVideo } from '../hud/DuelVideo';
-import { BeatLines, EdgePulse } from '../hud/HudEffects';
+import { EdgePulse } from '../hud/HudEffects';
 import { Reveal } from '../hud/Reveal';
 import { VersusTopBar } from '../hud/VersusTopBar';
 import { RoleBadge } from '../kit/Badge';
@@ -274,14 +274,13 @@ export function VersusScreen({
         {/* Your camera, the round, their camera (reference sketches, 2026-11-29). */}
         <section className="dl-duel">
           <OwnCam input={input} />
+          {/* The round fills the middle; the rival's hand shows under it only while they attack. */}
           <div className="mid">
-            {/* A fixed height, so the hand does not jump as the text changes. */}
             <div className="status">
               <RoundStatus webcam={recalibration !== undefined} onRecalibrate={openCalibration} />
             </div>
-            <div className="dl-arena">
+            <div className="hand">
               <RivalHand />
-              <BeatLines />
             </div>
           </div>
           <RivalCam video={video} rival={rival} />

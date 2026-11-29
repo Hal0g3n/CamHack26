@@ -1,13 +1,17 @@
 import { useEffect } from 'react';
 import { playSound } from '../../audio/play';
-import { loseSound, winSound } from '../../audio/sfx';
+import { loseSound } from '../../audio/sfx';
+import { playWinFanfare } from '../../audio/winFanfare';
 import { useMatchStore } from '../../stores/matchStore';
 import { useOnlineStore, type ClosedReason } from '../../stores/onlineStore';
 import { matchOverText, winnerText } from '../describe';
 import { Button } from '../kit/Button';
+import { Confetti } from '../kit/Confetti';
+import { WinBurst } from '../kit/WinBurst';
 import { Hearts } from '../kit/Hearts';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
+import { useFocusOnMount } from '../useFocusOnMount';
 import { useRivalName } from '../useRivalName';
 
 export function VersusResultsScreen({
@@ -29,14 +33,28 @@ export function VersusResultsScreen({
   const rival = useRivalName();
   const rivalSeat = mySeat === 0 ? 1 : 0;
   const won = over?.winnerSeat === mySeat;
-  useEffect(() => playSound(won ? winSound : loseSound), [won]);
+  const winHeading = useFocusOnMount<HTMLHeadingElement>();
+  useEffect(() => (won ? playWinFanfare() : playSound(loseSound)), [won]);
   const asked = room?.seats[mySeat]?.rematch ?? false;
   const rivalAsked = room?.seats[rivalSeat]?.rematch ?? false;
   // A dropped match has no winner and the room's own notice says why.
   const reason = over && !(closed && over.reason === 'ABANDONED');
 
   return (
-    <Page title={over ? winnerText(over, mySeat, rival) : 'Match over'}>
+    // A win has its own big heading below, so the page title is left out.
+    <Page title={won ? undefined : over ? winnerText(over, mySeat, rival) : 'Match over'}>
+      {won && (
+        <>
+          <Confetti />
+          <WinBurst />
+          <Panel className="w-full text-center">
+            <h2 ref={winHeading} tabIndex={-1} className="font-display text-4xl focus:outline-hidden">
+              YOU WIN!
+            </h2>
+            <p>Nice dodging. {rival} never stood a chance.</p>
+          </Panel>
+        </>
+      )}
       {closed && (
         <Panel role="alert" className="w-full">
           <p className="font-display text-2xl">{closedText[closed]}</p>
