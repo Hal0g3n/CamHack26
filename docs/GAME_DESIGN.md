@@ -106,19 +106,19 @@ below as `beatMs` moves with it.
 | `readyHoldMs` / `readyPromptMs` | 500 / 4000 | Neutral hold needed in `READY` / when to show the prompt |
 | `localScheduleLeadMs` | 200 | Solo: gap between scheduling a round and beat "3" |
 | `beatMs` | 600 | Countdown beat; the false-start zone starts at `−beatMs` |
-| `earlyGraceMs` | 100 | Valid onsets start at `−earlyGraceMs` |
-| `windowMs` | 300 | Valid onsets end at `+windowMs` (inclusive) |
-| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+450, inclusive) |
+| `earlyGraceMs` | 100 (Endless 150) | Valid onsets start at `−earlyGraceMs` |
+| `windowMs` | 300 (Endless 400) | Valid onsets end at `+windowMs` (inclusive) |
+| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+450, Endless +550, inclusive) |
 | `lateFrameGraceMs` | 100 | Wall-clock wait after +450 for late frames |
 | `confirmFrames` | 2 | Consecutive same-direction tracked frames that confirm a candidate |
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −100 to +450 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
-| `attackRevealMs` | 150 | Endless: the hand points at `T0 + 150`, 300 ms before the result at +450 (project owner, 2026-11-29) |
+| `attackRevealMs` | 150 (Endless 400) | Endless: the hand points at `T0 + 400`, when the window shuts, 150 ms before the result at +550 (project owner, 2026-11-29). Unused online |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
 | `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between beat "1" and `T0` (§6.1.1) |
 | `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
-| `uniqueBannerMs` / `speedUpBannerMs` | 1600 / 1800 | Endless banners, added to the schedule lead before beat "3" |
+| `uniqueBannerMs` / `speedUpBannerMs` | 2500 / 1800 | Endless banners, added to the schedule lead before beat "3" |
 | `lagMs` / `desyncBeatFraction` | 950 / 0.55 | Endless LAG self-view delay; DESYNC sound delay as a share of `beatMs` |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
@@ -251,8 +251,13 @@ speed the run up):
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
 | `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
 
-The countdown and the false-start zone follow `beatMs`. The −100 grace, the 300 ms window and the
-drain never change. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
+**Lenient window (project owner, 2026-11-29).** Endless uses `ENDLESS_TIMING`: valid onsets from
+−150 to +400, confirmed by +550, and the hand points at +400, when the window shuts, so it cannot
+be watched and dodged. Players often turn in reaction to "LOOK!", which the Versus window (−100 to
++300) judged as no turn. Versus keeps `DEFAULT_TIMING`.
+
+The countdown and the false-start zone follow `beatMs`. The grace, the window and the drain never
+change during a run. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
 lower than the previous scheduled round's, a **"Faster!" banner** and sting play for
 `speedUpBannerMs` before beat "3".
 
@@ -289,8 +294,9 @@ Solo menu can turn them off (default on, §6.1.2).
   seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
   three numbers `r1`, `r2`, `r3`. It fires only if `resolvedRounds ≥ 2` and `r1 < 0.42`. `r2`
   picks the kind uniformly from the enabled kinds (in the order below), and `r3` sets its detail.
-- **Banner:** "UNIQUE ROUND!", the kind's name and its description, plus "Double points!". It plays
-  with a sting for `uniqueBannerMs` before beat "3".
+- **Announcement:** "Unique round!", the kind's name and its description, plus "Double points!",
+  on a card above everything (also above the catch replay). It plays with a sting for
+  `uniqueBannerMs` (2500) after the round is scheduled and before beat "3".
 - **Scoring:** a dodge scores `unique.safePoints` (2). A hit costs one life as usual.
 
 | Kind | Effect | Detail from `r3` |
@@ -332,7 +338,7 @@ warnings reset.
 
 Calibration ends with unlimited practice beats showing the detected direction and onset offset
 (for example "+120 ms", "too early" for a false start, "no turn" for `NO_TURN`). No lives are involved.
-Practice uses `beatMs` 600. Offer a skip button.
+Practice uses `beatMs` 600 and the Endless window (§6.1). Offer a skip button.
 
 ## 7. Open Decisions
 

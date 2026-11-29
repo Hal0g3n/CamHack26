@@ -1,4 +1,4 @@
-import { DEFAULT_TIMING, type RoundReading } from '../engine';
+import { ENDLESS_TIMING, type RoundReading } from '../engine';
 import type { DirectionInputProvider } from '../input/DirectionInputProvider';
 import type { Clock, Scheduler } from './clock';
 import { beatAt, type Beat } from './phases';
@@ -20,7 +20,8 @@ export function startPractice(deps: {
   onChange: (view: PracticeView) => void;
 }): () => void {
   const { input, clock, scheduler, audio, onChange } = deps;
-  const timing = DEFAULT_TIMING;
+  // Practice is judged like Endless (GAME_DESIGN §6.3).
+  const timing = ENDLESS_TIMING;
   const abort = new AbortController();
   let cancelTick = () => {};
   let cancelBeats = () => {};

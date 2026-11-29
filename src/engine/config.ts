@@ -67,7 +67,7 @@ export const DEFAULT_TIMING = {
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
-  attackRevealMs: 150, // 300 ms before the result (project owner, 2026-11-29)
+  attackRevealMs: 150, // unused online (no preview); Endless uses ENDLESS_TIMING
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,
   voidNoticeMs: 1200,
@@ -75,10 +75,21 @@ export const DEFAULT_TIMING = {
   offbeatPauseMs: 0,
   offbeatPauseMinMs: 500,
   offbeatPauseMaxMs: 1100,
-  uniqueBannerMs: 1600,
+  uniqueBannerMs: 2500,
   speedUpBannerMs: 1800,
   lagMs: 950,
   desyncBeatFraction: 0.55,
+} as const satisfies TimingConfig;
+
+/**
+ * Endless judges turns more leniently than Versus (project owner, 2026-11-29): onsets from −150 to
+ * +400, confirmed by +550. The hand points when the window shuts, so it cannot be watched and dodged.
+ */
+export const ENDLESS_TIMING = {
+  ...DEFAULT_TIMING,
+  earlyGraceMs: 150,
+  windowMs: 400,
+  attackRevealMs: 400,
 } as const satisfies TimingConfig;
 
 export const DEFAULT_RULES = {
@@ -136,7 +147,7 @@ export const isDefaultSolo = (o: SoloOptions): boolean =>
 export function soloConfig(
   o: SoloOptions,
   rules: RulesConfig = DEFAULT_RULES,
-  timing: TimingConfig = DEFAULT_TIMING,
+  timing: TimingConfig = ENDLESS_TIMING,
 ): { rules: RulesConfig; timing: TimingConfig } {
   return {
     rules: { ...rules, startingLives: o.lives },

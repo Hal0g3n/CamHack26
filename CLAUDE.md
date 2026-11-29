@@ -179,7 +179,8 @@ docs/phases/   task cards
   OFFBEAT, DESYNC; a dodge scores +2), which can be turned off in the Solo menu.
 - **Versus (online):** same direction → Defender loses a life and the **Attacker keeps attacking**.
   Different → safe; swap. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
-- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450; false start from
+- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450 (Endless and
+  practice: −150 to +400, confirm by +550, hand points at +400: `ENDLESS_TIMING`); false start from
   `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 

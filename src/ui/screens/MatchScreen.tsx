@@ -121,11 +121,34 @@ function resultWords(
   return { text: 'In sync! Caught!', tone: 'caught', hint: `You looked ${looked}. ${pointed}. Totally in sync!` };
 }
 
+/**
+ * Announces a unique round (or a faster beat) once it is scheduled, before its countdown starts.
+ * It sits above the catch replay, so it is never hidden.
+ */
+function RoundAnnouncement() {
+  const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
+  const beatMs = useMatchStore((s) => s.beatMs);
+  if (!intro) return null;
+  const about = intro.unique ? UNIQUE_TEXT[intro.unique.kind] : null;
+  return (
+    <div className="dl-announce" role="status">
+      <div className="dl-card">
+        <p className="dl-announce-kicker">{about ? 'Unique round!' : 'Faster!'}</p>
+        {about && <p className="dl-announce-name">{about.name}</p>}
+        <p className="dl-announce-about">
+          {about
+            ? `${about.about} Double points!${intro.speedUp ? ' And faster!' : ''}`
+            : `The beat is now ${beatMs} ms.`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** The 2D arena: sunburst, the cartoon hand and the CHAM chant, all read from the match store. */
 function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
-  const beatMs = useMatchStore((s) => s.beatMs);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
@@ -151,21 +174,14 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   let chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
   // The Liar shouts its decoy on the second CHAM.
   if (!result && beat === '1' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
-  let words = result
+  const words = result
     ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null)
     : null;
 
   let hint = '';
-  if (intro?.unique) {
-    const about = UNIQUE_TEXT[intro.unique.kind];
-    chant = 'UNIQUE ROUND!';
-    words = { text: `${about.name} ROUND`, tone: 'caught', hint: '' };
-    hint = `${about.about} Double points!${intro.speedUp ? ' And faster!' : ''}`;
-  } else if (intro?.speedUp) {
-    chant = 'FASTER!';
-    words = { text: 'Faster!', tone: 'safe', hint: '' };
-    hint = `The beat is now ${beatMs} ms.`;
-  } else if (words) hint = words.hint;
+  // RoundAnnouncement shows a unique or faster round above everything else.
+  if (intro) hint = '';
+  else if (words) hint = words.hint;
   else if (phase === 'READY') hint = 'Hold still, face front.';
   else if (beat === 'WAIT') hint = 'Wait for it…';
   else if (beat)
@@ -412,6 +428,7 @@ export function MatchScreen({
           <div className="dl-selfview">
             <SelfView input={input} lag={input.capabilities.needsCamera ? killcamRef : undefined} />
           </div>
+          <RoundAnnouncement />
           {flash && (
             <div className="dl-flash">
               <div>

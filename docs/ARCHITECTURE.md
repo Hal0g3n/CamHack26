@@ -289,7 +289,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 
 | Object | File | Holds | Defaults listed in |
 |---|---|---|---|
-| `TimingConfig`, `DEFAULT_TIMING` | `src/engine/config.ts` | Round timeline and judging | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
+| `TimingConfig`, `DEFAULT_TIMING`, `ENDLESS_TIMING` | `src/engine/config.ts` | Round timeline and judging (Endless: a lenient window, GAME_DESIGN §6.1) | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp and unique rounds | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
@@ -389,7 +389,7 @@ Examples: TEST_VECTORS §2 (RD).
 **`LocalMatchHost`** (Endless):
 
 - Creates the match with `createMatch('ENDLESS', 1)`, a seeded `Rng`, and an empty dodge history.
-- On `markReady(roundId)` for the current round: compute `timing = timingForRound(DEFAULT_TIMING,
+- On `markReady(roundId)` for the current round: compute `timing = timingForRound(ENDLESS_TIMING,
   state)`, then **commit the AI first**: `aiChoose(history, state.score, rng)` gives the AI's
   `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
   `t0Ms = clock.now() + localScheduleLeadMs + 3·timing.beatMs` and `attackPreview` set to the AI's
