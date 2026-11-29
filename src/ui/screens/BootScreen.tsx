@@ -61,7 +61,7 @@ export function BootScreen({ onStart }: { onStart: () => void }) {
           <HandArt className="hand one" />
           <HandArt className="hand two" />
         </div>
-        <FloatingHeads photos={photos} count={5} inside />
+        <FloatingHeads photos={photos} count={6} inside />
         <button type="button" className="help" onClick={() => help.current?.showModal()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
