@@ -374,7 +374,7 @@ function Chrome() {
       {/* Versus fills the whole window. Home has its own logo. */}
       {screen !== 'title' && screen !== 'versus' && screen !== 'battle' && !heads && (
         <header className="dl-header">
-          <h1 className="dl-h1">Don&apos;t Look!</h1>
+          <h1 className="dl-h1">Caught lacking!</h1>
         </header>
       )}
       {screen !== 'match' && screen !== 'versus' && screen !== 'battle' && <Legend />}

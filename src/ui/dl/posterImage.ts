@@ -98,7 +98,7 @@ export async function posterImage(face: string | null, name: string, d: Partial<
   const what = [looked, d.pointed ? `finger ${d.pointed}` : ''].filter(Boolean).join(' · ');
   if (what) x.fillText(what, W / 2, fy + fs + 112, W - 80);
   x.font = '700 22px Nunito, system-ui, sans-serif';
-  x.fillText(`${d.quip ?? posterFooter(d)}  ·  Don't Look!`, W / 2, H - 46, W - 80);
+  x.fillText(`${d.quip ?? posterFooter(d)}  ·  Caught lacking!`, W / 2, H - 46, W - 80);
   const url = c.toDataURL('image/jpeg', 0.9);
   c.width = 0;
   return url;
