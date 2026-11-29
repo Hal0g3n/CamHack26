@@ -7,7 +7,7 @@ const SPEED_NAMES: Record<SoloSpeed, string> = { chill: 'Chill', normal: 'Normal
 
 /**
  * The small menu that opens from "Play solo", before the run starts. Its options are saved and
- * fixed for the whole run (docs/GAME_DESIGN.md §6.1.1). The home screen's console navigation drives
+ * fixed for the whole run (docs/GAME_DESIGN.md §6.1.2). The home screen's console navigation drives
  * it: Esc or B closes it.
  */
 export function SoloMenu({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
@@ -57,14 +57,14 @@ export function SoloMenu({ onStart, onClose }: { onStart: () => void; onClose: (
           />
           <OptionRow
             row={{
-              key: 'outOfSync',
-              label: 'Out-of-sync rounds',
+              key: 'unique',
+              label: 'Unique rounds',
               values: [
                 [false, 'Off'],
                 [true, 'On'],
               ],
-              value: solo.outOfSync,
-              set: (outOfSync) => setSolo({ outOfSync }),
+              value: solo.unique,
+              set: (unique) => setSolo({ unique }),
             }}
           />
         </div>

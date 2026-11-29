@@ -1,12 +1,8 @@
 import {
-  DEFAULT_CHAOS,
   DEFAULT_SOLO,
   DIRECTIONS,
   aiChoose,
-  chaosTiming,
-  rollChaos,
   soloConfig,
-  type ChaosRound,
   type SoloOptions,
   appendDodge,
   createMatch,
@@ -14,38 +10,49 @@ import {
   endMatch,
   resolveRound,
   resumeAfterRecalibration,
+  rollUniqueRound,
   timingForRound,
   type Direction,
   type RoundReading,
   type SeatPair,
+  type UniqueKind,
+  type UniqueRound,
 } from '../engine';
 import type { Clock } from './clock';
 import type { HostEvent, MatchHost } from './MatchHost';
 
 const LEFT_RIGHT: readonly Direction[] = ['LEFT', 'RIGHT'];
 
+/** A separate stream for unique rounds, so the AI's draws stay as in TEST_VECTORS. */
+const UNIQUE_STREAM = 0x9e3779b9;
+
 /**
  * Endless: plays the server's role with the same engine and timeline. `options` are the pre-game
- * choices, fixed for the whole run (docs/GAME_DESIGN.md §6.1.1).
+ * choices, fixed for the whole run (docs/GAME_DESIGN.md §6.1.2).
  */
 export function createLocalMatchHost({
   seed,
   clock,
   options = DEFAULT_SOLO,
+  uniqueKinds = [],
 }: {
   seed: number;
   clock: Clock;
   options?: SoloOptions;
+  /** Unique rounds that may be rolled; empty turns them off. */
+  uniqueKinds?: readonly UniqueKind[];
 }): MatchHost {
   const rng = createRng(seed);
-  // Its own stream, so out-of-sync rounds never change the AI's choices.
-  const chaosRng = createRng((seed ^ 0x9e3779b9) >>> 0);
+  const uniqueRng = createRng((seed ^ UNIQUE_STREAM) >>> 0);
   const { rules, timing: baseTiming } = soloConfig(options);
   const allowed = options.directions === 2 ? LEFT_RIGHT : DIRECTIONS;
+  const kinds = options.unique ? uniqueKinds : [];
   const listeners = new Set<(e: HostEvent) => void>();
   let state = createMatch('ENDLESS', 1, rules);
   let history: Direction[] = [];
-  let open: { roundId: number; aiReading: RoundReading; chaos: ChaosRound | null } | null = null;
+  let open: { roundId: number; aiReading: RoundReading; unique: UniqueRound | null } | null = null;
+  /** The beat of the last scheduled round, for the "Faster!" banner. */
+  let lastBeatMs: number | null = null;
   let paused: 'USER' | 'RECALIBRATE' | null = null;
 
   const emit = (event: HostEvent) => {
@@ -60,42 +67,45 @@ export function createLocalMatchHost({
     },
     markReady(roundId) {
       if (state.over || paused || open || roundId !== state.roundId) return;
-      const rampTiming = timingForRound(baseTiming, state, rules);
-      // The AI commits first, before the round is announced.
-      const direction = aiChoose(history, state.score, rng, rules, allowed);
+      const ramped = timingForRound(baseTiming, state, rules);
+      // The AI commits first, before the round is announced; the unique round never changes it.
+      const direction = aiChoose(history, state.dodges, rng, rules, allowed);
       const aiReading: RoundReading = { kind: 'DIRECTION', direction, onsetMs: 0 };
-      const chaos = options.outOfSync
-        ? rollChaos(chaosRng, state.resolvedRounds, allowed, rampTiming.beatMs)
-        : null;
-      const timing = chaosTiming(rampTiming, chaos);
-      open = { roundId, aiReading, chaos };
-      // An out-of-sync round shows its banner before the countdown starts.
-      const leadMs = timing.localScheduleLeadMs + (chaos ? DEFAULT_CHAOS.bannerMs : 0);
+      const unique = rollUniqueRound(state, kinds, direction, uniqueRng, rules, ramped, allowed);
+      const timing =
+        unique?.kind === 'OFFBEAT' ? { ...ramped, offbeatPauseMs: unique.pauseMs } : ramped;
+      const speedUp = lastBeatMs !== null && timing.beatMs < lastBeatMs;
+      lastBeatMs = timing.beatMs;
+      open = { roundId, aiReading, unique };
+      const bannerMs =
+        (unique ? timing.uniqueBannerMs : 0) + (speedUp ? timing.speedUpBannerMs : 0);
       emit({
         type: 'ROUND_SCHEDULED',
         roundId,
-        t0Ms: clock.now() + leadMs + 3 * timing.beatMs + (timing.lastGapExtraMs ?? 0),
+        t0Ms:
+          clock.now() +
+          timing.localScheduleLeadMs +
+          bannerMs +
+          3 * timing.beatMs +
+          timing.offbeatPauseMs,
         attackerSeat: state.attackerSeat,
         timing,
-        attackPreview: aiReading.direction,
-        chaos,
+        attackPreview: direction,
+        ...(unique && { unique }),
+        ...(speedUp && { speedUp }),
       });
     },
     submit(roundId, reading) {
       if (open?.roundId !== roundId) return;
       const readings: SeatPair<RoundReading | null> = [reading, open.aiReading];
-      const { chaos } = open;
+      const unique = open.unique !== null;
       open = null;
       // Left / right only: an up or down turn does not count as a dodge, so it is judged as no turn.
       const judged: RoundReading =
         reading.kind === 'DIRECTION' && !allowed.includes(reading.direction)
           ? { kind: 'NEUTRAL', reason: 'NO_TURN' }
           : reading;
-      const result = resolveRound(state, [judged, readings[1]], rules);
-      // A dodge in an out-of-sync round scores extra.
-      if (chaos && result.outcome.kind === 'SAFE') {
-        result.state = { ...result.state, score: result.state.score + DEFAULT_CHAOS.bonusScore };
-      }
+      const result = resolveRound(state, [judged, readings[1]], rules, { unique });
       state = result.state;
       history = appendDodge(history, result.outcome, judged);
       if (result.recalibrate) paused = 'RECALIBRATE';
@@ -119,6 +129,7 @@ export function createLocalMatchHost({
       if (!state.over) return;
       state = createMatch('ENDLESS', 1, rules);
       history = [];
+      lastBeatMs = null;
       open = null;
       paused = null;
       emit({ type: 'RESUMED', state });

@@ -31,6 +31,7 @@ export function createMatch(
     resolvedRounds: 0,
     suddenDeath: false,
     score: 0,
+    dodges: 0,
     over: null,
   };
 }
@@ -95,6 +96,8 @@ export function resolveRound(
   state: MatchState,
   readings: SeatPair<RoundReading | null>,
   rules: RulesConfig = DEFAULT_RULES,
+  /** Endless: the round was a unique round (GAME_DESIGN §6.1.1), so a dodge scores more. */
+  opts: { unique?: boolean } = {},
 ): RoundResolution {
   if (state.over) throw new Error('resolveRound called on a finished match');
 
@@ -137,6 +140,7 @@ export function resolveRound(
   if (lifeLostSeat !== null) lives[lifeLostSeat] -= 1;
 
   const endless = state.mode === 'ENDLESS';
+  const dodged = endless && kind === 'SAFE';
   const next: MatchState = {
     ...state,
     roundId: state.roundId + 1,
@@ -145,7 +149,8 @@ export function resolveRound(
     lives,
     voidConsecutive: [0, 0],
     resolvedRounds: state.resolvedRounds + 1,
-    score: state.score + (endless && kind === 'SAFE' ? 1 : 0),
+    score: state.score + (dodged ? (opts.unique ? rules.unique.safePoints : 1) : 0),
+    dodges: state.dodges + (dodged ? 1 : 0),
   };
 
   // Match end, in the order of GAME_DESIGN §5.3. Endless: only lives.

@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import {
   DEFAULT_RULES,
   DEFAULT_SOLO,
-  type ChaosRound,
   DEFAULT_TIMING,
   type Direction,
   type MatchMode,
@@ -13,6 +12,7 @@ import {
   type Seat,
   type SeatPair,
   type SoloOptions,
+  type UniqueRound,
 } from '../engine';
 import type { Beat, Phase } from '../match/phases';
 
@@ -23,6 +23,7 @@ export interface MatchView {
   role: Role;
   lives: SeatPair<number>;
   score: number;
+  dodges: number;
   roundId: number;
   beatMs: number;
   beat: Beat | null;
@@ -35,8 +36,10 @@ export interface MatchView {
   ownReading: RoundReading | null;
   /** Endless only: the AI's direction, set from T0 + `attackRevealMs` until the next round. */
   attackPreview: Direction | null;
-  /** Endless only: the open round is out of sync. Kept through its result. */
-  chaos: ChaosRound | null;
+  /** Endless only: the scheduled round is a unique round; kept until the next round is ready. */
+  unique: UniqueRound | null;
+  /** Endless only: banners for the scheduled round, shown in READY before beat 3. */
+  roundIntro: { unique: UniqueRound | null; speedUp: boolean } | null;
   /** Endless only: the pre-game options of this run. */
   solo: SoloOptions;
   /** `myRole` is the role in that round: `role` moves on at the role swap. */
@@ -57,6 +60,7 @@ const initial = (): MatchView => ({
   role: 'DEFENDER',
   lives: [DEFAULT_RULES.startingLives, DEFAULT_RULES.startingLives],
   score: 0,
+  dodges: 0,
   roundId: 1,
   beatMs: DEFAULT_TIMING.beatMs,
   beat: null,
@@ -67,7 +71,8 @@ const initial = (): MatchView => ({
   voidTotal: [0, 0],
   ownReading: null,
   attackPreview: null,
-  chaos: null,
+  unique: null,
+  roundIntro: null,
   solo: DEFAULT_SOLO,
   lastResult: null,
   pauseReason: null,

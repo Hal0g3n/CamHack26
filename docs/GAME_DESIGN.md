@@ -38,7 +38,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
 |---|---|---|---|---|---|
 | Direction D | Direction D | `HIT` | Defender −1 | **Roles swap** (Duel rule) | Player −1 life |
-| Direction D | Different direction | `SAFE` | none | Roles swap | Score +1 (a dodge) |
+| Direction D | Different direction | `SAFE` | none | Roles swap | A dodge: score +1 (+2 in a unique round, §6.1.1) |
 | Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Roles swap | Player −1 life |
 | `NEUTRAL` | anything | `FORFEIT` | none | Roles swap | Cannot happen (the AI always turns); if it does, nothing changes |
 
@@ -58,6 +58,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | `voidTotalLimit` | 8 per match | Versus |
 | `ramp.dodgesPerStep` / `ramp.predictorStep` / `ramp.predictorMax` | 5 / 0.05 / 0.75 | Endless (§6.1) |
 | `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 450 | Endless (§6.1) |
+| `unique.minResolvedRounds` / `unique.chance` / `unique.safePoints` | 2 / 0.42 / 2 | Endless unique rounds (§6.1.1) |
 
 ## 3. Resolution order
 
@@ -107,16 +108,20 @@ below as `beatMs` moves with it.
 | `readyHoldMs` / `readyPromptMs` | 500 / 4000 | Neutral hold needed in `READY` / when to show the prompt |
 | `localScheduleLeadMs` | 200 | Solo: gap between scheduling a round and beat "3" |
 | `beatMs` | 600 | Countdown beat; the false-start zone starts at `−beatMs` |
-| `earlyGraceMs` | 100 | Valid onsets start at `−earlyGraceMs` |
-| `windowMs` | 300 | Valid onsets end at `+windowMs` (inclusive) |
-| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+450, inclusive) |
+| `earlyGraceMs` | 100 (Endless 150) | Valid onsets start at `−earlyGraceMs` |
+| `windowMs` | 300 (Endless 400) | Valid onsets end at `+windowMs` (inclusive) |
+| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+450, Endless +550, inclusive) |
 | `lateFrameGraceMs` | 100 | Wall-clock wait after +450 for late frames |
 | `confirmFrames` | 2 | Consecutive same-direction tracked frames that confirm a candidate |
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −100 to +450 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
-| `attackRevealMs` | 150 | Endless: the hand points at `T0 + 150`, 300 ms before the result at +450 (project owner, 2026-11-29) |
+| `attackRevealMs` | 150 (Endless 400) | Endless: the hand points at `T0 + 400`, when the window shuts, 150 ms before the result at +550 (project owner, 2026-11-29). Unused online |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
+| `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between beat "1" and `T0` (§6.1.1) |
+| `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
+| `uniqueBannerMs` / `speedUpBannerMs` | 2500 / 1800 | Endless banners, added to the schedule lead before beat "3" |
+| `lagMs` / `desyncBeatFraction` | 950 / 0.55 | Endless LAG self-view delay; DESYNC sound delay as a share of `beatMs` |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
 The window is accurate only if players move **on the rhythm**. Reacting to the "LOOK!" cue takes
@@ -233,21 +238,30 @@ Endless has no round cap.
 The AI attacks every round and the player always dodges. A local host plays the server's role with
 the same engine and timeline.
 
-- **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. The **score** is the
-  number of `SAFE` rounds (dodges). The best score is saved on the device.
+- **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. Each `SAFE` round is a
+  **dodge**. The **score** is points: +1 per dodge, +2 per dodge in a unique round (§6.1.1). The best
+  score is saved on the device.
 - **Attacker:** the AI attacks with a 2D pointing hand. No head is shown until the 2D helmet is
   designed (§7.1).
 - No role swaps, no round cap, no forfeits, no tells or feints.
 
-**Difficulty ramp.** With `step = floor(score / 5)`:
+**Difficulty ramp.** With `step = floor(dodges / 5)` (dodges, not score, so bonus points do not
+speed the run up):
 
-| Value | Formula | Score 0 | 5 | 25 | 30 | 75+ |
+| Value | Formula | Dodges 0 | 5 | 25 | 30 | 75+ |
 |---|---|---|---|---|---|---|
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
 | `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
 
-The countdown and the false-start zone follow `beatMs`. The −100 grace, the 300 ms window and the
-drain never change. Timing for each round is fixed when it is scheduled.
+**Lenient window (project owner, 2026-11-29).** Endless uses `ENDLESS_TIMING`: valid onsets from
+−150 to +400, confirmed by +550, and the hand points at +400, when the window shuts, so it cannot
+be watched and dodged. Players often turn in reaction to "LOOK!", which the Versus window (−100 to
++300) judged as no turn. Versus keeps `DEFAULT_TIMING`.
+
+The countdown and the false-start zone follow `beatMs`. The grace, the window and the drain never
+change during a run. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
+lower than the previous scheduled round's, a **"Faster!" banner** and sting play for
+`speedUpBannerMs` before beat "3".
 
 **Fairness invariant:** the AI fixes its direction when the round is **scheduled**, using only the
 seed, match state and **earlier** rounds. It never reads the current round's frames.
@@ -273,7 +287,28 @@ from resolved rounds, oldest first. `NEUTRAL` readings and voided rounds are not
 The AI never false-starts, voids or returns `NEUTRAL`. Ramp values are starting points for
 playtests (Open Decisions).
 
-#### 6.1.1 Pre-game options (added 2026-11-29 at the owner's request)
+#### 6.1.1 Unique rounds
+
+Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
+Solo menu can turn them off (default on, §6.1.2).
+
+- **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
+  seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
+  three numbers `r1`, `r2`, `r3`. It fires only if `resolvedRounds ≥ 2` and `r1 < 0.42`. `r2`
+  picks the kind uniformly from the enabled kinds (in the order below), and `r3` sets its detail.
+- **Announcement:** "Unique round!", the kind's name and its description, plus "Double points!",
+  on a card above everything (also above the catch replay). It plays with a sting for
+  `uniqueBannerMs` (2500) after the round is scheduled and before beat "3".
+- **Scoring:** a dodge scores `unique.safePoints` (2). A hit costs one life as usual.
+
+| Kind | Effect | Detail from `r3` |
+|---|---|---|
+| `LAG` | The self view shows the camera `lagMs` (950 ms) late and hides the live arrow. Tracking and judging stay live. Webcam only: never rolled in keyboard mode | — |
+| `LIAR` | On beat "1" (the second CHAM), a synthesised voice says a direction, and the chant shows it. It is always one of the three directions the AI did **not** pick (accepted: this rules one out) | the lie |
+| `OFFBEAT` | A pause after beat "1" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −100)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r3 · 600)` ms |
+| `DESYNC` | Every round sound plays `round(beatMs × 0.55)` late. The visuals and judging stay true | — |
+
+#### 6.1.2 Pre-game options (added 2026-11-29 at the owner's request)
 
 "Play solo" opens a small menu before the run. Choices are saved on the device and fixed for the
 whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
@@ -282,25 +317,10 @@ whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
 |---|---|---|---|
 | Lives | 1, 3, 5 | 3 | `startingLives` |
 | Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to 450 |
-| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT` |
-| Out-of-sync rounds | Off, On | Off | §6.1.2 |
+| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT`. The LIAR's lie is then the other of the two |
+| Unique rounds | Off, On | On | §6.1.1 |
 
 Only runs with every default set a best score (device and player). Other runs still count as played.
-
-#### 6.1.2 Out-of-sync rounds
-
-From the third round on, each round is out of sync with chance 0.42, drawn from a **separate** seeded
-RNG (three draws per round), so the AI's stream and choices are unchanged. A banner (1500 ms) names
-the round before its countdown. A dodge scores **+2** instead of +1 (this also moves the ramp on
-faster). Judging (grace, window, drain, false-start zone from `−beatMs`) never changes.
-Numbers: `DEFAULT_CHAOS` (`engine/config.ts`).
-
-| Round | What changes |
-|---|---|
-| LAG | The self view (picture and arrow) shows the camera 950 ms late |
-| LIAR | A direction is shouted (text, and speech if sound is on) on the second CHAM. It is drawn without looking at the AI's choice, so it carries no information |
-| OFFBEAT | An extra 500–1100 ms wait before "LOOK!"; the earlier beats move earlier by that much |
-| DESYNC | Every beat sound plays 0.55 × `beatMs` late; the picture stays on time |
 
 ### 6.2 Online 1v1
 
@@ -320,7 +340,7 @@ warnings reset.
 
 Calibration ends with unlimited practice beats showing the detected direction and onset offset
 (for example "+120 ms", "too early" for a false start, "no turn" for `NO_TURN`). No lives are involved.
-Practice uses `beatMs` 600. Offer a skip button.
+Practice uses `beatMs` 600 and the Endless window (§6.1). Offer a skip button.
 
 ### 6.4 Battle royale (online, added 2026-11-29 by the project owner)
 

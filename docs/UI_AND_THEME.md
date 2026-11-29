@@ -102,7 +102,7 @@ No hand moves with a player's live pose during a round. In Versus it points only
 | About & privacy | Opened from Title: what stays on the device, what online play sends and who sees an IP address, credits, and a link to the full third-party licences |
 | Camera permission | Why the camera is needed; retry and fix-it states |
 | Face capture | Mirrored viewfinder, reticle, alignment hints, 3-2-1 snap, flat photo preview, retake |
-| Calibration | Step cards with arrows, live direction indicator, test step, practice beats |
+| Calibration | Step cards with arrows, live direction indicator, test step, practice beats. Once thresholds are saved, later visits show only "Centre your face" (framing and neutral) |
 | Endless start | "Start run" button, best score, one-line rules ("Dodge the finger! Turn ON the beat.") |
 | Online | Face-sharing notice, optional name, "My photo" or "Stock avatar", calibration if needed, then Host or Join by code |
 | Lobby | Room code, both players' status, connection warning, Ready, Leave |
@@ -162,16 +162,20 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 | Dizzy | Wobbly vibrato |
 | Win / lose | Major fanfare / descending motif |
 | Button | Bubble pop |
+| Unique round banner | Square-wave three-note siren |
+| "Faster!" banner | Rising three-note fanfare |
+| LIAR round | Speech synthesis says the decoy direction on beat "1" |
 
 - Create or resume the `AudioContext` on a user gesture. If it becomes suspended, show "Tap to enable sound".
 - Schedule beats ahead on the audio clock, never with `setTimeout` alone.
 - Provide persistent mute and volume (`localStorage`), with mute reachable on every screen.
-- The countdown must not rely on speech; synthesised beeps work in every browser.
+- The countdown must not rely on speech; synthesised beeps work in every browser. The LIAR unique
+  round's voice is a decoy, not a cue, and the chant shows the same word.
 
 ## 7. Accessibility
 
 - **Colour is never the only signal:** use arrow shape, text, icon and position.
-- **Beats are both audio and visual:** large numeral, edge pulse and sound. The game works muted or without colour vision.
+- **Beats are both audio and visual:** large numeral, edge pulse and sound. The game works muted or without colour vision. The DESYNC unique round delays the sound on purpose; its banner says to watch, not listen.
 - **Reduced motion:** follow `prefers-reduced-motion` and offer a persistent override. Remove speed lines, spins, bobbing and other movement; use fades and static poses. Keep countdown numerals and direction snaps without overshoot. Timing does not change.
 - **Flashing:** no more than 3 flashes per second; no full-screen saturated red or magenta strobing.
 - **Keyboard and screen readers:** all menus are keyboard-usable with a visible focus ring. Announce role, outcome and lives through a polite live region; do not announce each beat over the game audio.

@@ -5,6 +5,7 @@ import {
   type MatchState,
   type RoundReading,
   type TimingConfig,
+  type UniqueRound,
 } from '../engine';
 import type { DirectionInputProvider } from '../input/DirectionInputProvider';
 import { useMatchStore } from '../stores/matchStore';
@@ -13,8 +14,8 @@ import type { HostEvent, MatchHost } from './MatchHost';
 import { beatAt, countdownStartMs, phaseAt } from './phases';
 
 export interface RoundAudio {
-  /** Schedules one round's beats. Returns a cancel function. */
-  scheduleRoundBeats(t0Ms: number, timing: TimingConfig): () => void;
+  /** Schedules one round's beats, each `delayMs` late (DESYNC). Returns a cancel function. */
+  scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs?: number): () => void;
 }
 
 export interface RoundControllerDeps {
@@ -75,7 +76,8 @@ export function createRoundController(deps: RoundControllerDeps) {
       roundId: nextRoundId,
       ownReading: null,
       attackPreview: null,
-      chaos: null,
+      unique: null,
+      roundIntro: null,
       lastResult: null,
       pauseReason: null,
     });
@@ -125,6 +127,7 @@ export function createRoundController(deps: RoundControllerDeps) {
     if (event.roundId !== nextRoundId) return;
     reset();
     const { roundId, t0Ms, timing, attackerSeat } = event;
+    const unique: UniqueRound | null = event.unique ?? null;
     const round = {
       roundId,
       t0Ms,
@@ -143,7 +146,8 @@ export function createRoundController(deps: RoundControllerDeps) {
       readySent: false,
       // Written by tick() from T0 + attackRevealMs.
       attackPreview: null,
-      chaos: event.chaos ?? null,
+      unique,
+      roundIntro: unique || event.speedUp ? { unique, speedUp: event.speedUp ?? false } : null,
     });
     if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
       submit({ kind: 'VOID', reason: 'SCHEDULE_MISSED' });
@@ -158,7 +162,11 @@ export function createRoundController(deps: RoundControllerDeps) {
         if (!round.abort.signal.aborted) console.error('readRound failed', error);
       },
     );
-    if (audio) cancels.push(audio.scheduleRoundBeats(t0Ms, timing));
+    if (audio) {
+      const delayMs =
+        unique?.kind === 'DESYNC' ? Math.round(timing.beatMs * timing.desyncBeatFraction) : 0;
+      cancels.push(audio.scheduleRoundBeats(t0Ms, timing, delayMs));
+    }
     tick();
     voidForHiddenTab();
   };
@@ -190,6 +198,7 @@ export function createRoundController(deps: RoundControllerDeps) {
 
     store.setState({
       ...matchFields(state),
+      roundIntro: null,
       lastResult: { readings, outcome, myRole },
       phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',
       beat: null,
@@ -300,4 +309,5 @@ const matchFields = (state: MatchState) => ({
   voidTotal: state.voidTotal,
   lives: state.lives,
   score: state.score,
+  dodges: state.dodges,
 });

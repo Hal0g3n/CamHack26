@@ -18,19 +18,18 @@ function toAudioTime(ctx: AudioContext, tMs: number): number {
 export function createBeatScheduler(ctx: AudioContext) {
   return {
     /** Schedules one round's clicks on the audio clock. Returns a cancel function. */
-    scheduleRoundBeats(t0Ms: number, timing: TimingConfig): () => void {
+    scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs = 0): () => void {
       const out = ctx.createGain(); // one per round, so a round can be silenced
       out.connect(getSfxOutput());
-      // Out-of-sync rounds: OFFBEAT waits before the last CHAM; DESYNC plays every sound late.
-      const extra = timing.lastGapExtraMs ?? 0;
-      const delay = timing.audioDelayMs ?? 0;
       const at = (offsetMs: number, play: (when: number) => void) => {
-        const when = toAudioTime(ctx, t0Ms + offsetMs + delay);
+        const when = toAudioTime(ctx, t0Ms + offsetMs + delayMs);
         if (when >= ctx.currentTime - MAX_LATE_S) play(Math.max(when, ctx.currentTime));
       };
-      at(-3 * timing.beatMs - extra, (w) => countdownClick(ctx, out, w, '3'));
-      at(-2 * timing.beatMs - extra, (w) => countdownClick(ctx, out, w, '2'));
-      at(-timing.beatMs - extra, (w) => countdownClick(ctx, out, w, '1'));
+      // Beat 1 is followed by the OFFBEAT pause (0 in other rounds), then T0.
+      const one = -timing.offbeatPauseMs - timing.beatMs;
+      at(one - 2 * timing.beatMs, (w) => countdownClick(ctx, out, w, '3'));
+      at(one - timing.beatMs, (w) => countdownClick(ctx, out, w, '2'));
+      at(one, (w) => countdownClick(ctx, out, w, '1'));
       at(0, (w) => lookStab(ctx, out, w));
       at(timing.windowMs, (w) => windowCloseClick(ctx, out, w));
       return () => out.disconnect();
@@ -40,7 +39,7 @@ export function createBeatScheduler(ctx: AudioContext) {
 
 let shared: ReturnType<typeof createBeatScheduler> | null = null;
 
-export function scheduleRoundBeats(t0Ms: number, timing: TimingConfig): () => void {
+export function scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs = 0): () => void {
   shared ??= createBeatScheduler(getAudioContext());
-  return shared.scheduleRoundBeats(t0Ms, timing);
+  return shared.scheduleRoundBeats(t0Ms, timing, delayMs);
 }

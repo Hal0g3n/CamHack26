@@ -55,7 +55,8 @@ export interface MatchState {
   voidTotal: SeatPair<number>;
   resolvedRounds: number;
   suddenDeath: boolean; // Versus only
-  score: number; // Endless: the player's dodges; Versus: 0
+  score: number; // Endless: points (1 per dodge, more in a unique round); Versus: 0
+  dodges: number; // Endless: SAFE rounds, which drive the ramp; Versus: 0
   over: MatchOver | null;
 }
 

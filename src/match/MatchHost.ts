@@ -1,5 +1,4 @@
 import type {
-  ChaosRound,
   Direction,
   MatchOver,
   MatchState,
@@ -8,6 +7,7 @@ import type {
   Seat,
   SeatPair,
   TimingConfig,
+  UniqueRound,
 } from '../engine';
 
 export type HostEvent =
@@ -19,8 +19,10 @@ export type HostEvent =
       timing: TimingConfig;
       /** Endless only: the AI's committed direction, shown from T0 + attackRevealMs. Never set online. */
       attackPreview?: Direction;
-      /** Endless only: this round is out of sync (docs/GAME_DESIGN.md §6.1.2). Never set online. */
-      chaos?: ChaosRound | null;
+      /** Endless only: this round is a unique round (GAME_DESIGN §6.1.1). */
+      unique?: UniqueRound;
+      /** Endless only: the beat is faster than the last round's, so a "Faster!" banner plays first. */
+      speedUp?: boolean;
     }
   | {
       type: 'ROUND_RESULT';

@@ -63,6 +63,7 @@ const match = z.object({
   resolvedRounds: count,
   suddenDeath: z.boolean(),
   score: count,
+  dodges: count,
   over: z.object({ winnerSeat: seat.nullable(), reason: overReason }).nullable(),
 });
 

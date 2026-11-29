@@ -3,6 +3,7 @@ import { DEFAULT_BATTLE } from '../../engine';
 import { DEFAULT_NET } from '../../protocol/config';
 import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
 import { FacePhoto } from '../kit/FacePhoto';
 import { BATTLE_PRIVACY, ONLINE_PRIVACY } from '../privacyText';
@@ -54,6 +55,8 @@ export function OnlineScreen({
   const ownFace = useSessionStore((s) => s.ownFace);
   const hasPhoto = ownFace !== null;
   const calibrated = useSessionStore((s) => s.calibrated);
+  // Calibrated before (saved thresholds): later visits only centre the face.
+  const hasThresholds = useSettingsStore((s) => s.calibration !== null);
   const { name, avatar, notice, connecting, mode } = useOnlineStore();
   const text = MODE_TEXT[mode];
   const [code, setCode] = useState(initialCode);
@@ -72,7 +75,7 @@ export function OnlineScreen({
   let missing = '';
   if (!inputReady) missing = 'Loading the camera…';
   else if (choice === null || (choice === 'photo' && !hasPhoto)) missing = 'Take your face photo or pick the stock avatar first.';
-  else if (!calibrationDone) missing = 'Calibrate your head first.';
+  else if (!calibrationDone) missing = hasThresholds ? 'Centre your face first.' : 'Calibrate your head first.';
 
   return (
     <main className="dl-main">
@@ -129,7 +132,7 @@ export function OnlineScreen({
                   disabled={connecting}
                   onClick={() => goTo('calibration')}
                 >
-                  {calibrated ? 'Recalibrate' : 'Calibrate'}
+                  {calibrated ? 'Re-centre' : hasThresholds ? 'Centre my face' : 'Calibrate'}
                 </button>
               )}
             </div>

@@ -38,14 +38,14 @@ export function predictDodge(history: readonly Direction[]): DirectionDistributi
  */
 export function aiChoose(
   history: readonly Direction[],
-  score: number,
+  dodges: number,
   rng: Rng,
   rules: RulesConfig = DEFAULT_RULES,
   allowed: readonly Direction[] = DIRECTIONS,
 ): Direction {
   const r1 = rng.next();
   const r2 = rng.next();
-  const prediction = r1 < predictorWeight(score, rules) ? predictDodge(history) : null;
+  const prediction = r1 < predictorWeight(dodges, rules) ? predictDodge(history) : null;
   const distribution = prediction ?? UNIFORM;
   const order = DIRECTIONS.filter((d) => allowed.includes(d));
   // With all four, no scaling at all, so the old results stay bit-for-bit (TEST_VECTORS).

@@ -59,7 +59,7 @@ function validSolo(stored: unknown): SoloOptions {
     lives: pick(o.lives, SOLO_CHOICES.lives, DEFAULT_SOLO.lives),
     speed: pick(o.speed, ['chill', 'normal', 'fast'] as const, DEFAULT_SOLO.speed),
     directions: pick(o.directions, SOLO_CHOICES.directions, DEFAULT_SOLO.directions),
-    outOfSync: typeof o.outOfSync === 'boolean' ? o.outOfSync : DEFAULT_SOLO.outOfSync,
+    unique: typeof o.unique === 'boolean' ? o.unique : DEFAULT_SOLO.unique,
   };
 }
 

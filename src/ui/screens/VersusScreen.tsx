@@ -119,7 +119,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
           </p>
           {webcam && (
             <Button variant="plain" size="sm" onClick={onRecalibrate}>
-              Recalibrate
+              Re-centre
             </Button>
           )}
         </div>

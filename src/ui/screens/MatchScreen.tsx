@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  DEFAULT_CHAOS,
   DEFAULT_TIMING,
+  UNIQUE_KINDS,
   isDefaultSolo,
-  type ChaosRound,
   type Direction,
   type RoundOutcome,
   type RoundReading,
 } from '../../engine';
+import { stopSpeaking } from '../../audio/voice';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
@@ -29,6 +29,7 @@ import { Hearts } from '../kit/Hearts';
 import { makeGoofy } from '../dl/goofy';
 import { Hand, type HandPose } from '../dl/Hand';
 import { createKillcam, playReplay, type Killcam } from '../dl/killcam';
+import { UNIQUE_TEXT } from '../dl/uniqueRounds';
 
 /** Creates the host and controller for one run. */
 function useEndlessRun(input: DirectionInputProvider) {
@@ -38,10 +39,11 @@ function useEndlessRun(input: DirectionInputProvider) {
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    // The pre-game options are fixed for the whole run.
+    // The pre-game options are fixed for the whole run. LAG needs a camera picture to delay.
     const options = useSettingsStore.getState().solo;
     const counts = isDefaultSolo(options);
-    const newHost = createLocalMatchHost({ seed, clock: performanceClock, options });
+    const uniqueKinds = UNIQUE_KINDS.filter((k) => k !== 'LAG' || input.capabilities.needsCamera);
+    const newHost = createLocalMatchHost({ seed, clock: performanceClock, options, uniqueKinds });
     const controller = createRoundController({
       host: newHost,
       input,
@@ -78,6 +80,7 @@ function useEndlessRun(input: DirectionInputProvider) {
       offRecalibrate();
       controller.stop();
       input.stop();
+      stopSpeaking();
     };
   }, [input, goTo]);
   const run: { host: RefObject<MatchHost | null>; mustRecalibrate: RefObject<boolean> } = {
@@ -92,21 +95,21 @@ const aiDirection = (r: RoundReading | null | undefined): Direction | null =>
   r?.kind === 'DIRECTION' ? r.direction : null;
 
 /** The chant shown for each countdown beat: the third CHAM is "LOOK!". */
-const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', 'LOOK!': 'CHAM!' };
+const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', WAIT: '…', 'LOOK!': 'CHAM!' };
 
 function resultWords(
   you: RoundReading | null,
   ai: Direction | null,
   outcome: RoundOutcome,
-  chaos: ChaosRound | null = null,
+  unique = false,
 ) {
   if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
   if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
   const pointed = ai ? `I pointed ${lower(ai)}` : 'I pointed';
   if (outcome.kind === 'SAFE') {
     const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
-    const points = 1 + (chaos ? DEFAULT_CHAOS.bonusScore : 0);
-    return { text: `${chaos ? 'Double! ' : 'Out of sync! '}+${points}`, tone: 'safe', hint: pointed + went };
+    const text = unique ? 'Out of sync! Double! +2' : 'Out of sync! +1';
+    return { text, tone: 'safe', hint: pointed + went };
   }
   // Left / right only: the host judged an up or down turn as no turn.
   if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && you.direction !== ai)
@@ -118,41 +121,28 @@ function resultWords(
   return { text: 'In sync! Caught!', tone: 'caught', hint: `You looked ${looked}. ${pointed}. Totally in sync!` };
 }
 
-/** What each out-of-sync round does, shown on its banner and through its countdown. */
-const CHAOS_TEXT: Record<ChaosRound['kind'], { banner: string; during: string }> = {
-  LAG: { banner: 'Your camera is running a second late. Trust your neck, not the screen!', during: 'Your camera is lagging…' },
-  LIAR: { banner: "I'll shout a direction. Maybe true, maybe not. Don't let it pull you!", during: "Don't listen to me!" },
-  OFFBEAT: { banner: 'The last CHAM will keep you waiting. Hold your nerve!', during: 'Hold your nerve…' },
-  DESYNC: { banner: "Sound and picture are out of sync. Watch, don't listen!", during: "Watch, don't listen!" },
-};
-
-/** LIAR: the shout, spoken if sound is on. Speech never leaves the device. */
-function speak(word: string) {
-  try {
-    if (useSettingsStore.getState().mute || !('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(word);
-    u.rate = 1.6;
-    u.pitch = 1.2;
-    u.volume = useSettingsStore.getState().volume;
-    speechSynthesis.speak(u);
-  } catch {
-    // Speech is a bonus; the shout is also on screen.
-  }
-}
-
-/** OFFBEAT: true once the second CHAM's beat has passed and the long wait has begun. */
-function useOffbeatWait(active: boolean, beatMs: number) {
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setTimeout(() => setWaiting(true), beatMs);
-    return () => {
-      window.clearTimeout(id);
-      setWaiting(false);
-    };
-  }, [active, beatMs]);
-  return active && waiting;
+/**
+ * Announces a unique round (or a faster beat) once it is scheduled, before its countdown starts.
+ * It sits above the catch replay, so it is never hidden.
+ */
+function RoundAnnouncement() {
+  const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
+  const beatMs = useMatchStore((s) => s.beatMs);
+  if (!intro) return null;
+  const about = intro.unique ? UNIQUE_TEXT[intro.unique.kind] : null;
+  return (
+    <div className="dl-announce" role="status">
+      <div className="dl-card">
+        <p className="dl-announce-kicker">{about ? 'Unique round!' : 'Faster!'}</p>
+        {about && <p className="dl-announce-name">{about.name}</p>}
+        <p className="dl-announce-about">
+          {about
+            ? `${about.about} Double points!${intro.speedUp ? ' And faster!' : ''}`
+            : `The beat is now ${beatMs} ms.`}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -162,18 +152,13 @@ function useOffbeatWait(active: boolean, beatMs: number) {
 export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
-  const beatMs = useMatchStore((s) => s.beatMs);
   const facePrompt = useMatchStore((s) => s.facePrompt);
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   const attackPreview = useMatchStore((s) => s.attackPreview);
-  const chaos = useMatchStore((s) => s.chaos);
+  const unique = useMatchStore((s) => s.unique);
+  const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
   const twoWay = useMatchStore((s) => s.solo.directions === 2);
-  const waiting = useOffbeatWait(chaos?.kind === 'OFFBEAT' && beat === '1' && !result, beatMs);
-  const shout = chaos?.kind === 'LIAR' && beat === '1' && !result ? chaos.shout : null;
-  useEffect(() => {
-    if (shout) speak(lower(shout));
-  }, [shout]);
 
   const ai = aiDirection(result?.readings[1]);
   // Point from T0 + attackRevealMs (the controller fills attackPreview then), before the result.
@@ -189,21 +174,23 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   if (point) pose = point;
   else if (beat) pose = 'shake';
   const pointing = point !== null;
-  // An out-of-sync round is scheduled but its countdown has not started: the banner.
-  const banner = !result && phase === 'READY' && chaos !== null;
   let chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
-  if (banner) chant = 'OUT OF SYNC!';
-  else if (shout) chant = `${shout}!`;
-  else if (waiting) chant = '…';
-  const words = result ? resultWords(result.readings[0] ?? null, ai, result.outcome, chaos) : null;
+  // The Liar shouts its decoy on the second CHAM.
+  if (!result && beat === '1' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
+  const words = result
+    ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null)
+    : null;
 
   let hint = '';
-  if (words) hint = words.hint;
-  else if (banner && chaos) hint = `${CHAOS_TEXT[chaos.kind].banner} Dodge for +${1 + DEFAULT_CHAOS.bonusScore}!`;
+  // RoundAnnouncement shows a unique or faster round above everything else.
+  if (intro) hint = '';
+  else if (words) hint = words.hint;
   else if (phase === 'READY') hint = 'Hold still, face front.';
-  else if (waiting) hint = 'Wait for it…';
-  else if (beat && chaos) hint = CHAOS_TEXT[chaos.kind].during;
-  else if (beat) hint = twoWay ? 'Turn left or right on the last CHAM, just not where I point!' : 'Turn on the last CHAM, just not where I point!';
+  else if (beat === 'WAIT') hint = 'Wait for it…';
+  else if (beat)
+    hint = twoWay
+      ? 'Turn left or right on the last CHAM, just not where I point!'
+      : 'Turn on the last CHAM, just not where I point!';
   if (!result && ownReading?.kind === 'DIRECTION') hint = `You looked ${lower(ownReading.direction)}…`;
 
   return (
@@ -213,8 +200,8 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
       <div key={chant} className={`dl-chant pop${chant.length > 6 ? ' long' : ''}`}>
         {chant}
       </div>
-      <div className={`dl-result ${banner ? 'caught' : (words?.tone ?? '')}`} aria-live="polite">
-        {banner && chaos ? `${chaos.kind} round` : words?.text}
+      <div className={`dl-result ${words?.tone ?? ''}`} aria-live="polite">
+        {words?.text}
       </div>
       <div className="dl-hint">{hint}</div>
       {phase === 'READY' && facePrompt && (
@@ -222,7 +209,7 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
           <p style={{ margin: 0 }}>{webcam ? 'Face front to start.' : 'Face front (release the arrow keys) to start.'}</p>
           {webcam && (
             <button type="button" className="dl-btn sm go" onClick={onRecalibrate}>
-              Recalibrate
+              Re-centre
             </button>
           )}
         </div>
@@ -268,7 +255,7 @@ interface Flash {
 function useCatchFlash(needsCamera: boolean) {
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  /** The frame ring, also read by the LAG round's delayed self view. */
+  /** Also read by the self view in a LAG round. */
   const killcamRef = useRef<Killcam | null>(null);
   useEffect(() => {
     let live = true;
@@ -297,7 +284,7 @@ function useCatchFlash(needsCamera: boolean) {
       if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
-      const words = resultWords(you, ai, r.outcome);
+      const words = resultWords(you, ai, r.outcome, s.unique !== null);
       const profile = currentProfile(useProfileStore.getState());
       const goofy = makeGoofy(profile?.photo ?? '').then((img) => {
         if (img) {
@@ -338,38 +325,6 @@ function useCatchFlash(needsCamera: boolean) {
     };
   }, [needsCamera]);
   return { flash, canvasRef, killcamRef };
-}
-
-/**
- * LAG rounds: covers the self view (picture and arrow) with the camera as it was `lagMs` ago, from
- * the frames kept on this device for the replay.
- */
-function LagView({ killcam }: { killcam: RefObject<Killcam | null> }) {
-  const chaos = useMatchStore((s) => s.chaos);
-  const result = useMatchStore((s) => s.lastResult);
-  const ref = useRef<HTMLCanvasElement>(null);
-  const lagMs = chaos?.kind === 'LAG' && !result ? chaos.lagMs : null;
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext('2d');
-    if (lagMs === null || !canvas || !ctx) return;
-    let raf = 0;
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      const frames = killcam.current?.clip(0, performance.now() - lagMs) ?? [];
-      const frame = frames[frames.length - 1];
-      if (frame) ctx.drawImage(frame.canvas, 0, 0, canvas.width, canvas.height);
-    };
-    draw();
-    return () => cancelAnimationFrame(raf);
-  }, [lagMs, killcam]);
-  if (lagMs === null) return null;
-  return (
-    <div className="dl-lagview" aria-hidden="true">
-      <canvas ref={ref} width={240} height={180} />
-      <span>LAG +{(lagMs / 1000).toFixed(2)}s</span>
-    </div>
-  );
 }
 
 export interface RecalibrationProps {
@@ -474,9 +429,9 @@ export function MatchScreen({
             <HealthNotice input={input} />
           </div>
           <div className="dl-selfview">
-            <SelfView input={input} />
-            <LagView killcam={killcamRef} />
+            <SelfView input={input} lag={input.capabilities.needsCamera ? killcamRef : undefined} />
           </div>
+          <RoundAnnouncement />
           {flash && (
             <div className="dl-flash">
               <div>
@@ -507,12 +462,12 @@ export function MatchScreen({
               <div className="dl-card" style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                 <p role="status" style={{ margin: 0, fontWeight: 900 }}>
                   {pauseReason === 'RECALIBRATE'
-                    ? `Paused: too many void rounds in a row. Recalibrate${required ? ' to resume.' : ', then resume.'}`
+                    ? `Paused: too many void rounds in a row. Re-centre your face${required ? ' to resume.' : ', then resume.'}`
                     : 'Paused'}
                 </p>
                 {required ? (
                   <button type="button" className="dl-btn go" onClick={() => setCalibrating('required')}>
-                    Recalibrate
+                    Re-centre
                   </button>
                 ) : (
                   <button type="button" className="dl-btn go" onClick={resume}>

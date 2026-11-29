@@ -42,10 +42,14 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-28: every screen now uses the main menu's style, `src/scene/` and the three.js packages are
   gone (this replaces the 3D items under Phases 2, 4 and 6 above), and face photos are circular.
   Typecheck, lint and build pass; the new look has not been checked in a browser.
-- 2026-11-29: a solo pre-game menu (lives, starting speed, directions, out-of-sync rounds;
-  `ui/screens/SoloMenu.tsx`, `engine/chaos.ts`, GAME_DESIGN §6.1.1 and §6.1.2). Typechecked only against
-  stub library types (no `node_modules` at the time); lint and build not run. Not yet checked in
-  a browser, with a camera or by ear.
+- 2026-11-29: a solo pre-game menu (lives, starting speed, directions, unique rounds;
+  `ui/screens/SoloMenu.tsx`, GAME_DESIGN §6.1.2), merged from a teammate's branch, and Endless
+  unique rounds (`engine/unique.ts`, GAME_DESIGN §6.1.1), the LIAR voice (`audio/voice.ts`) and the
+  "Faster!" banner. The ramp now counts `MatchState.dodges`. Checked by typecheck, lint, build and
+  a script against the vectors; not yet checked in a browser, by ear or with a camera.
+- 2026-11-29: calibrate once. With saved thresholds a visit only centres the face (framing and
+  neutral); Options → "Recalibrate my head" runs every step (`CalibrationScreen` `full` prop,
+  ARCHITECTURE §5.4). In-match and Online buttons now say "Re-centre". Not yet checked with a camera.
 - 2026-11-29: online **battle royale** (up to 6, GAME_DESIGN §6.4, MULTIPLAYER §11) and the **Duel
   rule** for 1v1 (roles swap every round). Home now has Battle royale and 1v1 Duel tiles; the online
   setup and lobbies use the Cham Cham Cham lobby look. Typechecked against stub types (and the
@@ -179,10 +183,16 @@ docs/phases/   task cards
 ## Rules at a glance (full text in `docs/GAME_DESIGN.md`)
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
-  dodges. Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms).
+  points (+1 per dodge). Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms),
+  with a "Faster!" banner. From the 3rd round, 42% of rounds are **unique rounds** (LAG, LIAR,
+  OFFBEAT, DESYNC; a dodge scores +2), which can be turned off in the Solo menu.
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
-  round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
-- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450; false start from
+  round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker
+  `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
+- **Battle royale (online, up to 6):** everyone dodges the host's finger; 3 lives; a freeze or lost
+  face counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
+- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450 (Endless and
+  practice: −150 to +400, confirm by +550, hand points at +400: `ENDLESS_TIMING`); false start from
   `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 
