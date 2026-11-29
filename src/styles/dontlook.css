@@ -300,6 +300,7 @@
 /* The hand remounts on every beat and on reveal, so the point uses keyframes (they play on mount), not transitions. */
 .dl-hand { width: clamp(170px, 30vw, 280px); }
 .dl-hand .finger { transform-box: view-box; transform-origin: 95px 56px; transform: scaleX(0); }
+/* Keep 0.16s equal to -attackRevealMs (engine/config.ts), so the finger is fully out on LOOK. */
 .dl-hand.point .finger { transform: scaleX(1); animation: dl-finger 0.16s ease-out; }
 @keyframes dl-finger { from { transform: scaleX(0); } }
 .dl-hand.point .body { animation: dl-jab 0.22s ease-out; }

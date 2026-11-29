@@ -199,7 +199,7 @@ docs/phases/   task cards
 - **Battle royale (online, up to 6):** everyone dodges the host's finger; 3 lives; a freeze or lost
   face counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
 - Countdown "READY", "SET", then "LOOK!" at `T0`; onset −150 to +400 (both included); confirm by
-  +550, in every mode. The Endless hand points on "LOOK!". False start from `−beatMs`.
+  +550, in every mode. The Endless finger extends from −160, fully out on "LOOK!". False start from `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 
 ## Docs index

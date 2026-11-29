@@ -82,10 +82,10 @@ There is no 3D view (project owner, 2026-11-28). A 2D helmet will be designed se
 no head is shown:
 
 - **Endless:** the 2D cartoon hand (`ui/dl/Hand.tsx`) is the attacker. It shakes on the beats and
-  points in the AI's direction on "LOOK!" (`T0`; project owner, 2026-11-29). A turn can still start
-  until the window shuts, so a quick player may react to the finger; the owner accepts this. The
-  point stays up until the next countdown starts, and the catch replay waits `resolveRevealMs`
-  before it covers the arena.
+  starts pointing in the AI's direction 160 ms before "LOOK!", and the finger is fully extended on
+  "LOOK!" (project owner, 2026-11-29). The direction is visible while it extends, on purpose, to give
+  the player time to react. The point stays up until the next countdown starts, and the catch replay
+  waits `resolveRevealMs` before it covers the arena.
 - **Versus:** the same hand appears in the arena only while the opponent attacks. Both choices appear
   as named arrows on reveal.
 - **Face capture:** the confirm step shows the photo as a flat circular picture.

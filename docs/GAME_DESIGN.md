@@ -116,7 +116,7 @@ below as `beatMs` moves with it.
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −150 to +550 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
-| `attackRevealMs` | 0 | Endless: the hand points at `T0`, on "LOOK!" (project owner, 2026-11-29). Unused online |
+| `attackRevealMs` | −160 | Endless: the finger starts extending at `T0 − 160` and is fully out on "LOOK!" (project owner, 2026-11-29). Unused online |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
 | `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between "SET" and `T0` (§6.1.1) |
 | `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
@@ -253,9 +253,9 @@ speed the run up):
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
 | `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
 
-**Finger on "LOOK!" (project owner, 2026-11-29).** The hand points at `T0`, together with "LOOK!".
-The window (§4) is the same in every mode, so turns can still start for 400 ms afterwards and a quick
-player may react to the finger; the owner accepts this.
+**Finger lead-up (project owner, 2026-11-29).** The hand turns the AI's way and starts extending its
+finger at `T0 − 160` (`attackRevealMs`), so it is fully out on "LOOK!". The direction is visible
+while it extends, on purpose, to give the player time to react: turns can still start until `T0 + 400`.
 
 The countdown and the false-start zone follow `beatMs`. The grace, the window and the drain never
 change during a run. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is

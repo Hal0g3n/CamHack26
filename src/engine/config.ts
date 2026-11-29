@@ -14,7 +14,7 @@ export interface TimingConfig {
   readonly trackingGapMs: number;
   readonly minTrackedFrames: number;
   readonly resolveRevealMs: number;
-  /** Endless: the hand points at T0 + this. 0: on LOOK. */
+  /** Endless: the hand starts pointing at T0 + this. Negative: before LOOK. */
   readonly attackRevealMs: number;
   readonly hitFeedbackMs: number;
   readonly roleSwapMs: number;
@@ -72,7 +72,8 @@ export const DEFAULT_TIMING = {
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
-  attackRevealMs: 0, // unused online (no preview)
+  // Minus the finger's 0.16 s extension (`dl-finger`, dontlook.css): fully out on LOOK. Unused online.
+  attackRevealMs: -160,
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,
   voidNoticeMs: 1200,
