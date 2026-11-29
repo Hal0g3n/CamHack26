@@ -1,9 +1,8 @@
 // The 1v1 Duel's two cameras side by side (UI_AND_THEME §5, MULTIPLAYER §6.1): your own camera with
-// your live arrow, and the opponent's live video, hidden from SET until the round result.
+// your live arrow, and the opponent's live video, shown the whole time (owner, 2026-11-29).
 import { useEffect, useRef, useState } from 'react';
 import type { DirectionState, RoundReading, Seat } from '../../engine';
 import type { DirectionInputProvider, InputHealth } from '../../input/DirectionInputProvider';
-import type { Beat } from '../../match/phases';
 import type { VideoChannel } from '../../net/socket';
 import { useMatchStore } from '../../stores/matchStore';
 import { useOnlineStore } from '../../stores/onlineStore';
@@ -14,13 +13,9 @@ import { FacePhoto } from '../kit/FacePhoto';
 import { setDirectionArrow } from '../kit/setDirectionArrow';
 import { CameraVideo } from './CameraVideo';
 
-/** From SET until the result, neither player may see the other turn (referee rule, §5). */
-export const videoHidden = (beat: Beat | null) => beat === 'SET' || beat === 'WAIT' || beat === 'LOOK!';
-
 /**
- * Sends this player's camera to the opponent while the Duel screen is open. The sent copy goes
- * black from SET until the result, at the sender, so no modified browser can peek. The tracker
- * keeps its own, untouched track.
+ * Sends this player's camera to the opponent while the Duel screen is open, the whole time. It sends
+ * a clone, so stopping it never touches the tracker's own track.
  */
 export function useSendVideo(
   video: VideoChannel | null,
@@ -33,23 +28,16 @@ export function useSendVideo(
     if (!video || !enabled || !input.capabilities.needsCamera || health === 'ERROR') return;
     let live = true;
     let sent: MediaStream | null = null;
-    const gate = () => {
-      const hidden = videoHidden(useMatchStore.getState().beat);
-      for (const track of sent?.getVideoTracks() ?? []) track.enabled = !hidden;
-    };
     openCamera().then(
       (stream) => {
         if (!live) return;
         sent = new MediaStream(stream.getVideoTracks().map((track) => track.clone()));
-        gate();
         video.send(sent);
       },
       () => {}, // the tracker reports camera problems
     );
-    const offBeat = useMatchStore.subscribe(gate);
     return () => {
       live = false;
-      offBeat();
       video.send(null);
       for (const track of sent?.getTracks() ?? []) track.stop();
     };
@@ -116,7 +104,6 @@ export function RivalCam({ video, rival }: { video: VideoChannel | null; rival: 
   }, [stream]);
 
   const face = useOnlineStore((s) => s.rivalFace);
-  const hidden = useMatchStore((s) => videoHidden(s.beat));
   const result = useMatchStore((s) => s.lastResult);
   const rivalSeat: Seat = useMatchStore((s) => (s.mySeat === 0 ? 1 : 0));
   const theirs = result?.readings[rivalSeat];
@@ -131,14 +118,6 @@ export function RivalCam({ video, rival }: { video: VideoChannel | null; rival: 
           ) : (
             <p className="empty">No video</p>
           ))}
-        {hidden && (
-          <div className="cover" role="status">
-            <span className="q" aria-hidden="true">
-              ?
-            </span>
-            <span>Hidden until the result</span>
-          </div>
-        )}
         <span className="who">{rival}</span>
       </div>
       <div className="arrow">

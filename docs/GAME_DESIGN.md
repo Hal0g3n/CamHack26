@@ -60,6 +60,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 100 (a technical floor, not a cap) | Endless (§6.1) |
 | `batchSize` | 3 resolved rounds | Endless: batches (§6.1) |
 | `unique.multiplier` | 2 | Endless unique rounds (§6.1.1) |
+| `unique.everyRounds` | 5 resolved rounds | Endless: one unique round per cycle (§6.1.1), separate from batches |
 
 ## 3. Resolution order
 
@@ -249,7 +250,7 @@ the same engine and timeline.
   rounds. Hits count towards a batch; voided rounds do not. `batch = floor(resolvedRounds / 3) + 1`,
   using `resolvedRounds` before the round.
 - **Score:** a dodge scores `batch` points (1 in the first batch, 2 in the second, and so on, with no
-  cap). Each batch has one unique round (§6.1.1), where a dodge scores `batch × unique.multiplier`.
+  cap). One round in every 5 is a unique round (§6.1.1), where a dodge scores `batch × unique.multiplier`.
   With unique rounds off, the batches still raise the points and the tempo.
 - **Attacker:** the AI attacks with a 2D pointing hand. No head is shown until the 2D helmet is
   designed (§7.1).
@@ -316,13 +317,15 @@ points, so they score nothing extra there.
 The project owner removed `LAG` (a late self view, no real challenge) and `LIAR` (a spoken false
 direction, which gave away a safe move) and added `MULTI-FINGER` on 2026-11-29.
 
-- **One per batch (project owner, 2026-11-29):** each batch has exactly one unique round, at a random
-  position from the 2nd to the 3rd round of the batch, never the 1st. The position is
-  `1 + floor(r · 2)` (counting from 0), where `r` is the first draw of an RNG seeded with
-  `(seed ^ 0x85ebca6b) + batch`, so it depends only on the run's seed and the batch.
+- **One per cycle (project owner, 2026-11-29):** unique rounds run in cycles of `unique.everyRounds` (5)
+  resolved rounds, separate from the 3-round batches; `cycle = floor(resolvedRounds / 5) + 1`. Each
+  cycle has exactly one unique round, at a random
+  position from the 2nd to the 5th round of the cycle, never the 1st. The position is
+  `1 + floor(r · 4)` (counting from 0), where `r` is the first draw of an RNG seeded with
+  `(seed ^ 0x85ebca6b) + cycle`, so it depends only on the run's seed and the cycle.
 - **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
   seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
-  two numbers `r1`, `r2`. It fires only in the batch's unique position. `r1` picks the kind uniformly
+  two numbers `r1`, `r2`. It fires only in the cycle's unique position. `r1` picks the kind uniformly
   from the enabled kinds (in the order below), and `r2` sets its detail. A voided or re-paused unique
   round is still unique when it is scheduled again, but it rolls its kind again.
 - **Announcement:** "Unique round!", the kind's name and its description, plus "Double points!",
@@ -387,8 +390,8 @@ as Endless rounds (`createRoundPlanner`, `engine/roundPlan.ts`) and use the same
   100 ms technical floor (owner, 2026-11-29),
   with the "Faster!" banner (§6.1). Every battle round resolves, so every round counts. This
   replaced a 25 ms step every 2 rounds.
-- **Unique rounds:** one in each batch, never its first, with the same kinds, banner and sting
-  (§6.1.1). With `MULTI-FINGER`, matching either finger is caught.
+- **Unique rounds:** one in every 5 rounds (`unique.everyRounds`), never the first of the 5, with
+  the same kinds, banner and sting (§6.1.1). With `MULTI-FINGER`, matching either finger is caught.
 - **Finger lead-up:** the finger extends from `T0 − 160` (`attackRevealMs`). The referee picks it
   uniformly over the directions in play (one draw), fixed when the round is scheduled, and **sends
   it with the schedule** so every player sees it at the same moment. A modified client could read it

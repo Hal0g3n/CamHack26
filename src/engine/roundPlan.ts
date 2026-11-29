@@ -4,14 +4,19 @@
 import {
   DEFAULT_RULES,
   DEFAULT_TIMING,
-  batchNumber,
   timingForRound,
   type RulesConfig,
   type TimingConfig,
 } from './config';
 import { createRng } from './rng';
 import { DIRECTIONS, type Direction } from './types';
-import { rollUniqueRound, uniqueSlot, type UniqueKind, type UniqueRound } from './unique';
+import {
+  rollUniqueRound,
+  uniqueCycle,
+  uniqueSlot,
+  type UniqueKind,
+  type UniqueRound,
+} from './unique';
 
 /** A separate stream for unique rounds, so the finger's draws stay as in TEST_VECTORS. */
 const UNIQUE_STREAM = 0x9e3779b9;
@@ -83,7 +88,7 @@ export function createRoundPlanner({
       const progress = { mode: 'ENDLESS', resolvedRounds } as const;
       const ramped = timingForRound(timing, progress, rules);
       const direction = pickDirection();
-      const slot = uniqueSlot(seed, batchNumber(resolvedRounds, rules), rules);
+      const slot = uniqueSlot(seed, uniqueCycle(resolvedRounds, rules), rules);
       const unique = rollUniqueRound(
         progress,
         kinds,

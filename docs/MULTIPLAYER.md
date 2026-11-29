@@ -173,9 +173,9 @@ stock avatar instead.
   camera's video track to the other as a one-way PeerJS media call (`VideoChannel` in
   `src/net/socket.ts`). The host calls the earliest connected guest; the guest calls the room ID.
   Each side answers incoming calls receive-only, and only from that one peer.
-- **Fairness:** the sender disables its cloned track (black frames) from SET until the round result,
-  so the referee rule "no reading before both commit" holds even against a modified client. The
-  receiver also covers the box with "?" for the same span.
+- **Fairness:** the video stays live for the whole round (owner, 2026-11-29). A defender can see the
+  attacker turn on video before the result; the referee still reveals no reading early, but the
+  video can. The opponent's arrow still appears only with the result.
 - A stock-avatar player sends no video. Battle royale sends none. Video is never recorded; it stops
   when the screen closes or the room ends.
 

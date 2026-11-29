@@ -79,7 +79,8 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: speed-ups every 3 rounds and uncapped. Endless batches are now 3 rounds (points,
   tempo and the unique round follow), battle royale speeds up every 3 rounds, and both drop 25 ms a
   step down to a 100 ms technical floor (was 450). The beat edge pulse stops below 334 ms (flash
-  safety). Not yet played at high tempo.
+  safety). Not yet played at high tempo. Unique rounds then got their own 5-round cycle
+  (`unique.everyRounds`, one per cycle, never its first), separate from the 3-round batches.
 - 2026-11-29: battle royale uses Endless's core: a shared round planner (`engine/roundPlan.ts`) and
   catch rule (`engine/catch.ts`), the early finger, unique rounds, batch tempo and the same settings
   popup for the host; no points; protocol `battle-3`. Checked by typecheck, lint, build, a recording
@@ -90,7 +91,7 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   lint and build; not yet checked in a browser or by ear.
 - 2026-11-29: the 1v1 Duel screen follows the owner's sketches (`reference images/`): your camera,
   the round, their **live video** side by side, arrows under each (theirs only at the result). Video
-  is a PeerJS call (`net/socket.ts` `VideoChannel`), blanked at the sender from SET until the result.
+  is a PeerJS call (`net/socket.ts` `VideoChannel`), shown the whole round (owner's choice: a defender can see the attacker turn).
   Typechecked, linted and built; not run with two cameras or across devices.
 
 ## Stack
@@ -198,7 +199,7 @@ docs/phases/   task cards
 2. **No per-frame React state.** Inference and beats use refs, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
 3. **Privacy.** Landmarks and pose never leave the device or reach logs. Live video leaves it only in a
-   1v1 Duel match, to the opponent, blanked from SET until each result, and never for a stock-avatar
+   1v1 Duel match, to the opponent, for the whole round, and never for a stock-avatar
    player (owner's decision, 2026-11-29; MULTIPLAYER §6.1). Online sends one
    face snapshot, including hair and some background, to the opponent after notice, keeps it only in
    memory and drops it when the room closes.
@@ -223,8 +224,8 @@ docs/phases/   task cards
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
   points. Rounds come in **batches of 3** (voids don't count). A dodge scores the batch number
-  (1, 2, 3…), and after each batch the beat gets 25 ms faster (uncapped; 100 ms technical floor), with a "Faster!" banner. Each
-  batch has one **unique round** (MULTI-FINGER, OFFBEAT, DESYNC), never its first, worth double; these
+  (1, 2, 3…), and after each batch the beat gets 25 ms faster (uncapped; 100 ms technical floor), with a "Faster!" banner. Every
+  5 rounds bring one **unique round** (MULTI-FINGER, OFFBEAT, DESYNC), never the first of the 5, worth double; these
   can be turned off in the Solo menu. Every 5 dodges the AI predicts better.
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
   round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker
