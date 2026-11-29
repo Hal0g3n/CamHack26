@@ -239,7 +239,7 @@ export function createReferee({
     const [min, max] = DEFAULT_NET.maxOneWayClampMs;
     const maxRtt = Math.max(0, ...players.map((p) => p?.rttMs ?? 0));
     const maxOneWay = Math.min(Math.max(maxRtt / 2, min), max);
-    const t0Ms = clock.now() + 3 * DEFAULT_TIMING.beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
+    const t0Ms = clock.now() + 2 * DEFAULT_TIMING.beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
     round = {
       roundId: match.roundId,
       t0Ms,

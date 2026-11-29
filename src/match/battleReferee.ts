@@ -136,7 +136,7 @@ export function createBattleReferee({
     const [min, max] = DEFAULT_NET.maxOneWayClampMs;
     const maxRtt = Math.max(0, ...[...players.values()].map((p) => p.rttMs));
     const maxOneWay = Math.min(Math.max(maxRtt / 2, min), max);
-    const t0Ms = clock.now() + 3 * beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
+    const t0Ms = clock.now() + 2 * beatMs + maxOneWay + DEFAULT_NET.scheduleMarginMs;
     round = {
       roundId: roundNo,
       t0Ms,

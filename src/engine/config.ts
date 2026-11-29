@@ -14,17 +14,17 @@ export interface TimingConfig {
   readonly trackingGapMs: number;
   readonly minTrackedFrames: number;
   readonly resolveRevealMs: number;
-  /** Endless: the hand points at T0 + this, before the result at +450. */
+  /** Endless: the hand points at T0 + this. 0: on LOOK. */
   readonly attackRevealMs: number;
   readonly hitFeedbackMs: number;
   readonly roleSwapMs: number;
   readonly voidNoticeMs: number;
   readonly serverCommitDeadlineMs: number;
-  /** Endless OFFBEAT: the pause between beat 1 and T0 for this round; 0 otherwise. */
+  /** Endless OFFBEAT: the pause between SET and T0 for this round; 0 otherwise. */
   readonly offbeatPauseMs: number;
   readonly offbeatPauseMinMs: number;
   readonly offbeatPauseMaxMs: number;
-  /** Endless: banners shown after scheduling, before beat 3. */
+  /** Endless: banners shown after scheduling, before READY. */
   readonly uniqueBannerMs: number;
   readonly speedUpBannerMs: number;
   /** Endless LAG: how late the self view runs. */
@@ -64,15 +64,15 @@ export const DEFAULT_TIMING = {
   readyPromptMs: 4000,
   localScheduleLeadMs: 200,
   beatMs: 600,
-  earlyGraceMs: 100,
-  windowMs: 300,
+  earlyGraceMs: 150,
+  windowMs: 400,
   lockInDrainMs: 150,
   lateFrameGraceMs: 100,
   confirmFrames: 2,
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
-  attackRevealMs: 150, // unused online (no preview); Endless uses ENDLESS_TIMING
+  attackRevealMs: 0, // unused online (no preview)
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,
   voidNoticeMs: 1200,
@@ -84,17 +84,6 @@ export const DEFAULT_TIMING = {
   speedUpBannerMs: 1800,
   lagMs: 950,
   desyncBeatFraction: 0.55,
-} as const satisfies TimingConfig;
-
-/**
- * Endless judges turns more leniently than Versus (project owner, 2026-11-29): onsets from −150 to
- * +400, confirmed by +550. The hand points when the window shuts, so it cannot be watched and dodged.
- */
-export const ENDLESS_TIMING = {
-  ...DEFAULT_TIMING,
-  earlyGraceMs: 150,
-  windowMs: 400,
-  attackRevealMs: 400,
 } as const satisfies TimingConfig;
 
 export const DEFAULT_RULES = {
@@ -153,7 +142,7 @@ export const isDefaultSolo = (o: SoloOptions): boolean =>
 export function soloConfig(
   o: SoloOptions,
   rules: RulesConfig = DEFAULT_RULES,
-  timing: TimingConfig = ENDLESS_TIMING,
+  timing: TimingConfig = DEFAULT_TIMING,
 ): { rules: RulesConfig; timing: TimingConfig } {
   return {
     rules: { ...rules, startingLives: o.lives },

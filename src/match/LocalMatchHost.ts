@@ -86,7 +86,7 @@ export function createLocalMatchHost({
           clock.now() +
           timing.localScheduleLeadMs +
           bannerMs +
-          3 * timing.beatMs +
+          2 * timing.beatMs +
           timing.offbeatPauseMs,
         attackerSeat: state.attackerSeat,
         timing,

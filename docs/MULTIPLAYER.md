@@ -86,9 +86,9 @@ offset = s - (c0 + c1) / 2          // serverTime ≈ clientTime + offset
 - Do not change the offset during a round.
 - Offset error is bounded by about half the RTT, and comes from path asymmetry.
 
-**Scheduling:** `t0Server = now + 3·beatMs + maxOneWay + scheduleMarginMs`, where `maxOneWay` is half
+**Scheduling:** `t0Server = now + 2·beatMs + maxOneWay + scheduleMarginMs`, where `maxOneWay` is half
 the larger recent RTT, clamped to 50–500 ms. Versus always uses `beatMs` 600. Each client computes
-`t0Local = t0Server - offset`, then schedules beats on the audio clock. If "3" is already past on
+`t0Local = t0Server - offset`, then schedules beats on the audio clock. If "READY" is already past on
 arrival, submit `VOID / SCHEDULE_MISSED`.
 
 | Best RTT | Response |
@@ -100,7 +100,7 @@ arrival, submit `VOID / SCHEDULE_MISSED`.
 After 2 `SCHEDULE_MISSED` rounds of your own in a match, warn in the match too.
 
 **Fairness:** both see "LOOK!" at about the same moment (target skew under 50 ms), and each window is
-measured on the player's own clock from `t0Local`. Latency never shortens the 300 ms window. The
+measured on the player's own clock from `t0Local`. Latency never shortens the 400 ms window. The
 host has no network delay to the referee, but its window and deadline are the same as the guest's.
 
 ## 5. Round protocol
@@ -123,8 +123,8 @@ S → A,B : round_result {matchId, roundId, readings, outcome, match}   (both in
 - **One commit per seat per round.** An identical resend is acknowledged again; a different one is
   rejected. Match, round and seat identify it.
 - **Plausibility:** reject stale match or round IDs (`STALE_ROUND`); `DIRECTION` onsets outside
-  [−100, +300]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal
-  client sends after +450; the margin covers clock error). A rejected commit counts as missing, and
+  [−150, +400]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal
+  client sends after +550; the margin covers clock error). A rejected commit counts as missing, and
   that seat cannot send another for the round.
 - When both commits are in (or at the deadline), the referee calls the shared `resolveRound`.
 - A result that ends the match carries it in `match.over`. `match_over` is sent only when the referee
@@ -261,7 +261,7 @@ These are the Phase 5 checks; automated room tests are optional and belong to Ph
 
 | Key | Default |
 |---|---|
-| `protocolBuild` | `versus-1` |
+| `protocolBuild` | `versus-3` |
 | `syncJoinSamples` / `syncJoinIntervalMs` | 8 / 100 (also the spacing between rounds) |
 | `syncBetweenRounds` / `syncWindowSize` / `syncMaxAgeMs` | 3 / 20 / 60000 |
 | `maxOneWayClampMs` | [50, 500] |
@@ -288,7 +288,7 @@ reconnect), with its own messages so Versus is untouched.
   never reaches a Duel room and the reverse. Seat 0 is the host's own player over the loopback;
   guests take the lowest free seat up to 5. A seventh joiner gets `ROOM_FULL`. Someone who joins
   during a battle watches it and plays the next.
-- **Messages:** `src/protocol/battle.ts` (types and Zod schemas, build `battle-1`). Pings, pongs
+- **Messages:** `src/protocol/battle.ts` (types and Zod schemas, build `battle-2`). Pings, pongs
   and RTT reports are the same as Versus, so `createClockSync` serves both.
 - **Faces:** each player sends **one** JPEG thumbnail (about 128 px, at most 40,000 characters) of
   the same face snapshot Duel sends, after the notice on the setup screen. The referee relays it

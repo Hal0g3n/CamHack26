@@ -204,9 +204,9 @@ type Phase =
 | From | Event / guard | To |
 |---|---|---|
 | `LOBBY` | Endless: face and calibration (or keyboard mode) ready; Versus: both pressed Ready | `READY` |
-| `READY` | Round scheduled (needs every side ready) and the clock reaches `T0 − 3·beatMs` | `BEAT_COUNTDOWN` |
+| `READY` | Round scheduled (needs every side ready) and the clock reaches `T0 − 2·beatMs` | `BEAT_COUNTDOWN` |
 | `BEAT_COUNTDOWN` | Clock reaches `T0` | `ACTIVE_WINDOW` |
-| `ACTIVE_WINDOW` | Clock reaches `T0 + 300` | `LOCK_IN` |
+| `ACTIVE_WINDOW` | Clock reaches `T0 + windowMs` (400) | `LOCK_IN` |
 | `LOCK_IN` | Round result arrives (never before the local reading is final) | `RESOLVE` or `VOID` |
 | `RESOLVE` | Reveal done, `HIT` | `HIT_FEEDBACK` |
 | `RESOLVE` | Reveal done, Versus, `SAFE` or `FORFEIT` | `ROLE_SWAP` |
@@ -291,7 +291,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 
 | Object | File | Holds | Defaults listed in |
 |---|---|---|---|
-| `TimingConfig`, `DEFAULT_TIMING`, `ENDLESS_TIMING` | `src/engine/config.ts` | Round timeline and judging (Endless: a lenient window, GAME_DESIGN §6.1) | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
+| `TimingConfig`, `DEFAULT_TIMING` | `src/engine/config.ts` | Round timeline and judging | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
 | `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp and unique rounds | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
@@ -367,9 +367,9 @@ Webcam health, highest priority first: `ERROR`, `NEEDS_CALIBRATION` (no neutral 
 `NO_FACE`, `LOW_FPS`, `OK`.
 
 **`readRound` contract.** The round controller calls it as soon as the round is scheduled (at least
-three beats before `T0`), so the provider keeps every frame from then on in its `SampleBuffer`
-(capacity 512 frames). It resolves when the first frame captured after `T0 + 450` arrives, or at
-wall clock `T0 + 450 + lateFrameGraceMs`, whichever is first. Then it returns
+two beats before `T0`), so the provider keeps every frame from then on in its `SampleBuffer`
+(capacity 512 frames). It resolves when the first frame captured after `T0 + 550` arrives, or at
+wall clock `T0 + 550 + lateFrameGraceMs`, whichever is first. Then it returns
 `judgeWindow(framesSoFar, w)`. If `signal` aborts, it rejects with an `AbortError`.
 Examples: TEST_VECTORS §2 (RD).
 
@@ -378,10 +378,10 @@ Examples: TEST_VECTORS §2 (RD).
 1. `READY`: watch provider samples. After `readyHoldMs` of continuous tracked `NEUTRAL`, call
    `host.markReady(roundId)`. After `readyPromptMs`, show the "face front" prompt.
 2. On `ROUND_SCHEDULED`: build the `RoundWindow` (role from `attackerSeat` and `mySeat`), call
-   `readRound`, and schedule the beat sounds. Online (`voidLateSchedule`), if `now > t0Ms − 3·beatMs`
+   `readRound`, and schedule the beat sounds. Online (`voidLateSchedule`), if `now > t0Ms − 2·beatMs`
    already, submit `VOID / SCHEDULE_MISSED` instead.
 3. Derive the phase from `phaseAt(now, t0Ms, timing)` on every tick; never count timers.
-4. If the page becomes hidden between `T0 − 3·beatMs` and `T0 + 450`, abort the read and submit
+4. If the page becomes hidden between `T0 − 2·beatMs` and `T0 + 550`, abort the read and submit
    `VOID / TAB_HIDDEN`.
 5. When the reading is final, show the player's own lock at once and call `host.submit`.
 6. On `ROUND_RESULT`, play the result phases from §6, then go back to step 1.
@@ -391,10 +391,10 @@ Examples: TEST_VECTORS §2 (RD).
 **`LocalMatchHost`** (Endless):
 
 - Creates the match with `createMatch('ENDLESS', 1)`, a seeded `Rng`, and an empty dodge history.
-- On `markReady(roundId)` for the current round: compute `timing = timingForRound(ENDLESS_TIMING,
+- On `markReady(roundId)` for the current round: compute `timing = timingForRound(DEFAULT_TIMING,
   state)`, then **commit the AI first**: `aiChoose(history, state.score, rng)` gives the AI's
   `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
-  `t0Ms = clock.now() + localScheduleLeadMs + 3·timing.beatMs` and `attackPreview` set to the AI's
+  `t0Ms = clock.now() + localScheduleLeadMs + 2·timing.beatMs` and `attackPreview` set to the AI's
   direction. The round controller keeps it and writes it to `matchStore.attackPreview` from
   T0 + `attackRevealMs`, when the hand points.
 - On `submit(roundId, reading)` for the current round: `resolveRound(state, [reading, aiReading])`,

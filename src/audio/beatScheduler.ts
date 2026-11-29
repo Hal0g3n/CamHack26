@@ -25,11 +25,10 @@ export function createBeatScheduler(ctx: AudioContext) {
         const when = toAudioTime(ctx, t0Ms + offsetMs + delayMs);
         if (when >= ctx.currentTime - MAX_LATE_S) play(Math.max(when, ctx.currentTime));
       };
-      // Beat 1 is followed by the OFFBEAT pause (0 in other rounds), then T0.
-      const one = -timing.offbeatPauseMs - timing.beatMs;
-      at(one - 2 * timing.beatMs, (w) => countdownClick(ctx, out, w, '3'));
-      at(one - timing.beatMs, (w) => countdownClick(ctx, out, w, '2'));
-      at(one, (w) => countdownClick(ctx, out, w, '1'));
+      // SET is followed by the OFFBEAT pause (0 in other rounds), then T0.
+      const set = -timing.offbeatPauseMs - timing.beatMs;
+      at(set - timing.beatMs, (w) => countdownClick(ctx, out, w, 'READY'));
+      at(set, (w) => countdownClick(ctx, out, w, 'SET'));
       at(0, (w) => lookStab(ctx, out, w));
       at(timing.windowMs, (w) => windowCloseClick(ctx, out, w));
       return () => out.disconnect();

@@ -42,10 +42,10 @@ function soundFor({ phase, lastResult, pauseReason }: MatchView): Sound | undefi
 
 export function bindGameSounds(): () => void {
   return useMatchStore.subscribe((state, previous) => {
-    // Endless banners, then the Liar's shout on beat 1.
+    // Endless banners, then the Liar's shout on SET.
     const intro = state.roundIntro;
     if (intro && intro !== previous.roundIntro) playSound(intro.unique ? uniqueSting : speedUpSting);
-    if (state.unique?.kind === 'LIAR' && state.beat === '1' && previous.beat !== '1')
+    if (state.unique?.kind === 'LIAR' && state.beat === 'SET' && previous.beat !== 'SET')
       sayDirection(state.unique.lie);
     if (state.phase === previous.phase) return;
     const sound = soundFor(state);

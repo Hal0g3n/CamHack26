@@ -25,8 +25,8 @@ const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules:
     rules: [
       ['Two players', 'Each on their own computer, with their own camera.', 'vs'],
       ['Take turns', 'One of you points, the other dodges. Roles swap every round.', 'swap'],
-      ['Pointing', 'On the last CHAM, turn your head where you think they will look.', 'hand'],
-      ['Dodging', 'On the last CHAM, look any other way.', 'dodge'],
+      ['Pointing', 'On LOOK, turn your head where you think they will look.', 'hand'],
+      ['Dodging', 'On LOOK, look any other way.', 'dodge'],
       ['Catch!', 'Same way as the pointer, or a freeze, and they score a catch.', 'boom'],
       ['First to 3', 'The first player to make 3 catches wins.', 'trophy'],
     ],
@@ -36,7 +36,7 @@ const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules:
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
     rules: [
       [`Up to ${DEFAULT_BATTLE.maxPlayers} players`, 'Each on their own computer, with their own camera.', 'crowd'],
-      ['Dodge the finger', 'On the last CHAM, look any way except where it points.', 'hand'],
+      ['Dodge the finger', 'On LOOK, look any way except where it points.', 'hand'],
       ['Caught = −1 life', 'Looking where it points, freezing or leaving the frame all count.', 'heart'],
       ['All caught, all safe', 'If everyone is caught in the same round, nobody loses a life.', 'shield'],
       [`Out after ${DEFAULT_BATTLE.startingLives}`, 'Lose every life and you are out, but you can keep watching.', 'out'],

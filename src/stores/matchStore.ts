@@ -38,7 +38,7 @@ export interface MatchView {
   attackPreview: Direction | null;
   /** Endless only: the scheduled round is a unique round; kept until the next round is ready. */
   unique: UniqueRound | null;
-  /** Endless only: banners for the scheduled round, shown in READY before beat 3. */
+  /** Endless only: banners for the scheduled round, shown in the READY phase, before the countdown. */
   roundIntro: { unique: UniqueRound | null; speedUp: boolean } | null;
   /** Endless only: the pre-game options of this run. */
   solo: SoloOptions;

@@ -5,7 +5,7 @@
 > titles. The 3D view has been removed; a 2D helmet will be designed later (§4). Styles are in
 > `src/styles/dontlook.css` (classes prefixed `dl-`), shared pieces in `src/ui/dl/`, and local player
 > profiles (name, face photo, best, hall of shame) in `src/stores/profileStore.ts`. The Endless chant
-> is "CHAM, CHAM, CHAM!" (beats `2`, `1`, `LOOK!`; beat `3` shows "Ready…"). On a hit the match
+> is "READY, SET, LOOK!" (project owner, 2026-11-29; Versus and practice show the same words). On a hit the match
 > screen plays an on-device instant replay of the last ~1.6 s of webcam frames, then a goofy picture
 > made from the player's face photo; the replay frames never leave the device or get saved. Player
 > face photos are stored as circular images with a transparent outside.
@@ -82,10 +82,10 @@ There is no 3D view (project owner, 2026-11-28). A 2D helmet will be designed se
 no head is shown:
 
 - **Endless:** the 2D cartoon hand (`ui/dl/Hand.tsx`) is the attacker. It shakes on the beats and
-  points in the AI's direction at T0 + `attackRevealMs` (+150), 300 ms before the result text
-  (project owner, 2026-11-29). The player has turned away by then, so the
+  points in the AI's direction on "LOOK!" (`T0`; project owner, 2026-11-29). A turn can still start
+  until the window shuts, so a quick player may react to the finger; the owner accepts this. The
   point stays up until the next countdown starts, and the catch replay waits `resolveRevealMs`
-  before it covers the arena (project owner, 2026-11-29).
+  before it covers the arena.
 - **Versus:** the same hand appears in the arena only while the opponent attacks. Both choices appear
   as named arrows on reveal.
 - **Face capture:** the confirm step shows the photo as a flat circular picture.
@@ -117,7 +117,7 @@ No hand moves with a player's live pose during a round. In Versus it points only
 │                  ⟨DODGE!⟩                        │
 │                                                  │
 │               ( cartoon pointing hand )          │
-│                      "2"                         │
+│                     "SET"                        │
 │                                                  │
 │ [self view + live arrow]      [mute] [pause/leave]│
 └──────────────────────────────────────────────────┘
@@ -131,7 +131,7 @@ No hand moves with a player's live pose during a round. In Versus it points only
 │ ⟨ATTACK!⟩                              ⟨DODGE!⟩ │
 │                                                  │
 │          ( cartoon hand while rival attacks )    │
-│                      "2"                         │
+│                     "SET"                        │
 │                                                  │
 │ [self view + live arrow]             [mute] [leave]│
 └──────────────────────────────────────────────────┘
@@ -150,7 +150,7 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 
 | Event | Sound |
 |---|---|
-| Beats "3", "2", "1" | Woodblock tick plus rising blips (three pitches) |
+| "READY", "SET" | Woodblock tick plus rising blips (two pitches) |
 | "LOOK!" | Loud two-note stab with noise burst |
 | Window close | Soft click |
 | Hit | Low thud, descending square wave, crunch |
@@ -164,7 +164,7 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 | Button | Bubble pop |
 | Unique round banner | Square-wave three-note siren |
 | "Faster!" banner | Rising three-note fanfare |
-| LIAR round | Speech synthesis says the decoy direction on beat "1" |
+| LIAR round | Speech synthesis says the decoy direction on "SET" |
 
 - Create or resume the `AudioContext` on a user gesture. If it becomes suspended, show "Tap to enable sound".
 - Schedule beats ahead on the audio clock, never with `setTimeout` alone.

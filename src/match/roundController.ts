@@ -24,7 +24,7 @@ export interface RoundControllerDeps {
   clock: Clock;
   scheduler: Scheduler;
   audio?: RoundAudio;
-  /** Online: a schedule that arrives after beat "3" was due voids the round. */
+  /** Online: a schedule that arrives after READY was due voids the round. */
   voidLateSchedule?: boolean;
 }
 

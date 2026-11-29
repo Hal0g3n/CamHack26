@@ -59,6 +59,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   pins, IndexedDB storage, a home tile beside a smaller Options tile, and a battle royale Wall of
   Shame finale with awards (UI_AND_THEME, "Hall of Shame and WANTED posters"). Typechecked against
   stub types and rendered with sample data; not run with a camera or in a real browser session.
+- 2026-11-29: the countdown is "READY, SET, LOOK!" (two beats before `T0`), one window of −150 to
+  +400 applies to every mode, and the Endless hand points on "LOOK!". Checked by typecheck, lint,
+  build and a script; not yet checked in a browser, by ear or with a camera.
 
 ## Stack
 
@@ -195,9 +198,8 @@ docs/phases/   task cards
   `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
 - **Battle royale (online, up to 6):** everyone dodges the host's finger; 3 lives; a freeze or lost
   face counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
-- Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450 (Endless and
-  practice: −150 to +400, confirm by +550, hand points at +400: `ENDLESS_TIMING`); false start from
-  `−beatMs`.
+- Countdown "READY", "SET", then "LOOK!" at `T0`; onset −150 to +400 (both included); confirm by
+  +550, in every mode. The Endless hand points on "LOOK!". False start from `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 
 ## Docs index

@@ -99,7 +99,7 @@ function notes(
   frequencies.forEach((hz, i) => tone(ctx, out, when, { ...rest, hz, at: at + i * stepS }));
 }
 
-const COUNTDOWN_HZ = { '3': 440, '2': 554, '1': 659 } as const;
+const COUNTDOWN_HZ = { READY: 554, SET: 659 } as const;
 
 /** A woodblock tick with a rising blip. */
 export function countdownClick(

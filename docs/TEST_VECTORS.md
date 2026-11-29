@@ -14,7 +14,8 @@ Every vector here was checked against a prototype of the written rules on 2026-1
 
 ## 0. Defaults and notation
 
-Unless a vector says otherwise: `DEFAULT_TIMING` (`beatMs` 600, `earlyGraceMs` 100, `windowMs` 300,
+The judging vectors use a narrower window than the live `DEFAULT_TIMING` (−150 to +400 since
+2026-11-29), so pass these values explicitly. Unless a vector says otherwise: (`beatMs` 600, `earlyGraceMs` 100, `windowMs` 300,
 `lockInDrainMs` 150, `confirmFrames` 2, `trackingGapMs` 150, `minTrackedFrames` 4) and `T0 = 0`.
 In a test, any `t0Ms` works; add it to every time below.
 
@@ -96,14 +97,14 @@ Frames are passed sorted by `tMs`. Example: `bg(0) L[0..33]` is …, N@−66, N@
 
 | ID | `now` | Phase | Beat shown |
 |---|---|---|---|
-| PH-01 | 8000 | `READY` (scheduled, before "3") | — |
-| PH-02 | 8200 | `BEAT_COUNTDOWN` | "3" |
-| PH-03 | 8800 | `BEAT_COUNTDOWN` | "2" |
-| PH-04 | 9400 | `BEAT_COUNTDOWN` | "1" |
+| PH-01 | 8000 | `READY` (scheduled, before the countdown) | — |
+| PH-02 | 8800 | `BEAT_COUNTDOWN` | "READY" |
+| PH-03 | 9400 | `BEAT_COUNTDOWN` | "SET" |
+| PH-04 | 9399 | `BEAT_COUNTDOWN` | "READY" |
 | PH-05 | 10000 | `ACTIVE_WINDOW` | "LOOK!" |
 | PH-06 | 10299 | `ACTIVE_WINDOW` | — |
 | PH-07 | 10300 | `LOCK_IN` | — |
-| PH-08 | 10300 with `beatMs` 450 and `t0` 10000 | `LOCK_IN`; "3" was at 8650 | — |
+| PH-08 | 10300 with `beatMs` 450 and `t0` 10000 | `LOCK_IN`; "READY" was at 9100 | — |
 
 ## 4. CL: classifier (Phase 3)
 
@@ -234,7 +235,7 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | UR-03 | Versus, any | `null` |
 | UR-04 | Endless, `resolvedRounds 2`, `K`, AI `UP`, 10 000 rolls | about 42% fire; each kind about a quarter of those; no `LIAR` lie is `UP`; every `OFFBEAT` pause is in `[500, 1100]` |
 | UR-05 | After any call | the RNG has advanced by exactly 3 draws |
-| UR-06 | `beatAt` with `T0 10000`, `beatMs 600`, `offbeatPauseMs 800` | countdown starts 7400; "3" 7400, "2" 8000, "1" 8600, `WAIT` 9200, "LOOK!" 10000 |
+| UR-06 | `beatAt` with `T0 10000`, `beatMs 600`, `offbeatPauseMs 800` | countdown starts 8000; "READY" 8000, "SET" 8600, `WAIT` 9200, "LOOK!" 10000 |
 
 ## 9. AI: prediction and choice
 

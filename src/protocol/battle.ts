@@ -7,7 +7,7 @@ import { DEFAULT_NET } from './config';
 // Zod otherwise probes for `eval`, which the Content Security Policy forbids.
 z.config({ jitless: true });
 
-export const BATTLE_BUILD = 'battle-1';
+export const BATTLE_BUILD = 'battle-2';
 export const BATTLE_PEER_PREFIX = `${DEFAULT_NET.peerIdPrefix}br-`;
 /** A face thumbnail is a small JPEG data URL (about 128 px). */
 export const THUMB_MAX_CHARS = 40_000;

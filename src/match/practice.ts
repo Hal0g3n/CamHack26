@@ -1,4 +1,4 @@
-import { ENDLESS_TIMING, type RoundReading } from '../engine';
+import { DEFAULT_TIMING, type RoundReading } from '../engine';
 import type { DirectionInputProvider } from '../input/DirectionInputProvider';
 import type { Clock, Scheduler } from './clock';
 import { beatAt, type Beat } from './phases';
@@ -20,15 +20,14 @@ export function startPractice(deps: {
   onChange: (view: PracticeView) => void;
 }): () => void {
   const { input, clock, scheduler, audio, onChange } = deps;
-  // Practice is judged like Endless (GAME_DESIGN §6.3).
-  const timing = ENDLESS_TIMING;
+  const timing = DEFAULT_TIMING;
   const abort = new AbortController();
   let cancelTick = () => {};
   let cancelBeats = () => {};
   let cancelNext = () => {};
 
   const run = (roundId: number, previous: RoundReading | null) => {
-    const t0Ms = clock.now() + timing.localScheduleLeadMs + 3 * timing.beatMs;
+    const t0Ms = clock.now() + timing.localScheduleLeadMs + 2 * timing.beatMs;
     let beat: Beat | null = null;
     onChange({ beat, reading: previous });
 
@@ -36,7 +35,7 @@ export function startPractice(deps: {
       const next = beatAt(clock.now(), t0Ms, timing);
       if (next !== beat) {
         beat = next;
-        // The previous result stays up until "3" replaces it.
+        // The previous result stays up until "READY" replaces it.
         onChange({ beat, reading: null });
       }
       if (next !== 'LOOK!') cancelTick = scheduler.at(clock.now() + TICK_MS, tick);

@@ -14,6 +14,7 @@ import type { FacePoints, WebcamHeadTracker } from '../../input/webcam/WebcamHea
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import { createLocalMatchHost } from '../../match/LocalMatchHost';
 import type { MatchHost } from '../../match/MatchHost';
+import type { Beat } from '../../match/phases';
 import { createRoundController } from '../../match/roundController';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -107,8 +108,8 @@ const lower = (d: Direction) => d.toLowerCase();
 const aiDirection = (r: RoundReading | null | undefined): Direction | null =>
   r?.kind === 'DIRECTION' ? r.direction : null;
 
-/** The chant shown for each countdown beat: the third CHAM is "LOOK!". */
-const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', WAIT: '…', 'LOOK!': 'CHAM!' };
+/** The chant shown for each countdown beat. */
+const CHANT: Record<Beat, string> = { READY: 'READY', SET: 'SET', WAIT: '…', 'LOOK!': 'LOOK!' };
 
 function resultWords(
   you: RoundReading | null,
@@ -128,8 +129,8 @@ function resultWords(
   if (you?.kind === 'DIRECTION' && ai && (you.direction === 'UP' || you.direction === 'DOWN') && you.direction !== ai)
     return { text: 'Caught!', tone: 'caught', hint: `You looked ${lower(you.direction)}. Only left and right count!` };
   if (you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START')
-    return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved before the last CHAM.' };
-  if (you?.kind === 'NEUTRAL') return { text: 'In sync! Caught!', tone: 'caught', hint: 'You froze! Turn on the last CHAM.' };
+    return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved too long before LOOK.' };
+  if (you?.kind === 'NEUTRAL') return { text: 'In sync! Caught!', tone: 'caught', hint: 'You froze! Turn on LOOK.' };
   const looked = you?.kind === 'DIRECTION' ? lower(you.direction) : 'there';
   return { text: 'In sync! Caught!', tone: 'caught', hint: `You looked ${looked}. ${pointed}. Totally in sync!` };
 }
@@ -150,7 +151,7 @@ function RoundAnnouncement() {
         {about && <p className="dl-announce-name">{about.name}</p>}
         <p className="dl-announce-about">
           {about
-            ? `${about.about} Double points!${intro.speedUp ? ' And faster!' : ''}`
+            ? `${about.about} Double points!`
             : `The beat is now ${beatMs} ms.`}
         </p>
       </div>
@@ -159,7 +160,7 @@ function RoundAnnouncement() {
 }
 
 /**
- * The 2D arena: sunburst, the cartoon hand and the CHAM chant, all read from the match store.
+ * The 2D arena: sunburst, the cartoon hand and the chant, all read from the match store.
  * Battle royale uses it too; there the finger is the host referee's.
  */
 export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
@@ -178,18 +179,18 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   let live: Direction | null = null;
   if (result && ai) live = ai;
   else if (!result && attackPreview) live = attackPreview;
-  // The player has turned away on CHAM!, so keep the point up until the next countdown starts.
+  // The player has turned away on LOOK, so keep the point up until the next countdown starts.
   const [held, setHeld] = useState<Direction | null>(null);
   if (live && live !== held) setHeld(live);
-  else if (beat === '3' && held) setHeld(null);
-  const point = live ?? (beat === '3' ? null : held);
+  else if (beat === 'READY' && held) setHeld(null);
+  const point = live ?? (beat === 'READY' ? null : held);
   let pose: HandPose = 'fist';
   if (point) pose = point;
   else if (beat) pose = 'shake';
   const pointing = point !== null;
-  let chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
-  // The Liar shouts its decoy on the second CHAM.
-  if (!result && beat === '1' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
+  let chant = result ? '' : beat ? CHANT[beat] : '';
+  // The Liar shouts its decoy on SET.
+  if (!result && beat === 'SET' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
   const words = result
     ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null)
     : null;
@@ -202,8 +203,8 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   else if (beat === 'WAIT') hint = 'Wait for it…';
   else if (beat)
     hint = twoWay
-      ? 'Turn left or right on the last CHAM, just not where I point!'
-      : 'Turn on the last CHAM, just not where I point!';
+      ? 'Turn left or right on LOOK, just not where I point!'
+      : 'Turn on LOOK, just not where I point!';
   if (!result && ownReading?.kind === 'DIRECTION') hint = `You looked ${lower(ownReading.direction)}…`;
 
   return (
@@ -386,7 +387,7 @@ function useCatchFlash(
     let t0 = 0;
     const off = useMatchStore.subscribe((s, prev) => {
       if (s.beat === 'LOOK!' && prev.beat !== 'LOOK!') t0 = performance.now();
-      if (s.beat === '3' && prev.beat !== '3') setFlash(null);
+      if (s.beat === 'READY' && prev.beat !== 'READY') setFlash(null);
       const r = s.lastResult;
       if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
       const you = r.readings[0] ?? null;
