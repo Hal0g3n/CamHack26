@@ -177,7 +177,7 @@ the master gain so mute and volume apply, and fades out on the play screens (mat
 - **Colour is never the only signal:** use arrow shape, text, icon and position.
 - **Beats are both audio and visual:** large numeral, edge pulse and sound. The game works muted or without colour vision. The DESYNC unique round delays the sound on purpose; its banner says to watch, not listen.
 - **Reduced motion:** follow `prefers-reduced-motion` and offer a persistent override. Remove speed lines, spins, bobbing and other movement; use fades and static poses. Keep countdown numerals and direction snaps without overshoot. Timing does not change.
-- **Flashing:** no more than 3 flashes per second; no full-screen saturated red or magenta strobing.
+- **Flashing:** no more than 3 flashes per second; no full-screen saturated red or magenta strobing. The beat edge pulse is skipped when `beatMs` is under 334 ms (`HudEffects.tsx`).
 - **Keyboard and screen readers:** all menus are keyboard-usable with a visible focus ring. Announce role, outcome and lives through a polite live region; do not announce each beat over the game audio.
 - **Input limits:** webcam play requires head movement. Calibration allows small ranges within its clamps. Alternative inputs are a future provider.
 

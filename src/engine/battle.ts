@@ -21,9 +21,10 @@ export const DEFAULT_BATTLE = {
   maxPlayers: 6,
   minPlayers: 2,
   startingLives: 3,
-  speedUpEveryRounds: 2,
+  speedUpEveryRounds: 3,
   beatStepMs: 25,
-  beatMinMs: 450,
+  // A technical floor so the beat never reaches 0, not a difficulty cap (owner, 2026-11-29).
+  beatMinMs: 100,
   readyLimitMs: 8000,
 } as const satisfies BattleConfig;
 

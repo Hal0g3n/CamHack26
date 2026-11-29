@@ -11,12 +11,18 @@ export function BeatLines() {
   return <SpeedLines pulseKey={effects ? beat && `${roundId}-${beat}` : null} />;
 }
 
+/** Beats faster than this would flash more than three times a second, so they get no edge pulse. */
+const MIN_FLASH_INTERVAL_MS = 334;
+
 /**
  * An orange edge pulse on each beat and one pink pulse per hit. Only the edges light up, at
- * most once per beat (450 ms or more), which keeps within three flashes a second.
+ * most once per beat, and beats shorter than `MIN_FLASH_INTERVAL_MS` skip the pulse, which keeps
+ * within three flashes a second.
  */
 export function EdgePulse() {
-  const beat = useMatchStore((s) => s.beat);
+  const rawBeat = useMatchStore((s) => s.beat);
+  const beatMs = useMatchStore((s) => s.beatMs);
+  const beat = beatMs >= MIN_FLASH_INTERVAL_MS ? rawBeat : null;
   const roundId = useMatchStore((s) => s.roundId);
   // Online, only your own hit pulses.
   const hit = useMatchStore(

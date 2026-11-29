@@ -57,8 +57,8 @@ There are two match modes. Both use the same engine, rules and timeline.
 | `voidConsecutiveLimit` | 3 | Versus: forfeits the match. Endless: pauses for recalibration (§5.2) |
 | `voidTotalLimit` | 8 per match | Versus |
 | `ramp.dodgesPerStep` / `ramp.predictorStep` / `ramp.predictorMax` | 5 / 0.05 / 0.75 | Endless (§6.1) |
-| `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 450 | Endless (§6.1) |
-| `batchSize` | 5 resolved rounds | Endless: batches (§6.1) |
+| `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 100 (a technical floor, not a cap) | Endless (§6.1) |
+| `batchSize` | 3 resolved rounds | Endless: batches (§6.1) |
 | `unique.multiplier` | 2 | Endless unique rounds (§6.1.1) |
 
 ## 3. Resolution order
@@ -244,8 +244,8 @@ the same engine and timeline.
 
 - **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. Each `SAFE` round is a
   **dodge**. The best score is saved on the device.
-- **Batches (project owner, 2026-11-29):** the run is played in batches of `batchSize` (5) resolved
-  rounds. Hits count towards a batch; voided rounds do not. `batch = floor(resolvedRounds / 5) + 1`,
+- **Batches (project owner, 2026-11-29):** the run is played in batches of `batchSize` (3, was 5 until the owner changed it on 2026-11-29) resolved
+  rounds. Hits count towards a batch; voided rounds do not. `batch = floor(resolvedRounds / 3) + 1`,
   using `resolvedRounds` before the round.
 - **Score:** a dodge scores `batch` points (1 in the first batch, 2 in the second, and so on, with no
   cap). Each batch has one unique round (§6.1.1), where a dodge scores `batch × unique.multiplier`.
@@ -257,17 +257,19 @@ the same engine and timeline.
 **Difficulty ramp.** The tempo follows the batch and the AI follows the player's dodges (not the
 score, so bonus points do not speed the run up).
 
-| Value | Formula | Batch 1 | 2 | 3 | 6 | 7+ |
+| Value | Formula | Batch 1 | 2 | 3 | 7 | 21+ |
 |---|---|---|---|---|---|---|
-| Points per dodge | `batch` (unique: `2 · batch`) | 1 | 2 | 3 | 6 | 7, 8, … |
-| `beatMs` | `max(600 − 25 · (batch − 1), 450)` | 600 | 575 | 550 | 475 | 450 |
+| Points per dodge | `batch` (unique: `2 · batch`) | 1 | 2 | 3 | 7 | 21, 22, … |
+| `beatMs` | `max(600 − 25 · (batch − 1), 100)` | 600 | 575 | 550 | 450 | 100 |
 
 | Value | Formula, with `step = floor(dodges / 5)` | Dodges 0 | 5 | 25 | 30 | 75+ |
 |---|---|---|---|---|---|---|
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
 
-At a starting speed with a different `beatMs` (§6.1.2), the same 25 ms steps apply down to 450, so
-Fast (470) speeds up only once. The points keep rising after the tempo reaches its floor.
+At a starting speed with a different `beatMs` (§6.1.2), the same 25 ms steps apply down to the
+100 ms technical floor. The tempo has no other cap (owner, 2026-11-29: a speed-up every 3 rounds,
+uncapped). The points keep rising after the tempo reaches the floor. Below 334 ms the beat edge
+pulse is skipped, to stay within three flashes a second (UI_AND_THEME).
 
 **Finger lead-up (project owner, 2026-11-29).** The hand turns the AI's way and starts extending its
 finger at `T0 − 160` (`attackRevealMs`), so it is fully out on "LOOK!". The direction is visible
@@ -311,8 +313,8 @@ The project owner removed `LAG` (a late self view, no real challenge) and `LIAR`
 direction, which gave away a safe move) and added `MULTI-FINGER` on 2026-11-29.
 
 - **One per batch (project owner, 2026-11-29):** each batch has exactly one unique round, at a random
-  position from the 2nd to the 5th round of the batch, never the 1st. The position is
-  `1 + floor(r · 4)` (counting from 0), where `r` is the first draw of an RNG seeded with
+  position from the 2nd to the 3rd round of the batch, never the 1st. The position is
+  `1 + floor(r · 2)` (counting from 0), where `r` is the first draw of an RNG seeded with
   `(seed ^ 0x85ebca6b) + batch`, so it depends only on the run's seed and the batch.
 - **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
   seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
@@ -339,7 +341,7 @@ whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
 | Option | Choices | Default | Effect |
 |---|---|---|---|
 | Lives | 1, 3, 5 | 3 | `startingLives` |
-| Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to 450 |
+| Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to the 100 ms floor |
 | Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT`. `MULTI-FINGER` is never rolled, since two fingers would leave no safe turn |
 | Unique rounds | Off, On | On | §6.1.1 |
 
@@ -380,7 +382,7 @@ only with the result.
   caught in the same round, nobody loses a life.**
 - Last one standing wins; the room goes back to its lobby, where the host can start a rematch.
 - A round starts once every player still in holds neutral, or after 8 s. The beat starts at
-  600 ms and drops by 25 ms every 2 rounds, down to 450 ms. No out-of-sync rounds online.
+  600 ms and drops by 25 ms every 3 rounds, down to a 100 ms technical floor (owner, 2026-11-29). No out-of-sync rounds online.
 - A player who leaves or drops is out. If the host leaves, the room closes.
 - Numbers: `DEFAULT_BATTLE` (`engine/battle.ts`). Rules: `resolveBattleRound`.
 
