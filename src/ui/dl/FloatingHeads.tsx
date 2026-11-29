@@ -19,14 +19,23 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
  * Players' faces with little spinning propellers, drifting behind the menus.
  * Built straight in the DOM, so React does not re-render every frame.
  */
-export function FloatingHeads({ photos, count = 7 }: { photos: readonly string[]; count?: number }) {
+export function FloatingHeads({
+  photos,
+  count = 7,
+  inside = false,
+}: {
+  photos: readonly string[];
+  count?: number;
+  /** Drift inside the parent box (which must be positioned) instead of the whole window. */
+  inside?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const still = useReducedMotion();
   useEffect(() => {
     const box = ref.current;
     if (!box || photos.length === 0) return;
-    const W = window.innerWidth;
-    const H = window.innerHeight;
+    const area = () => (inside ? { w: box.clientWidth, h: box.clientHeight } : { w: window.innerWidth, h: window.innerHeight });
+    const { w: W, h: H } = area();
     const heads: Head[] = Array.from({ length: count }, (_, i) => {
       const el = document.createElement('div');
       const s = rand(64, 104);
@@ -54,8 +63,7 @@ export function FloatingHeads({ photos, count = 7 }: { photos: readonly string[]
       const step = (t: number) => {
         raf = requestAnimationFrame(step);
         const dt = Math.min(0.05, (t - last) / 1000);
-        const w = window.innerWidth;
-        const hgt = window.innerHeight;
+        const { w, h: hgt } = area();
         last = t;
         for (const h of heads) {
           h.x += h.vx * dt;
@@ -76,6 +84,6 @@ export function FloatingHeads({ photos, count = 7 }: { photos: readonly string[]
       cancelAnimationFrame(raf);
       box.replaceChildren();
     };
-  }, [photos, count, still]);
-  return <div ref={ref} className="dl-floaters" aria-hidden="true" />;
+  }, [photos, count, still, inside]);
+  return <div ref={ref} className={inside ? 'dl-floaters inside' : 'dl-floaters'} aria-hidden="true" />;
 }

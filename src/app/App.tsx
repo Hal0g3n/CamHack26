@@ -367,7 +367,8 @@ function Chrome() {
   const screen = useSessionStore((s) => s.screen);
   const profiles = useProfileStore((s) => s.profiles);
   const photos = useMemo(() => profiles.map((p) => p.photo).filter(Boolean), [profiles]);
-  const heads = screen === 'title' || screen === 'home' || screen === 'endlessStart';
+  // The start screen has its own heads, drifting inside its card.
+  const heads = screen === 'home' || screen === 'endlessStart';
   return (
     <>
       {heads && <FloatingHeads photos={photos} />}
@@ -377,7 +378,7 @@ function Chrome() {
           <h1 className="dl-h1">Caught lacking!</h1>
         </header>
       )}
-      {screen !== 'match' && screen !== 'versus' && screen !== 'battle' && <Legend />}
+      {screen !== 'title' && screen !== 'match' && screen !== 'versus' && screen !== 'battle' && <Legend />}
     </>
   );
 }
