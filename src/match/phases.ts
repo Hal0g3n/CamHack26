@@ -18,9 +18,14 @@ export type PreResultPhase = Extract<
   'READY' | 'BEAT_COUNTDOWN' | 'ACTIVE_WINDOW' | 'LOCK_IN'
 >;
 
-export type Beat = '3' | '2' | '1' | 'LOOK!';
+/** 'WAIT': the OFFBEAT pause between beat 1 and T0 (Endless unique rounds). */
+export type Beat = '3' | '2' | '1' | 'WAIT' | 'LOOK!';
 
-export const countdownStartMs = (t0Ms: number, timing: TimingConfig) => t0Ms - 3 * timing.beatMs;
+/** When beat 1 is due; later beats move back by the OFFBEAT pause too. */
+const beatOneMs = (t0Ms: number, timing: TimingConfig) => t0Ms - timing.offbeatPauseMs - timing.beatMs;
+
+export const countdownStartMs = (t0Ms: number, timing: TimingConfig) =>
+  beatOneMs(t0Ms, timing) - 2 * timing.beatMs;
 
 /** Phase of a scheduled round before its result, derived from timestamps only. */
 export function phaseAt(now: number, t0Ms: number, timing: TimingConfig): PreResultPhase {
@@ -33,8 +38,10 @@ export function phaseAt(now: number, t0Ms: number, timing: TimingConfig): PreRes
 /** The countdown cue on screen at `now`. "LOOK!" stays up once reached. */
 export function beatAt(now: number, t0Ms: number, timing: TimingConfig): Beat | null {
   if (now >= t0Ms) return 'LOOK!';
-  if (now >= t0Ms - timing.beatMs) return '1';
-  if (now >= t0Ms - 2 * timing.beatMs) return '2';
+  const one = beatOneMs(t0Ms, timing);
+  if (now >= one + timing.beatMs) return 'WAIT';
+  if (now >= one) return '1';
+  if (now >= one - timing.beatMs) return '2';
   if (now >= countdownStartMs(t0Ms, timing)) return '3';
   return null;
 }

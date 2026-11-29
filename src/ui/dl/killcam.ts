@@ -12,11 +12,18 @@ interface Frame {
   t: number;
 }
 
+export interface KillcamFrame {
+  canvas: HTMLCanvasElement;
+  t: number;
+}
+
 export interface Killcam {
   stop(): void;
   /** Frames captured between `from` and `to` (performance.now() times), oldest first. */
   clip(from: number, to: number): Frame[];
   pause(paused: boolean): void;
+  /** The newest frame captured at or before `t` (the LAG round's late self view). */
+  frameAt(t: number): KillcamFrame | null;
 }
 
 export function createKillcam(video: HTMLVideoElement): Killcam {
@@ -56,6 +63,11 @@ export function createKillcam(video: HTMLVideoElement): Killcam {
     clip: (from, to) => ring.filter((f) => f.t >= from && f.t <= to).sort((a, b) => a.t - b.t),
     pause: (p) => {
       paused = p;
+    },
+    frameAt: (t) => {
+      let best: Frame | null = null;
+      for (const f of ring) if (f.t <= t && (!best || f.t > best.t)) best = f;
+      return best;
     },
   };
 }

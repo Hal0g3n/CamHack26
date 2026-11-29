@@ -7,21 +7,39 @@ import {
   endMatch,
   resolveRound,
   resumeAfterRecalibration,
+  rollUniqueRound,
   timingForRound,
   type Direction,
   type RoundReading,
   type SeatPair,
+  type UniqueKind,
+  type UniqueRound,
 } from '../engine';
 import type { Clock } from './clock';
 import type { HostEvent, MatchHost } from './MatchHost';
 
+/** A separate stream for unique rounds, so the AI's draws stay as in TEST_VECTORS. */
+const UNIQUE_STREAM = 0x9e3779b9;
+
 /** Endless: plays the server's role with the same engine and timeline. */
-export function createLocalMatchHost({ seed, clock }: { seed: number; clock: Clock }): MatchHost {
+export function createLocalMatchHost({
+  seed,
+  clock,
+  uniqueKinds = [],
+}: {
+  seed: number;
+  clock: Clock;
+  /** Unique rounds that may be rolled; empty turns them off. */
+  uniqueKinds?: readonly UniqueKind[];
+}): MatchHost {
   const rng = createRng(seed);
+  const uniqueRng = createRng((seed ^ UNIQUE_STREAM) >>> 0);
   const listeners = new Set<(e: HostEvent) => void>();
   let state = createMatch('ENDLESS', 1);
   let history: Direction[] = [];
-  let open: { roundId: number; aiReading: RoundReading } | null = null;
+  let open: { roundId: number; aiReading: RoundReading; unique: UniqueRound | null } | null = null;
+  /** The beat of the last scheduled round, for the "Faster!" banner. */
+  let lastBeatMs: number | null = null;
   let paused: 'USER' | 'RECALIBRATE' | null = null;
 
   const emit = (event: HostEvent) => {
@@ -36,28 +54,40 @@ export function createLocalMatchHost({ seed, clock }: { seed: number; clock: Clo
     },
     markReady(roundId) {
       if (state.over || paused || open || roundId !== state.roundId) return;
-      const timing = timingForRound(DEFAULT_TIMING, state);
-      // The AI commits first, before the round is announced.
-      const aiReading: RoundReading = {
-        kind: 'DIRECTION',
-        direction: aiChoose(history, state.score, rng),
-        onsetMs: 0,
-      };
-      open = { roundId, aiReading };
+      const ramped = timingForRound(DEFAULT_TIMING, state);
+      // The AI commits first, before the round is announced; the unique round never changes it.
+      const direction = aiChoose(history, state.dodges, rng);
+      const aiReading: RoundReading = { kind: 'DIRECTION', direction, onsetMs: 0 };
+      const unique = rollUniqueRound(state, uniqueKinds, direction, uniqueRng);
+      const timing =
+        unique?.kind === 'OFFBEAT' ? { ...ramped, offbeatPauseMs: unique.pauseMs } : ramped;
+      const speedUp = lastBeatMs !== null && timing.beatMs < lastBeatMs;
+      lastBeatMs = timing.beatMs;
+      open = { roundId, aiReading, unique };
+      const bannerMs =
+        (unique ? timing.uniqueBannerMs : 0) + (speedUp ? timing.speedUpBannerMs : 0);
       emit({
         type: 'ROUND_SCHEDULED',
         roundId,
-        t0Ms: clock.now() + timing.localScheduleLeadMs + 3 * timing.beatMs,
+        t0Ms:
+          clock.now() +
+          timing.localScheduleLeadMs +
+          bannerMs +
+          3 * timing.beatMs +
+          timing.offbeatPauseMs,
         attackerSeat: state.attackerSeat,
         timing,
-        attackPreview: aiReading.direction,
+        attackPreview: direction,
+        ...(unique && { unique }),
+        ...(speedUp && { speedUp }),
       });
     },
     submit(roundId, reading) {
       if (open?.roundId !== roundId) return;
       const readings: SeatPair<RoundReading | null> = [reading, open.aiReading];
+      const unique = open.unique !== null;
       open = null;
-      const result = resolveRound(state, readings);
+      const result = resolveRound(state, readings, undefined, { unique });
       state = result.state;
       history = appendDodge(history, result.outcome, reading);
       if (result.recalibrate) paused = 'RECALIBRATE';
@@ -81,6 +111,7 @@ export function createLocalMatchHost({ seed, clock }: { seed: number; clock: Clo
       if (!state.over) return;
       state = createMatch('ENDLESS', 1);
       history = [];
+      lastBeatMs = null;
       open = null;
       paused = null;
       emit({ type: 'RESUMED', state });

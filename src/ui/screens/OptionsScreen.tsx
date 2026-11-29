@@ -62,6 +62,8 @@ export function OptionsScreen({
   const setMute = useSettingsStore((s) => s.setMute);
   const setVolume = useSettingsStore((s) => s.setVolume);
   const setReducedMotion = useSettingsStore((s) => s.setReducedMotion);
+  const uniqueRounds = useSettingsStore((s) => s.uniqueRounds);
+  const setUniqueRounds = useSettingsStore((s) => s.setUniqueRounds);
   const volumes = [0.25, 0.5, 0.8, 1] as const;
   const nearest = volumes.reduce((a, b) => (Math.abs(b - volume) < Math.abs(a - volume) ? b : a));
   return (
@@ -90,6 +92,15 @@ export function OptionsScreen({
                 values: [[null, 'Follow device'], [true, 'Reduced'], [false, 'Full']],
                 value: reducedMotion,
                 set: setReducedMotion,
+              }}
+            />
+            <OptionRow
+              row={{
+                key: 'unique',
+                label: 'Unique rounds',
+                values: [[true, 'On'], [false, 'Off']],
+                value: uniqueRounds,
+                set: setUniqueRounds,
               }}
             />
           </div>

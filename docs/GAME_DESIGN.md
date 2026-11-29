@@ -38,7 +38,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
 |---|---|---|---|---|---|
 | Direction D | Direction D | `HIT` | Defender −1 | **Same Attacker** | Player −1 life |
-| Direction D | Different direction | `SAFE` | none | Roles swap | Score +1 (a dodge) |
+| Direction D | Different direction | `SAFE` | none | Roles swap | A dodge: score +1 (+2 in a unique round, §6.1.1) |
 | Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Same Attacker | Player −1 life |
 | `NEUTRAL` | anything | `FORFEIT` | none | Roles swap | Cannot happen (the AI always turns); if it does, nothing changes |
 
@@ -56,6 +56,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | `voidTotalLimit` | 8 per match | Versus |
 | `ramp.dodgesPerStep` / `ramp.predictorStep` / `ramp.predictorMax` | 5 / 0.05 / 0.75 | Endless (§6.1) |
 | `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 450 | Endless (§6.1) |
+| `unique.minResolvedRounds` / `unique.chance` / `unique.safePoints` | 2 / 0.42 / 2 | Endless unique rounds (§6.1.1) |
 
 ## 3. Resolution order
 
@@ -115,6 +116,10 @@ below as `beatMs` moves with it.
 | `resolveRevealMs` | 500 | |
 | `attackRevealMs` | 150 | Endless: the hand points at `T0 + 150`, 300 ms before the result at +450 (project owner, 2026-11-29) |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
+| `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between beat "1" and `T0` (§6.1.1) |
+| `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
+| `uniqueBannerMs` / `speedUpBannerMs` | 1600 / 1800 | Endless banners, added to the schedule lead before beat "3" |
+| `lagMs` / `desyncBeatFraction` | 950 / 0.55 | Endless LAG self-view delay; DESYNC sound delay as a share of `beatMs` |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
 The window is accurate only if players move **on the rhythm**. Reacting to the "LOOK!" cue takes
@@ -231,21 +236,25 @@ Endless has no round cap.
 The AI attacks every round and the player always dodges. A local host plays the server's role with
 the same engine and timeline.
 
-- **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. The **score** is the
-  number of `SAFE` rounds (dodges). The best score is saved on the device.
+- **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. Each `SAFE` round is a
+  **dodge**. The **score** is points: +1 per dodge, +2 per dodge in a unique round (§6.1.1). The best
+  score is saved on the device.
 - **Attacker:** the AI attacks with a 2D pointing hand. No head is shown until the 2D helmet is
   designed (§7.1).
 - No role swaps, no round cap, no forfeits, no tells or feints.
 
-**Difficulty ramp.** With `step = floor(score / 5)`:
+**Difficulty ramp.** With `step = floor(dodges / 5)` (dodges, not score, so bonus points do not
+speed the run up):
 
-| Value | Formula | Score 0 | 5 | 25 | 30 | 75+ |
+| Value | Formula | Dodges 0 | 5 | 25 | 30 | 75+ |
 |---|---|---|---|---|---|---|
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
 | `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
 
 The countdown and the false-start zone follow `beatMs`. The −100 grace, the 300 ms window and the
-drain never change. Timing for each round is fixed when it is scheduled.
+drain never change. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
+lower than the previous scheduled round's, a **"Faster!" banner** and sting play for
+`speedUpBannerMs` before beat "3".
 
 **Fairness invariant:** the AI fixes its direction when the round is **scheduled**, using only the
 seed, match state and **earlier** rounds. It never reads the current round's frames.
@@ -270,6 +279,26 @@ from resolved rounds, oldest first. `NEUTRAL` readings and voided rounds are not
 
 The AI never false-starts, voids or returns `NEUTRAL`. Ramp values are starting points for
 playtests (Open Decisions).
+
+#### 6.1.1 Unique rounds
+
+Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
+Options screen can turn them off (default on).
+
+- **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
+  seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
+  three numbers `r1`, `r2`, `r3`. It fires only if `resolvedRounds ≥ 2` and `r1 < 0.42`. `r2`
+  picks the kind uniformly from the enabled kinds (in the order below), and `r3` sets its detail.
+- **Banner:** "UNIQUE ROUND!", the kind's name and its description, plus "Double points!". It plays
+  with a sting for `uniqueBannerMs` before beat "3".
+- **Scoring:** a dodge scores `unique.safePoints` (2). A hit costs one life as usual.
+
+| Kind | Effect | Detail from `r3` |
+|---|---|---|
+| `LAG` | The self view shows the camera `lagMs` (950 ms) late and hides the live arrow. Tracking and judging stay live. Webcam only: never rolled in keyboard mode | — |
+| `LIAR` | On beat "1" (the second CHAM), a synthesised voice says a direction, and the chant shows it. It is always one of the three directions the AI did **not** pick (accepted: this rules one out) | the lie |
+| `OFFBEAT` | A pause after beat "1" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −100)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r3 · 600)` ms |
+| `DESYNC` | Every round sound plays `round(beatMs × 0.55)` late. The visuals and judging stay true | — |
 
 ### 6.2 Online 1v1
 

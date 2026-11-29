@@ -8,6 +8,8 @@ interface Settings {
   volume: number; // 0 to 1
   reducedMotion: boolean | null; // null: follow prefers-reduced-motion
   bestScore: number;
+  /** Endless: roll unique rounds (GAME_DESIGN §6.1.1). */
+  uniqueRounds: boolean;
   /** Calibrated head thresholds. Neutral is not saved: each session confirms it again. */
   calibration: Thresholds | null;
 }
@@ -16,6 +18,7 @@ interface SettingsStore extends Settings {
   setMute(mute: boolean): void;
   setVolume(volume: number): void;
   setReducedMotion(reducedMotion: boolean | null): void;
+  setUniqueRounds(uniqueRounds: boolean): void;
   setCalibration(calibration: Thresholds): void;
   /** Saves `score` if it beats the best. Returns whether it did. */
   recordScore(score: number): boolean;
@@ -26,6 +29,7 @@ const DEFAULTS: Settings = {
   volume: 0.8,
   reducedMotion: null,
   bestScore: 0,
+  uniqueRounds: true,
   calibration: null,
 };
 const VERSION = 1;
@@ -49,7 +53,7 @@ function sanitise(stored: unknown): Settings {
   const s = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
     Record<keyof Settings, unknown>
   >;
-  const { mute, volume, reducedMotion, bestScore } = s;
+  const { mute, volume, reducedMotion, bestScore, uniqueRounds } = s;
   return {
     mute: typeof mute === 'boolean' ? mute : DEFAULTS.mute,
     volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : DEFAULTS.volume,
@@ -58,6 +62,7 @@ function sanitise(stored: unknown): Settings {
       typeof bestScore === 'number' && Number.isInteger(bestScore) && bestScore >= 0
         ? bestScore
         : DEFAULTS.bestScore,
+    uniqueRounds: typeof uniqueRounds === 'boolean' ? uniqueRounds : DEFAULTS.uniqueRounds,
     calibration: validThresholds(s.calibration),
   };
 }
@@ -69,6 +74,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setMute: (mute) => set({ mute }),
       setVolume: (volume) => set({ volume }),
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
+      setUniqueRounds: (uniqueRounds) => set({ uniqueRounds }),
       setCalibration: (calibration) => set({ calibration }),
       recordScore(score) {
         if (score <= get().bestScore) return false;

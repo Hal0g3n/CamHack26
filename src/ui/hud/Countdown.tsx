@@ -9,7 +9,7 @@ export function Countdown({ beat }: { beat: Beat | null }) {
     >
       {beat && (
         <span key={beat} className="pop inline-block">
-          {beat}
+          {beat === 'WAIT' ? '…' : beat}
         </span>
       )}
     </p>

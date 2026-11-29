@@ -41,6 +41,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-28: every screen now uses the main menu's style, `src/scene/` and the three.js packages are
   gone (this replaces the 3D items under Phases 2, 4 and 6 above), and face photos are circular.
   Typecheck, lint and build pass; the new look has not been checked in a browser.
+- 2026-11-29: Endless unique rounds (`engine/unique.ts`, GAME_DESIGN §6.1.1), the LIAR voice
+  (`audio/voice.ts`), the "Faster!" banner and the Options toggle. The ramp now counts
+  `MatchState.dodges`. Checked by typecheck, lint, build and a script against the vectors; not yet
+  checked in a browser, by ear or with a camera.
 
 ## Stack
 
@@ -169,7 +173,9 @@ docs/phases/   task cards
 ## Rules at a glance (full text in `docs/GAME_DESIGN.md`)
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
-  dodges. Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms).
+  points (+1 per dodge). Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms),
+  with a "Faster!" banner. From the 3rd round, 42% of rounds are **unique rounds** (LAG, LIAR,
+  OFFBEAT, DESYNC; a dodge scores +2), which can be turned off in Options.
 - **Versus (online):** same direction → Defender loses a life and the **Attacker keeps attacking**.
   Different → safe; swap. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
 - Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450; false start from

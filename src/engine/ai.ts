@@ -34,13 +34,13 @@ export function predictDodge(history: readonly Direction[]): DirectionDistributi
 /** Always draws exactly two numbers, so the RNG stream does not depend on the history. */
 export function aiChoose(
   history: readonly Direction[],
-  score: number,
+  dodges: number,
   rng: Rng,
   rules: RulesConfig = DEFAULT_RULES,
 ): Direction {
   const r1 = rng.next();
   const r2 = rng.next();
-  const prediction = r1 < predictorWeight(score, rules) ? predictDodge(history) : null;
+  const prediction = r1 < predictorWeight(dodges, rules) ? predictDodge(history) : null;
   const distribution = prediction ?? UNIFORM;
   let cumulative = 0;
   for (const direction of DIRECTIONS) {

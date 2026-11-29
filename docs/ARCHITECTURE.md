@@ -290,7 +290,7 @@ export interface RoundResolution { state: MatchState; outcome: RoundOutcome; rec
 | Object | File | Holds | Defaults listed in |
 |---|---|---|---|
 | `TimingConfig`, `DEFAULT_TIMING` | `src/engine/config.ts` | Round timeline and judging | [GAME_DESIGN §4](GAME_DESIGN.md#4-round-timeline) |
-| `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
+| `RulesConfig`, `DEFAULT_RULES` | `src/engine/config.ts` | Lives, caps, void limits, Endless ramp and unique rounds | [GAME_DESIGN §2](GAME_DESIGN.md#2-modes-and-core-loop) |
 | `NetConfig`, `DEFAULT_NET` | `src/protocol/config.ts` | Clock sync, heartbeats, ready limit, limits | [MULTIPLAYER §10](MULTIPLAYER.md#10-netconfig) |
 | `TrackingConfig`, `DEFAULT_TRACKING` | `src/input/webcam/config.ts` | Classifier, smoothing, calibration, capture gate | Table below |
 | `QualityConfig`, `DEFAULT_QUALITY` | `src/ui/quality.ts` | Slow-device fallback | §9 |
@@ -410,11 +410,12 @@ these.
 | File | Exports | Phase |
 |---|---|---|
 | `src/engine/types.ts` | all types in §7.1, `DIRECTIONS` | 1 |
-| `src/engine/config.ts` | `TimingConfig`, `RulesConfig`, `DEFAULT_TIMING`, `DEFAULT_RULES`, `timingForRound(base, state, rules?)`, `difficultyStep(score, rules?)`, `predictorWeight(score, rules?)` | 1 |
+| `src/engine/config.ts` | `TimingConfig`, `RulesConfig`, `DEFAULT_TIMING`, `DEFAULT_RULES`, `timingForRound(base, state, rules?)`, `difficultyStep(dodges, rules?)`, `predictorWeight(dodges, rules?)` | 1 |
 | `src/engine/rng.ts` | `Rng { next(): number; state(): number }`, `createRng(seed)`, `rngFromState(state)` | 1 |
 | `src/engine/judgeWindow.ts` | `judgeWindow(samples, window): RoundReading` | 1 |
 | `src/engine/match.ts` | `createMatch(mode, firstAttacker, rules?)`, `resolveRound(state, readings, rules?)`, `applyVoid(state, causes, rules?)`, `resumeAfterRecalibration(state)`, `endMatch(state, over)`, `roleOf(state, seat)` | 1 |
-| `src/engine/ai.ts` | `predictDodge(history)`, `aiChoose(history, score, rng, rules?)`, `appendDodge(history, outcome, playerReading)` | 1 |
+| `src/engine/ai.ts` | `predictDodge(history)`, `aiChoose(history, dodges, rng, rules?)`, `appendDodge(history, outcome, playerReading)` | 1 |
+| `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `rollUniqueRound(state, kinds, aiDirection, rng, rules?, timing?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
 | `src/engine/index.ts` | re-exports the above | 1 |
 | `src/match/clock.ts` | `Clock`, `Scheduler`, `performanceClock`, `timeoutScheduler` | 1 |
 | `src/match/phases.ts` | `Phase`, `phaseAt(now, t0Ms, timing)` | 1 |
@@ -426,6 +427,7 @@ these.
 | `src/input/dev/KeyboardProvider.ts` | `createKeyboardProvider({ clock, scheduler })` (dev only) | 1 |
 | `src/audio/beatScheduler.ts` | `createBeatScheduler(ctx)`, `scheduleRoundBeats(t0Ms, timing)` | 1 |
 | `src/audio/sfx.ts` | one function per sound in [UI §6](UI_AND_THEME.md#6-audio) | 1 (clicks), 4 |
+| `src/audio/voice.ts` | `sayDirection(d)`, `stopSpeaking()`: the LIAR round's spoken decoy | 2026-11-29 |
 | `src/audio/audioContext.ts`, `play.ts`, `gameSounds.ts` | `getAudioContext()`, `getSfxOutput()`, `playSound(sound)`, `bindGameSounds()` | 1, 4 |
 | `src/ui/kit/*.tsx` | one component per row of [UI §3](UI_AND_THEME.md#3-ui-kit-srcuikit), plus `Page`, `MuteButton`, `LiveRegion` | 4 |
 | `src/ui/hud/*.tsx` | `TopBar`, `Countdown`, `Reveal`, `SelfView`, `BeatLines`, `EdgePulse`, `StarBurst` | 4 |

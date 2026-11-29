@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { DEFAULT_TIMING, type Direction, type RoundOutcome, type RoundReading } from '../../engine';
+import {
+  DEFAULT_TIMING,
+  UNIQUE_KINDS,
+  type Direction,
+  type RoundOutcome,
+  type RoundReading,
+} from '../../engine';
+import { stopSpeaking } from '../../audio/voice';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
@@ -21,6 +28,7 @@ import { Hearts } from '../kit/Hearts';
 import { makeGoofy } from '../dl/goofy';
 import { Hand, type HandPose } from '../dl/Hand';
 import { createKillcam, playReplay, type Killcam } from '../dl/killcam';
+import { UNIQUE_TEXT } from '../dl/uniqueRounds';
 
 /** Creates the host and controller for one run. */
 function useEndlessRun(input: DirectionInputProvider) {
@@ -30,7 +38,11 @@ function useEndlessRun(input: DirectionInputProvider) {
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
-    const newHost = createLocalMatchHost({ seed, clock: performanceClock });
+    // Read once per run. LAG needs a camera picture to delay.
+    const uniqueKinds = useSettingsStore.getState().uniqueRounds
+      ? UNIQUE_KINDS.filter((k) => k !== 'LAG' || input.capabilities.needsCamera)
+      : [];
+    const newHost = createLocalMatchHost({ seed, clock: performanceClock, uniqueKinds });
     const controller = createRoundController({
       host: newHost,
       input,
@@ -64,6 +76,7 @@ function useEndlessRun(input: DirectionInputProvider) {
       offRecalibrate();
       controller.stop();
       input.stop();
+      stopSpeaking();
     };
   }, [input, goTo]);
   const run: { host: RefObject<MatchHost | null>; mustRecalibrate: RefObject<boolean> } = {
@@ -78,15 +91,21 @@ const aiDirection = (r: RoundReading | null | undefined): Direction | null =>
   r?.kind === 'DIRECTION' ? r.direction : null;
 
 /** The chant shown for each countdown beat: the third CHAM is "LOOK!". */
-const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', 'LOOK!': 'CHAM!' };
+const CHANT: Record<string, string> = { '3': 'Ready…', '2': 'CHAM', '1': 'CHAM', WAIT: '…', 'LOOK!': 'CHAM!' };
 
-function resultWords(you: RoundReading | null, ai: Direction | null, outcome: RoundOutcome) {
+function resultWords(
+  you: RoundReading | null,
+  ai: Direction | null,
+  outcome: RoundOutcome,
+  unique = false,
+) {
   if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
   if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
   const pointed = ai ? `I pointed ${lower(ai)}` : 'I pointed';
   if (outcome.kind === 'SAFE') {
     const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
-    return { text: 'Out of sync! +1', tone: 'safe', hint: pointed + went };
+    const text = unique ? 'Out of sync! Double! +2' : 'Out of sync! +1';
+    return { text, tone: 'safe', hint: pointed + went };
   }
   if (you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START')
     return { text: 'Too early!', tone: 'caught', hint: 'Too early! You moved before the last CHAM.' };
@@ -103,6 +122,9 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   const ownReading = useMatchStore((s) => s.ownReading);
   const result = useMatchStore((s) => s.lastResult);
   const attackPreview = useMatchStore((s) => s.attackPreview);
+  const unique = useMatchStore((s) => s.unique);
+  const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
+  const beatMs = useMatchStore((s) => s.beatMs);
 
   const ai = aiDirection(result?.readings[1]);
   // Point from T0 + attackRevealMs (the controller fills attackPreview then), before the result.
@@ -118,12 +140,26 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   if (point) pose = point;
   else if (beat) pose = 'shake';
   const pointing = point !== null;
-  const chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
-  const words = result ? resultWords(result.readings[0] ?? null, ai, result.outcome) : null;
+  let chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
+  // The Liar shouts its decoy on the second CHAM.
+  if (!result && beat === '1' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
+  let words = result
+    ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null)
+    : null;
 
   let hint = '';
-  if (words) hint = words.hint;
+  if (intro?.unique) {
+    const about = UNIQUE_TEXT[intro.unique.kind];
+    chant = 'UNIQUE ROUND!';
+    words = { text: `${about.name} ROUND`, tone: 'caught', hint: '' };
+    hint = `${about.about} Double points!${intro.speedUp ? ' And faster!' : ''}`;
+  } else if (intro?.speedUp) {
+    chant = 'FASTER!';
+    words = { text: 'Faster!', tone: 'safe', hint: '' };
+    hint = `The beat is now ${beatMs} ms.`;
+  } else if (words) hint = words.hint;
   else if (phase === 'READY') hint = 'Hold still, face front.';
+  else if (beat === 'WAIT') hint = 'Wait for it…';
   else if (beat) hint = "Turn on the last CHAM, just not where I point!";
   if (!result && ownReading?.kind === 'DIRECTION') hint = `You looked ${lower(ownReading.direction)}…`;
 
@@ -188,6 +224,8 @@ interface Flash {
 function useCatchFlash(needsCamera: boolean) {
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** Also read by the self view in a LAG round. */
+  const killcamRef = useRef<Killcam | null>(null);
   useEffect(() => {
     let live = true;
     let killcam: Killcam | null = null;
@@ -202,6 +240,7 @@ function useCatchFlash(needsCamera: boolean) {
           video.srcObject = stream;
           video.play().catch(() => {});
           killcam = createKillcam(video);
+          killcamRef.current = killcam;
         },
         () => {}, // no camera: no replay, the goofy picture still shows
       );
@@ -214,7 +253,7 @@ function useCatchFlash(needsCamera: boolean) {
       if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
-      const words = resultWords(you, ai, r.outcome);
+      const words = resultWords(you, ai, r.outcome, s.unique !== null);
       const profile = currentProfile(useProfileStore.getState());
       const goofy = makeGoofy(profile?.photo ?? '').then((img) => {
         if (img) {
@@ -250,10 +289,11 @@ function useCatchFlash(needsCamera: boolean) {
       live = false;
       off();
       killcam?.stop();
+      killcamRef.current = null;
       video.srcObject = null;
     };
   }, [needsCamera]);
-  return { flash, canvasRef };
+  return { flash, canvasRef, killcamRef };
 }
 
 export interface RecalibrationProps {
@@ -274,7 +314,7 @@ export function MatchScreen({
 }) {
   const { host, mustRecalibrate } = useEndlessRun(input);
   useDriftInReady(tracker);
-  const { flash, canvasRef } = useCatchFlash(input.capabilities.needsCamera);
+  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera);
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
   const [leaving, setLeaving] = useState(false);
@@ -358,7 +398,7 @@ export function MatchScreen({
             <HealthNotice input={input} />
           </div>
           <div className="dl-selfview">
-            <SelfView input={input} />
+            <SelfView input={input} lag={input.capabilities.needsCamera ? killcamRef : undefined} />
           </div>
           {flash && (
             <div className="dl-flash">

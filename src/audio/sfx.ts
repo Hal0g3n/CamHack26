@@ -196,3 +196,14 @@ export const buttonPop: Sound = (ctx, out, when) => {
 export const reconnectTick: Sound = (ctx, out, when) => {
   tone(ctx, out, when, { hz: 1000, peak: 0.08, lengthS: 0.03 });
 };
+
+/** The unique-round alarm: a square-wave siren, three notes. */
+export const uniqueSting: Sound = (ctx, out, when) => {
+  notes(ctx, out, when, [392, 523, 392], 0.09, { peak: 0.12, lengthS: 0.08, type: 'square' });
+};
+
+/** "Faster!": a rising three-note fanfare. */
+export const speedUpSting: Sound = (ctx, out, when) => {
+  notes(ctx, out, when, [660, 880], 0.14, { peak: 0.14, lengthS: 0.1, type: 'square' });
+  tone(ctx, out, when, { at: 0.28, hz: 1175, peak: 0.14, lengthS: 0.25, type: 'square' });
+};

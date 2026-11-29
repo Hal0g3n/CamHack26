@@ -195,12 +195,15 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | MC-16 | E0, `voidConsecutive [2,0]` | `[TL, L]` | `[3,0]`; `recalibrate true`; `over null` |
 | MC-17 | E0, `voidConsecutive [3,0]` | `resumeAfterRecalibration` | `[0,0]` |
 | MC-18 | E0, `voidTotal [20,0]` | `[TL, L]` | `recalibrate false`; `over null` (no total limit in Endless) |
+| MC-19 | E0 | `[L, R]` | `SAFE`; `score 1`; `dodges 1` |
+| MC-20 | E0 | `[L, R]` with `{ unique: true }` | `SAFE`; `score 2`; `dodges 1` |
+| MC-21 | E0 | `[L, L]` with `{ unique: true }` | `HIT`; lives `[2,3]`; `score 0`; `dodges 0` |
 
 ## 7. TM: `timingForRound` (Endless ramp)
 
-`step = floor(score / 5)`. Compare weights with `toBeCloseTo` (floating point).
+`step = floor(dodges / 5)`. Compare weights with `toBeCloseTo` (floating point).
 
-| ID | Mode, score | step | Predictor weight | `beatMs` |
+| ID | Mode, dodges | step | Predictor weight | `beatMs` |
 |---|---|---|---|---|
 | TM-01 | Endless, 0 | 0 | 0 | 600 |
 | TM-02 | Endless, 4 | 0 | 0 | 600 |
@@ -219,6 +222,19 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | RNG-01 | 1 | 0.6270739406, 0.0027357212, 0.5274470400 | 1199730144 |
 | RNG-02 | 42 | 0.6011037519, 0.4482905590, 0.8524657935 | 1199730185 |
 | RNG-03 | 42, then `rngFromState(state after one draw)` | the next value equals 0.4482905590 | — |
+
+## 8a. UR: `rollUniqueRound` (Endless unique rounds)
+
+`K` = all four kinds in order `LAG, LIAR, OFFBEAT, DESYNC`. Every call draws exactly three numbers.
+
+| ID | Input | Expected |
+|---|---|---|
+| UR-01 | Endless, `resolvedRounds` 0 or 1, `K`, any RNG | `null` |
+| UR-02 | Endless, `resolvedRounds 9`, kinds `[]` | `null` |
+| UR-03 | Versus, any | `null` |
+| UR-04 | Endless, `resolvedRounds 2`, `K`, AI `UP`, 10 000 rolls | about 42% fire; each kind about a quarter of those; no `LIAR` lie is `UP`; every `OFFBEAT` pause is in `[500, 1100]` |
+| UR-05 | After any call | the RNG has advanced by exactly 3 draws |
+| UR-06 | `beatAt` with `T0 10000`, `beatMs 600`, `offbeatPauseMs 800` | countdown starts 7400; "3" 7400, "2" 8000, "1" 8600, `WAIT` 9200, "LOOK!" 10000 |
 
 ## 9. AI: prediction and choice
 

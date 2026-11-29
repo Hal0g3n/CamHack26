@@ -20,6 +20,17 @@ export interface TimingConfig {
   readonly roleSwapMs: number;
   readonly voidNoticeMs: number;
   readonly serverCommitDeadlineMs: number;
+  /** Endless OFFBEAT: the pause between beat 1 and T0 for this round; 0 otherwise. */
+  readonly offbeatPauseMs: number;
+  readonly offbeatPauseMinMs: number;
+  readonly offbeatPauseMaxMs: number;
+  /** Endless: banners shown after scheduling, before beat 3. */
+  readonly uniqueBannerMs: number;
+  readonly speedUpBannerMs: number;
+  /** Endless LAG: how late the self view runs. */
+  readonly lagMs: number;
+  /** Endless DESYNC: round sounds are late by this share of the beat. */
+  readonly desyncBeatFraction: number;
 }
 
 /** Lives, caps, void limits and the Endless ramp. docs/GAME_DESIGN.md §2. */
@@ -34,6 +45,12 @@ export interface RulesConfig {
     readonly predictorMax: number;
     readonly beatStepMs: number;
     readonly beatMinMs: number;
+  };
+  /** Endless unique rounds (GAME_DESIGN §6.1.1). */
+  readonly unique: {
+    readonly minResolvedRounds: number;
+    readonly chance: number;
+    readonly safePoints: number;
   };
 }
 
@@ -55,6 +72,13 @@ export const DEFAULT_TIMING = {
   roleSwapMs: 1000,
   voidNoticeMs: 1200,
   serverCommitDeadlineMs: 1500,
+  offbeatPauseMs: 0,
+  offbeatPauseMinMs: 500,
+  offbeatPauseMaxMs: 1100,
+  uniqueBannerMs: 1600,
+  speedUpBannerMs: 1800,
+  lagMs: 950,
+  desyncBeatFraction: 0.55,
 } as const satisfies TimingConfig;
 
 export const DEFAULT_RULES = {
@@ -69,24 +93,29 @@ export const DEFAULT_RULES = {
     beatStepMs: 25,
     beatMinMs: 450,
   },
+  unique: {
+    minResolvedRounds: 2,
+    chance: 0.42,
+    safePoints: 2,
+  },
 } as const satisfies RulesConfig;
 
-export function difficultyStep(score: number, rules: RulesConfig = DEFAULT_RULES): number {
-  return Math.floor(score / rules.ramp.dodgesPerStep);
+export function difficultyStep(dodges: number, rules: RulesConfig = DEFAULT_RULES): number {
+  return Math.floor(dodges / rules.ramp.dodgesPerStep);
 }
 
-export function predictorWeight(score: number, rules: RulesConfig = DEFAULT_RULES): number {
-  return Math.min(rules.ramp.predictorStep * difficultyStep(score, rules), rules.ramp.predictorMax);
+export function predictorWeight(dodges: number, rules: RulesConfig = DEFAULT_RULES): number {
+  return Math.min(rules.ramp.predictorStep * difficultyStep(dodges, rules), rules.ramp.predictorMax);
 }
 
 export function timingForRound(
   base: TimingConfig,
-  state: Pick<MatchState, 'mode' | 'score'>,
+  state: Pick<MatchState, 'mode' | 'dodges'>,
   rules: RulesConfig = DEFAULT_RULES,
 ): TimingConfig {
   if (state.mode !== 'ENDLESS') return base;
   const beatMs = Math.max(
-    base.beatMs - rules.ramp.beatStepMs * difficultyStep(state.score, rules),
+    base.beatMs - rules.ramp.beatStepMs * difficultyStep(state.dodges, rules),
     rules.ramp.beatMinMs,
   );
   return { ...base, beatMs };
