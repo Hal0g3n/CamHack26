@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { Direction, RoundOutcome, RoundReading } from '../../engine';
+import { DEFAULT_TIMING, type Direction, type RoundOutcome, type RoundReading } from '../../engine';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
 import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
@@ -106,11 +106,18 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
 
   const ai = aiDirection(result?.readings[1]);
   // Point once the turn window shuts (LOCK_IN, T0 + windowMs), before the result arrives.
+  let live: Direction | null = null;
+  if (result && ai) live = ai;
+  else if (!result && phase === 'LOCK_IN' && attackPreview) live = attackPreview;
+  // The player has turned away on CHAM!, so keep the point up until the next countdown starts.
+  const [held, setHeld] = useState<Direction | null>(null);
+  if (live && live !== held) setHeld(live);
+  else if (beat === '3' && held) setHeld(null);
+  const point = live ?? (beat === '3' ? null : held);
   let pose: HandPose = 'fist';
-  if (result && ai) pose = ai;
-  else if (!result && phase === 'LOCK_IN' && attackPreview) pose = attackPreview;
+  if (point) pose = point;
   else if (beat) pose = 'shake';
-  const pointing = pose !== 'fist' && pose !== 'shake';
+  const pointing = point !== null;
   const chant = result ? '' : beat ? (CHANT[beat] ?? '') : '';
   const words = result ? resultWords(result.readings[0] ?? null, ai, result.outcome) : null;
 
@@ -224,6 +231,9 @@ function useCatchFlash(needsCamera: boolean) {
             ? 'TOO EARLY'
             : 'FROZE';
       void (async () => {
+        // Let the pointing hand be seen first: the flash covers the arena.
+        await new Promise((res) => setTimeout(res, DEFAULT_TIMING.resolveRevealMs));
+        if (!live) return;
         if (frames.length >= 6) {
           killcam?.pause(true);
           setFlash({ caption: words.hint, replay: true, img: null });

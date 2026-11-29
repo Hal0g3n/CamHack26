@@ -83,7 +83,9 @@ no head is shown:
 
 - **Endless:** the 2D cartoon hand (`ui/dl/Hand.tsx`) is the attacker. It shakes on the beats and
   points in the AI's direction once the turn window shuts (T0 + `windowMs`, the `LOCK_IN` phase),
-  before the result text (project owner, 2026-11-28).
+  before the result text (project owner, 2026-11-28). The player has turned away by then, so the
+  point stays up until the next countdown starts, and the catch replay waits `resolveRevealMs`
+  before it covers the arena (project owner, 2026-11-29).
 - **Versus:** the same hand appears in the arena only while the opponent attacks. Both choices appear
   as named arrows on reveal.
 - **Face capture:** the confirm step shows the photo as a flat circular picture.
