@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
 import { playSound } from '../../audio/play';
-import { loseSound, winSound } from '../../audio/sfx';
+import { loseSound } from '../../audio/sfx';
+import { playWinFanfare } from '../../audio/winFanfare';
+import { StarBurst } from '../hud/StarBurst';
 import { useMatchStore } from '../../stores/matchStore';
 import { useOnlineStore, type ClosedReason } from '../../stores/onlineStore';
 import { matchOverText, winnerText } from '../describe';
 import { Button } from '../kit/Button';
+import { Confetti } from '../kit/Confetti';
 import { Hearts } from '../kit/Hearts';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
@@ -29,7 +32,7 @@ export function VersusResultsScreen({
   const rival = useRivalName();
   const rivalSeat = mySeat === 0 ? 1 : 0;
   const won = over?.winnerSeat === mySeat;
-  useEffect(() => playSound(won ? winSound : loseSound), [won]);
+  useEffect(() => (won ? playWinFanfare() : playSound(loseSound)), [won]);
   const asked = room?.seats[mySeat]?.rematch ?? false;
   const rivalAsked = room?.seats[rivalSeat]?.rematch ?? false;
   // A dropped match has no winner and the room's own notice says why.
@@ -37,6 +40,16 @@ export function VersusResultsScreen({
 
   return (
     <Page title={over ? winnerText(over, mySeat, rival) : 'Match over'}>
+      {won && (
+        <>
+          <Confetti />
+          <Panel className="relative isolate w-full text-center">
+            <StarBurst />
+            <p className="font-display text-4xl">YOU WIN!</p>
+            <p>Nice dodging. {rival} never stood a chance.</p>
+          </Panel>
+        </>
+      )}
       {closed && (
         <Panel role="alert" className="w-full">
           <p className="font-display text-2xl">{closedText[closed]}</p>

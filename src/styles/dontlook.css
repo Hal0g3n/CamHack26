@@ -585,3 +585,21 @@ button.dl-track { cursor: pointer; }
   .dl-duel .mid .status { min-height: 7rem; }
   .dl-duel .dl-arena { display: none; }
 }
+
+/* Win confetti (Confetti.tsx): falls once over the window, behind nothing interactive. */
+.dl-confetti { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.dl-confetti i { position: absolute; top: -24px; width: 12px; height: 16px; border: 2px solid var(--dl-ink); opacity: 0; animation: dl-confetti 3s ease-in 1 both; }
+.dl-confetti i.circle { width: 13px; height: 13px; border-radius: 50%; }
+.dl-confetti i.strip { width: 6px; height: 22px; border-radius: 3px; }
+@keyframes dl-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
+}
+/* The winner's banner on the Wall of Shame bounces in. */
+.dl-finale .champ.won { animation: dl-champ 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes dl-champ { 0% { transform: scale(0.6) rotate(-4deg); } 60% { transform: scale(1.06) rotate(1deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .dl-confetti { display: none; }
+  .dl-finale .champ.won { animation: none; }
+}

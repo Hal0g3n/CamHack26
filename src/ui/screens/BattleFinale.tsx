@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { playWinFanfare } from '../../audio/winFanfare';
 import type { RoundReading } from '../../engine';
 import type { ShameDetails } from '../../stores/profileStore';
 import { useBattleStore, type BattleCatch, type BattleFinale as Finale } from '../../stores/battleStore';
 import { rivalName } from '../describe';
 import { makePosterFace } from '../dl/goofy';
 import { chargeFor, quipFor } from '../dl/posterLines';
+import { Confetti } from '../kit/Confetti';
 import { WantedPoster } from '../kit/WantedPoster';
 
 interface Award {
@@ -87,15 +89,19 @@ export function BattleFinale({ finale, onClose, onRematch }: { finale: Finale; o
   }, [posters, thumbs]);
   const winner = finale.winnerSeat;
   const players = room?.players.length ?? 0;
+  const iWon = winner !== null && winner === mySeat;
+  // The fanfare plays while the Wall of Shame is open, and stops when it closes.
+  useEffect(() => (iWon ? playWinFanfare() : undefined), [iWon]);
 
   return (
     <div className="dl-finale" role="dialog" aria-modal="true" aria-labelledby="finale-title">
+      {iWon && <Confetti />}
       <div className="inner">
         <p className="kicker">
           Battle over · {players} player{players === 1 ? '' : 's'} · {finale.rounds} round{finale.rounds === 1 ? '' : 's'}
         </p>
         <h2 id="finale-title">Wall of Shame</h2>
-        <div className="champ">
+        <div className={iWon ? 'champ won' : 'champ'}>
           <span className="mug">
             {winner !== null && thumbs[winner] ? <img src={thumbs[winner]} alt="" /> : <span />}
             <svg viewBox="0 0 120 90" aria-hidden="true">
