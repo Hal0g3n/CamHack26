@@ -30,6 +30,8 @@ const CalibrationScreen = lazy(() =>
 const initialCode = cleanCode(new URLSearchParams(window.location.search).get('room') ?? '');
 
 let session: OnlineSession | null = null;
+/** A player who chose the stock avatar shares no face, so sends no live video either. */
+let sendsVideo = false;
 let battle: BattleSession | null = null;
 let stopBot = () => {};
 let devTools: OnlineDevTools = {};
@@ -92,6 +94,7 @@ function enterRoom(target: RoomTarget) {
     enterBattle(target, (stock ?? photo!).opaque, name.trim());
     return;
   }
+  sendsVideo = !stock;
   session = createOnlineSession({
     target,
     name: name.trim(),
@@ -154,6 +157,8 @@ export function OnlineRoutes({ loaded }: { loaded: LoadedInput | null | undefine
         input={input}
         tracker={tracker}
         host={host}
+        video={session?.video ?? null}
+        sendsVideo={sendsVideo}
         recalibration={
           tracker
             ? (props) => (

@@ -40,7 +40,8 @@ the **host's browser referees** with the shared engine.
 - The referee (`src/match/referee.ts`) owns the seed, roles, lives, counters, schedule and results.
 - Both players use the same `RemoteMatchHost`, which only relays. The host's own player reaches the
   referee through an in-memory, asynchronous loopback that carries the same messages.
-- Clients own sensing and send one reading per round. No live video, landmarks or pose are ever sent.
+- Clients own sensing and send one reading per round. No landmarks or pose are ever sent. Live video
+  is sent only in a Duel match (§6.1).
 - The client is served by GitHub Pages. A push to `main` is the only deploy.
 
 ## 3. Rooms and matchmaking
@@ -165,6 +166,18 @@ background, is sent to your opponent, directly or through a PeerJS relay, and dr
 closes. We store no copy. Your opponent may be able to see your IP address. Live camera video never
 leaves your device. Share codes only with people you know: they can screenshot your face." Offer the
 stock avatar instead.
+
+## 6.1 Duel live video (owner's decision, 2026-11-29)
+
+- While the Versus screen is open, each player who uses their own photo sends a **clone** of their
+  camera's video track to the other as a one-way PeerJS media call (`VideoChannel` in
+  `src/net/socket.ts`). The host calls the earliest connected guest; the guest calls the room ID.
+  Each side answers incoming calls receive-only, and only from that one peer.
+- **Fairness:** the sender disables its cloned track (black frames) from SET until the round result,
+  so the referee rule "no reading before both commit" holds even against a modified client. The
+  receiver also covers the box with "?" for the same span.
+- A stock-avatar player sends no video. Battle royale sends none. Video is never recorded; it stops
+  when the screen closes or the room ends.
 
 ## 7. Messages
 

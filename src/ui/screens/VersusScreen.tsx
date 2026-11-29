@@ -7,6 +7,7 @@ import { performanceClock, timeoutScheduler } from '../../match/clock';
 import type { MatchHost } from '../../match/MatchHost';
 import type { Beat } from '../../match/phases';
 import { createRoundController } from '../../match/roundController';
+import type { VideoChannel } from '../../net/socket';
 import { DEFAULT_NET } from '../../protocol/config';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
@@ -16,9 +17,9 @@ import { HealthNotice } from '../HealthNotice';
 import { Hand, type HandPose } from '../dl/Hand';
 import { ConnectionNotice } from '../hud/ConnectionNotice';
 import { Countdown } from '../hud/Countdown';
+import { OwnCam, RivalCam, useSendVideo } from '../hud/DuelVideo';
 import { BeatLines, EdgePulse } from '../hud/HudEffects';
-import { Choice, Reveal } from '../hud/Reveal';
-import { SelfView } from '../hud/SelfView';
+import { Reveal } from '../hud/Reveal';
 import { VersusTopBar } from '../hud/VersusTopBar';
 import { RoleBadge } from '../kit/Badge';
 import { Button } from '../kit/Button';
@@ -150,6 +151,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
           rival={rival}
           kind={outcome.kind}
           text={outcomeText(outcome, { mySeat, myRole, rival })}
+          choices={false}
         />
         {hint && consecutive > 0 && voidsLeft > 0 && (
           <p>
@@ -159,7 +161,7 @@ function RoundStatus({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate
       </div>
     );
   }
-  if (ownReading) return <Choice who="You" reading={ownReading} />;
+  if (ownReading) return <p className="font-display text-2xl">Locked in!</p>;
   if (phase === 'READY' && roundScheduled)
     return <RoleCard role={role} rival={rival} swapped={false} />;
   if (phase !== 'READY')
@@ -212,18 +214,26 @@ export function VersusScreen({
   input,
   tracker,
   host,
+  video,
+  sendsVideo,
   recalibration,
   onLeave,
 }: {
   input: DirectionInputProvider;
   tracker: WebcamHeadTracker | null;
   host: MatchHost;
+  /** Live video with the opponent, both ways (MULTIPLAYER §6.1). */
+  video: VideoChannel | null;
+  /** False for a player on the stock avatar: they receive video but send none. */
+  sendsVideo: boolean;
   /** The calibration screen, shown over the match. Absent in keyboard mode. */
   recalibration?: (props: RecalibrationProps) => ReactNode;
   /** Leaves the room, which forfeits the match. */
   onLeave: () => void;
 }) {
   const controller = useVersusRun(input, host);
+  useSendVideo(video, input, sendsVideo);
+  const rival = useRivalName();
   useDriftInReady(tracker);
   const [leaving, setLeaving] = useState(false);
   const [calibrating, setCalibrating] = useState(false);
@@ -255,27 +265,31 @@ export function VersusScreen({
       )}
       <main
         inert={calibrating}
-        className="safe-area mx-auto flex h-dvh w-full max-w-xl flex-col gap-2 text-center landscape:grid landscape:max-w-6xl landscape:grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] landscape:grid-rows-[auto_minmax(0,1fr)_auto]"
+        className="safe-area mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 text-center"
       >
         <h1 ref={heading} tabIndex={-1} className="sr-only">
           Online match
         </h1>
-        <div className="landscape:col-span-2">
-          <VersusTopBar />
-        </div>
-        <div className="dl-arena min-h-0 flex-1 landscape:row-span-2">
-          <RivalHand />
-          <BeatLines />
-        </div>
-        {/* A fixed height, so the arena does not resize during a round. */}
-        <section className="flex h-[clamp(12rem,30dvh,15rem)] shrink-0 flex-col items-center justify-center overflow-y-auto landscape:h-auto landscape:min-h-0">
-          <RoundStatus webcam={recalibration !== undefined} onRecalibrate={openCalibration} />
+        <VersusTopBar />
+        {/* Your camera, the round, their camera (reference sketches, 2026-11-29). */}
+        <section className="dl-duel">
+          <OwnCam input={input} />
+          <div className="mid">
+            {/* A fixed height, so the hand does not jump as the text changes. */}
+            <div className="status">
+              <RoundStatus webcam={recalibration !== undefined} onRecalibrate={openCalibration} />
+            </div>
+            <div className="dl-arena">
+              <RivalHand />
+              <BeatLines />
+            </div>
+          </div>
+          <RivalCam video={video} rival={rival} />
         </section>
         <footer className="flex flex-col items-center gap-1">
           <ConnectionNotice />
           <HealthNotice input={input} />
           <div className="flex w-full items-end gap-2">
-            <SelfView input={input} />
             {/* The right-hand space is left for the mute button. */}
             <div className="flex grow flex-wrap justify-center gap-2 pr-14">
               <Button

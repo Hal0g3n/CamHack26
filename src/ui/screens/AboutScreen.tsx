@@ -21,7 +21,7 @@ export function AboutScreen() {
         <h2 className="dl-h2">Your camera</h2>
         <p>
           Camera video, face landmarks and head movements are processed in your browser. They are
-          never sent or recorded. Your face photo and caught pictures are saved in this browser until
+          never recorded, and only a 1v1 Duel sends live video, to your opponent. Your face photo and caught pictures are saved in this browser until
           you remove that player.
         </p>
         <p>

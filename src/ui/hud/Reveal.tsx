@@ -52,19 +52,24 @@ export function Reveal({
   rival,
   kind,
   text,
+  choices = true,
 }: {
   mine: RoundReading | null;
   theirs: RoundReading | null;
   rival: string;
   kind: RoundOutcome['kind'];
   text: string;
+  /** False when the choices are shown elsewhere (the Duel shows them under each camera). */
+  choices?: boolean;
 }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex justify-center gap-8">
-        <Choice who="You" reading={mine} />
-        <Choice who={rival} reading={theirs} />
-      </div>
+      {choices && (
+        <div className="flex justify-center gap-8">
+          <Choice who="You" reading={mine} />
+          <Choice who={rival} reading={theirs} />
+        </div>
+      )}
       <Banner tone={LOOK[kind].tone}>
         {LOOK[kind].icon}
         <span className={kind === 'VOID' ? 'text-xl' : ''}>{text}</span>

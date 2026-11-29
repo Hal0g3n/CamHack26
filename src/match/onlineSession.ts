@@ -10,6 +10,7 @@ import {
   hostRoom,
   type ConnectProblem,
   type RoomSocket,
+  type VideoChannel,
   type WrapLink,
 } from '../net/socket';
 import { DEFAULT_NET } from '../protocol/config';
@@ -62,6 +63,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
   let socket: RoomSocket | null = null;
   let clockSync: ClockSync | null = null;
   let matchHost: MatchHost | null = null;
+  let video: VideoChannel | null = null;
   let closeRoom = () => {};
   let left = false;
   let inMatch = false;
@@ -71,6 +73,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
   const tearDown = () => {
     left = true;
     clockSync?.stop();
+    video?.stop();
     socket?.close();
     closeRoom();
   };
@@ -93,6 +96,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
     }
     store.setState({ closed: seen });
     clockSync?.stop();
+    video?.stop();
     socket?.close();
     closeRoom();
   };
@@ -198,8 +202,13 @@ export function createOnlineSession(options: OnlineSessionOptions) {
     const { target, wrapLink } = options;
     if (target.kind === 'join') {
       const joined = await connectRoom(target.code, { wrapLink });
-      if (left) joined.close();
-      else attach(joined);
+      if (left) {
+        joined.video.stop();
+        joined.socket.close();
+      } else {
+        video = joined.video;
+        attach(joined.socket);
+      }
       return;
     }
     // The host's own browser referees, and its player talks to it over a loopback.
@@ -216,6 +225,7 @@ export function createOnlineSession(options: OnlineSessionOptions) {
       seed: crypto.getRandomValues(new Uint32Array(1))[0]!,
     });
     closeRoom = room.close;
+    video = room.video;
     const [mine, theirs] = createLoopback();
     referee.connect(theirs);
     attach(createRoomSocket(mine));
@@ -233,6 +243,10 @@ export function createOnlineSession(options: OnlineSessionOptions) {
     /** The match as the round controller sees it. Present once in a room. */
     get matchHost() {
       return matchHost;
+    },
+    /** Live video with the opponent (MULTIPLAYER §6.1). Present once in a room. */
+    get video() {
+      return video;
     },
     lobbyReady: () => socket?.send({ t: 'lobby_ready' }),
     rematch: () => socket?.send({ t: 'rematch' }),

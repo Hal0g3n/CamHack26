@@ -80,6 +80,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   tempo and the unique round follow), battle royale speeds up every 3 rounds, and both drop 25 ms a
   step down to a 100 ms technical floor (was 450). The beat edge pulse stops below 334 ms (flash
   safety). Not yet played at high tempo.
+- 2026-11-29: the 1v1 Duel screen follows the owner's sketches (`reference images/`): your camera,
+  the round, their **live video** side by side, arrows under each (theirs only at the result). Video
+  is a PeerJS call (`net/socket.ts` `VideoChannel`), blanked at the sender from SET until the result.
+  Typechecked, linted and built; not run with two cameras or across devices.
 
 ## Stack
 
@@ -185,7 +189,9 @@ docs/phases/   task cards
    Endless and the online referee share its rules.
 2. **No per-frame React state.** Inference and beats use refs, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
-3. **Privacy.** Live video, landmarks and pose never leave the device or reach logs. Online sends one
+3. **Privacy.** Landmarks and pose never leave the device or reach logs. Live video leaves it only in a
+   1v1 Duel match, to the opponent, blanked from SET until each result, and never for a stock-avatar
+   player (owner's decision, 2026-11-29; MULTIPLAYER §6.1). Online sends one
    face snapshot, including hair and some background, to the opponent after notice, keeps it only in
    memory and drops it when the room closes.
 4. **Input is pluggable.** Game code uses `DirectionInputProvider`, never MediaPipe directly.
