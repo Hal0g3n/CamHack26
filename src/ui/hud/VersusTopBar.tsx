@@ -1,4 +1,4 @@
-import type { Seat } from '../../engine';
+import type { Role, Seat } from '../../engine';
 import { useMatchStore } from '../../stores/matchStore';
 import { RoleBadge } from '../kit/Badge';
 import { Hearts } from '../kit/Hearts';
@@ -13,16 +13,20 @@ function useShownLives(seat: Seat) {
   });
 }
 
-function Side({ name, lives }: { name: string; lives: number }) {
+/** A player's card with their lives, and their role under it. */
+function Side({ name, lives, role }: { name: string; lives: number; role: Role }) {
   return (
-    <div className="flex min-w-0 flex-col items-center rounded-2xl border-3 border-ink bg-card px-3 py-1 shadow-hard-sm">
-      <span className="max-w-32 truncate font-display text-base">{name}</span>
-      <Hearts lives={lives} />
+    <div className="flex min-w-0 flex-col items-center gap-1.5">
+      <div className="flex min-w-0 flex-col items-center rounded-2xl border-3 border-ink bg-card px-4 py-1 shadow-hard-sm">
+        <span className="max-w-36 truncate font-display text-base">{name}</span>
+        <Hearts lives={lives} />
+      </div>
+      <RoleBadge role={role} />
     </div>
   );
 }
 
-/** Versus: both sides' lives and roles, and the round number. */
+/** Versus: both sides' lives and roles, and the round number between them. */
 export function VersusTopBar() {
   const mySeat = useMatchStore((s) => s.mySeat);
   const rivalSeat: Seat = mySeat === 0 ? 1 : 0;
@@ -33,23 +37,13 @@ export function VersusTopBar() {
   const suddenDeath = useMatchStore((s) => s.suddenDeath);
   const rival = useRivalName();
   return (
-    <header className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <Side name="YOU" lives={myLives} />
-        <div className="text-center font-display">
-          <p className="text-xl">Round {roundId}</p>
-          {suddenDeath && <p className="text-sm text-pop">Sudden death!</p>}
-        </div>
-        <Side name={rival} lives={rivalLives} />
+    <header className="flex items-start justify-between gap-2">
+      <Side name="YOU" lives={myLives} role={role} />
+      <div className="self-center text-center font-display">
+        <p className="text-[clamp(1.5rem,4vw,2.75rem)] leading-none">Round {roundId}</p>
+        {suddenDeath && <p className="text-sm text-pop">Sudden death!</p>}
       </div>
-      <div className="flex items-center justify-between gap-2 short:hidden">
-        <RoleBadge role={role} />
-        <RoleBadge role={role === 'ATTACKER' ? 'DEFENDER' : 'ATTACKER'} />
-      </div>
-      {/* Short screens have room for your own role only. */}
-      <div className="hidden justify-center short:flex">
-        <RoleBadge role={role} />
-      </div>
+      <Side name={rival} lives={rivalLives} role={role === 'ATTACKER' ? 'DEFENDER' : 'ATTACKER'} />
     </header>
   );
 }

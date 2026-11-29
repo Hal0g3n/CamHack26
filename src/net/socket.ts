@@ -1,5 +1,5 @@
 // The PeerJS wrapper (docs/MULTIPLAYER.md §3). Nothing else imports `peerjs`.
-import { Peer, type DataConnection, type PeerError } from 'peerjs';
+import { Peer, type DataConnection, type MediaConnection, type PeerError } from 'peerjs';
 import { performanceClock, timeoutScheduler } from '../match/clock';
 import { DEFAULT_NET } from '../protocol/config';
 import type { ClientBody, Link, ServerMsg } from '../protocol/messages';
@@ -84,6 +84,99 @@ export function createRoomSocket(link: Link): RoomSocket {
     close() {
       ended = true;
       link.close();
+    },
+  };
+}
+
+/**
+ * Live camera video between the two players of a Duel room (MULTIPLAYER §6.1). Each side sends its
+ * own video as a one-way call to the other, so either side may send nothing.
+ */
+export interface VideoChannel {
+  /** Sends this stream to the other player, replacing any earlier one; `null` stops sending. */
+  send(stream: MediaStream | null): void;
+  /** The other player's video, or `null` once it ends. Called at once with the current one. */
+  onRemote(cb: (stream: MediaStream | null) => void): () => void;
+  /** Ends both directions for good. */
+  stop(): void;
+}
+
+/**
+ * `remoteId` names the one peer to call and to accept calls from (the room host, or the seated
+ * guest); while it is `null`, nothing is sent and every call is refused.
+ */
+function createVideoChannel(peer: Peer, remoteId: () => string | null): VideoChannel & {
+  /** The other side changed (a guest joined or left): calls again. */
+  retarget(): void;
+} {
+  const listeners = new Set<(stream: MediaStream | null) => void>();
+  let remote: MediaStream | null = null;
+  let incoming: MediaConnection | null = null;
+  let outgoing: MediaConnection | null = null;
+  let sending: MediaStream | null = null;
+  let stopped = false;
+
+  const setRemote = (stream: MediaStream | null) => {
+    if (remote === stream) return;
+    remote = stream;
+    for (const cb of [...listeners]) cb(stream);
+  };
+  const call = () => {
+    outgoing?.close();
+    outgoing = null;
+    const id = remoteId();
+    if (stopped || !sending || !id) return;
+    console.info('Video: sending to the opponent');
+    const opened = peer.call(id, sending);
+    outgoing = opened;
+    opened.on('error', (error) => console.warn('Video call error', error.type));
+  };
+  const onCall = (connection: MediaConnection) => {
+    if (stopped || connection.peer !== remoteId()) {
+      console.info('Video: refused a call from another peer');
+      connection.close();
+      return;
+    }
+    console.info('Video: receiving from the opponent');
+    incoming?.close();
+    incoming = connection;
+    connection.on('stream', (stream) => {
+      if (incoming === connection) setRemote(stream);
+    });
+    connection.on('close', () => {
+      if (incoming !== connection) return;
+      incoming = null;
+      setRemote(null);
+    });
+    connection.on('error', (error) => console.warn('Video call error', error.type));
+    connection.answer(); // receive only: this side's video goes in its own call
+  };
+  peer.on('call', onCall);
+
+  return {
+    send(stream) {
+      if (stream === sending) return;
+      sending = stream;
+      call();
+    },
+    onRemote(cb) {
+      listeners.add(cb);
+      cb(remote);
+      return () => void listeners.delete(cb);
+    },
+    retarget() {
+      incoming?.close();
+      call();
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      peer.off('call', onCall);
+      sending = null;
+      outgoing?.close();
+      incoming?.close();
+      setRemote(null);
+      listeners.clear();
     },
   };
 }
@@ -173,7 +266,7 @@ export async function hostRoom({
   wrapLink?: WrapLink;
   /** Battle royale rooms use their own prefix, so Duel and battle codes never meet. */
   prefix?: string;
-}): Promise<{ code: string; close(): void }> {
+}): Promise<{ code: string; close(): void; video: VideoChannel }> {
   let peer: Peer | null = null;
   let code = '';
   for (let attempt = 0; attempt < DEFAULT_NET.roomCodeTries && !peer; attempt++) {
@@ -189,10 +282,24 @@ export async function hostRoom({
   const room = peer;
 
   let closed = false;
+  // Video goes to the earliest guest still connected: the seated one (the referee seats in order).
+  const guests: string[] = [];
+  const video = createVideoChannel(room, () => guests[0] ?? null);
   room.on('connection', (connection) => {
     connection.once('open', () => {
-      if (closed) connection.close();
-      else onGuest(wrapLink(remoteLink(connection)));
+      if (closed) {
+        connection.close();
+        return;
+      }
+      guests.push(connection.peer);
+      if (guests.length === 1) video.retarget();
+      connection.once('close', () => {
+        const at = guests.indexOf(connection.peer);
+        if (at < 0) return;
+        guests.splice(at, 1);
+        if (at === 0) video.retarget();
+      });
+      onGuest(wrapLink(remoteLink(connection)));
     });
   });
   // Without the broker no new guest can join. An open match is not affected.
@@ -205,27 +312,39 @@ export async function hostRoom({
 
   return {
     code,
+    video,
     close() {
       if (closed) return;
       closed = true;
+      video.stop();
       setTimeout(() => room.destroy(), FLUSH_MS);
     },
   };
 }
 
-/** Joins the room with this code. */
+/** Joins the Duel room with this code, with a video channel to its host. */
 export async function connectRoom(
   code: string,
   { wrapLink = (link) => link }: { wrapLink?: WrapLink } = {},
-): Promise<RoomSocket> {
-  return createRoomSocket(await connectLink(code, { wrapLink }));
+): Promise<{ socket: RoomSocket; video: VideoChannel }> {
+  const { link, peer, hostId } = await joinRoom(code, { wrapLink });
+  const video = createVideoChannel(peer, () => hostId);
+  link.onClose(() => video.stop());
+  return { socket: createRoomSocket(link), video };
 }
 
 /** Joins the room with this code and returns the raw link (battle royale has its own messages). */
 export async function connectLink(
   code: string,
-  { wrapLink = (link) => link, prefix = DEFAULT_NET.peerIdPrefix }: { wrapLink?: WrapLink; prefix?: string } = {},
+  options: { wrapLink?: WrapLink; prefix?: string } = {},
 ): Promise<Link> {
+  return (await joinRoom(code, options)).link;
+}
+
+async function joinRoom(
+  code: string,
+  { wrapLink = (link) => link, prefix = DEFAULT_NET.peerIdPrefix }: { wrapLink?: WrapLink; prefix?: string },
+): Promise<{ link: Link; peer: Peer; hostId: string }> {
   const peer = await openPeer();
   const connection = await new Promise<DataConnection>((resolve, reject) => {
     const fail = (problem: ConnectProblem) => {
@@ -244,5 +363,5 @@ export async function connectLink(
   });
   peer.removeAllListeners('error');
   peer.on('error', (error) => console.warn('Connection error', error.type));
-  return wrapLink(remoteLink(connection, () => peer.destroy()));
+  return { link: wrapLink(remoteLink(connection, () => peer.destroy())), peer, hostId: prefix + code };
 }

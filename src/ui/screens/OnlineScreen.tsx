@@ -15,7 +15,7 @@ export const cleanCode = (text: string) =>
     .slice(0, DEFAULT_NET.roomCodeLength);
 
 const PRIVACY =
-  'Your face photo goes to the other players (they could screenshot it) and is dropped when the room closes. Live video never leaves your computer. Share codes only with people you know.';
+  'Your face photo goes to the other players (they could screenshot it) and is dropped when the room closes. In a 1v1 Duel your live camera video also goes to your opponent during the match, unless you pick the stock avatar. Nothing is recorded by us. Share codes only with people you know.';
 
 
 const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules: readonly Rule[] }> = {

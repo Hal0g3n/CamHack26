@@ -71,7 +71,6 @@ export function LobbyScreen({
             {mine?.ready ? 'Waiting…' : 'Ready'}
           </button>
         </div>
-        <p className="dl-muted">Keep this tab visible while you play. Roles swap every round; first to 3 catches wins.</p>
       </section>
     </main>
   );

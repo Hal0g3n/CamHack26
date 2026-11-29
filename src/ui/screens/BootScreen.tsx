@@ -93,7 +93,7 @@ export function BootScreen({ onStart }: { onStart: () => void }) {
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 1 1 8 0v4" />
           </svg>
-          Your camera video stays on your device.
+          Your camera video stays on your device, except in a 1v1 Duel.
         </span>
         <span className="keys" aria-hidden="true">
           <kbd>← ↑ → ↓</kbd> Move <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back
