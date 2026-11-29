@@ -206,7 +206,7 @@ type Phase =
 | `LOBBY` | Endless: face and calibration (or keyboard mode) ready; Versus: both pressed Ready | `READY` |
 | `READY` | Round scheduled (needs every side ready) and the clock reaches `T0 − 2·beatMs` | `BEAT_COUNTDOWN` |
 | `BEAT_COUNTDOWN` | Clock reaches `T0` | `ACTIVE_WINDOW` |
-| `ACTIVE_WINDOW` | Clock reaches `T0 + windowMs` (400) | `LOCK_IN` |
+| `ACTIVE_WINDOW` | Clock reaches `T0 + windowMs` (650) | `LOCK_IN` |
 | `LOCK_IN` | Round result arrives (never before the local reading is final) | `RESOLVE` or `VOID` |
 | `RESOLVE` | Reveal done, `HIT` | `HIT_FEEDBACK` |
 | `RESOLVE` | Reveal done, Versus, `SAFE` or `FORFEIT` | `ROLE_SWAP` |
@@ -369,8 +369,8 @@ Webcam health, highest priority first: `ERROR`, `NEEDS_CALIBRATION` (no neutral 
 
 **`readRound` contract.** The round controller calls it as soon as the round is scheduled (at least
 two beats before `T0`), so the provider keeps every frame from then on in its `SampleBuffer`
-(capacity 512 frames). It resolves when the first frame captured after `T0 + 550` arrives, or at
-wall clock `T0 + 550 + lateFrameGraceMs`, whichever is first. Then it returns
+(capacity 512 frames). It resolves when the first frame captured after `T0 + 800` arrives, or at
+wall clock `T0 + 800 + lateFrameGraceMs`, whichever is first. Then it returns
 `judgeWindow(framesSoFar, w)`. If `signal` aborts, it rejects with an `AbortError`.
 Examples: TEST_VECTORS §2 (RD).
 
@@ -382,7 +382,7 @@ Examples: TEST_VECTORS §2 (RD).
    `readRound`, and schedule the beat sounds. Online (`voidLateSchedule`), if `now > t0Ms − 2·beatMs`
    already, submit `VOID / SCHEDULE_MISSED` instead.
 3. Derive the phase from `phaseAt(now, t0Ms, timing)` on every tick; never count timers.
-4. If the page becomes hidden between `T0 − 2·beatMs` and `T0 + 550`, abort the read and submit
+4. If the page becomes hidden between `T0 − 2·beatMs` and `T0 + 800`, abort the read and submit
    `VOID / TAB_HIDDEN`.
 5. When the reading is final, show the player's own lock at once and call `host.submit`.
 6. On `ROUND_RESULT`, play the result phases from §6, then go back to step 1.

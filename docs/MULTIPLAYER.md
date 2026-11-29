@@ -100,7 +100,7 @@ arrival, submit `VOID / SCHEDULE_MISSED`.
 After 2 `SCHEDULE_MISSED` rounds of your own in a match, warn in the match too.
 
 **Fairness:** both see "LOOK!" at about the same moment (target skew under 50 ms), and each window is
-measured on the player's own clock from `t0Local`. Latency never shortens the 400 ms window. The
+measured on the player's own clock from `t0Local`. Latency never shortens the 650 ms window. The
 host has no network delay to the referee, but its window and deadline are the same as the guest's.
 
 ## 5. Round protocol
@@ -123,8 +123,8 @@ S → A,B : round_result {matchId, roundId, readings, outcome, match}   (both in
 - **One commit per seat per round.** An identical resend is acknowledged again; a different one is
   rejected. Match, round and seat identify it.
 - **Plausibility:** reject stale match or round IDs (`STALE_ROUND`); `DIRECTION` onsets outside
-  [−150, +400]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal
-  client sends after +550; the margin covers clock error). A rejected commit counts as missing, and
+  [−150, +650]; and non-void commits arriving before `t0Server + commitEarlyMarginMs` (200; a normal
+  client sends after +800; the margin covers clock error). A rejected commit counts as missing, and
   that seat cannot send another for the round.
 - When both commits are in (or at the deadline), the referee calls the shared `resolveRound`.
 - A result that ends the match carries it in `match.over`. `match_over` is sent only when the referee

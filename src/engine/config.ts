@@ -66,7 +66,7 @@ export const DEFAULT_TIMING = {
   localScheduleLeadMs: 200,
   beatMs: 600,
   earlyGraceMs: 150,
-  windowMs: 400,
+  windowMs: 650,
   lockInDrainMs: 150,
   lateFrameGraceMs: 100,
   confirmFrames: 2,

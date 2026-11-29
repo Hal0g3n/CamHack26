@@ -89,15 +89,15 @@ below as `beatMs` moves with it.
 |---|---|---|
 | `READY` | before `−2·beatMs` | Role banner. The player must hold neutral for **500** (`readyHoldMs`). After **4000**, show a "face front" prompt with a recalibrate option. No countdown starts until ready |
 | `BEAT_COUNTDOWN` | `−2·beatMs`, `−beatMs` | "READY", "SET" (−1200 / −600 at 100 BPM) |
-| `ACTIVE_WINDOW` | 0 to +400 | "LOOK!" at 0. A turn **onset** is valid from **−150 to +400, both included** |
-| `LOCK_IN` | +400 to +550 | A candidate may still be confirmed by a frame captured up to **+550, included**. The reading is final when the first frame captured after +550 arrives, or at **+650** wall clock (`lateFrameGraceMs`), whichever is first |
+| `ACTIVE_WINDOW` | 0 to +650 | "LOOK!" at 0. A turn **onset** is valid from **−150 to +650, both included** |
+| `LOCK_IN` | +650 to +800 | A candidate may still be confirmed by a frame captured up to **+800, included**. The reading is final when the first frame captured after +800 arrives, or at **+900** wall clock (`lateFrameGraceMs`), whichever is first |
 | `RESOLVE` | local: once the reading is final; online: when the result arrives (server deadline +1500) | Reveal both directions; **500** |
 | `HIT_FEEDBACK` | 1500 | Impact, life loss, dizzy stars, smug bounce |
 | `ROLE_SWAP` | 1000 | Versus only, after `SAFE` or `FORFEIT`: badges exchange |
 | void notice | 1200 | Reason banner (`VOID` phase), then `READY` |
 
 ```
- -1200     -600      -150   0 "LOOK!"      +400    +550
+ -1200     -600      -150   0 "LOOK!"      +650    +800
  "READY"    "SET"        |    |               |       |
    |---------|-----------|----|== window =====|-drain-|--> RESOLVE
              |<- false-start ->|
@@ -110,12 +110,12 @@ below as `beatMs` moves with it.
 | `localScheduleLeadMs` | 200 | Solo: gap between scheduling a round and "READY" |
 | `beatMs` | 600 | Countdown beat; the false-start zone starts at `−beatMs` |
 | `earlyGraceMs` | 150 | Valid onsets start at `−earlyGraceMs` |
-| `windowMs` | 400 | Valid onsets end at `+windowMs` (inclusive) |
-| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+550, inclusive) |
-| `lateFrameGraceMs` | 100 | Wall-clock wait after +550 for late frames |
+| `windowMs` | 650 | Valid onsets end at `+windowMs` (inclusive) |
+| `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+800, inclusive) |
+| `lateFrameGraceMs` | 100 | Wall-clock wait after +800 for late frames |
 | `confirmFrames` | 2 | Consecutive same-direction tracked frames that confirm a candidate |
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
-| `minTrackedFrames` | 4 | Fewer tracked frames than this in −150 to +550 voids (§5.2) |
+| `minTrackedFrames` | 4 | Fewer tracked frames than this in −150 to +800 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
 | `attackRevealMs` | −160 | Endless: the finger starts extending at `T0 − 160` and is fully out on "LOOK!" (project owner, 2026-11-29). Unused online |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
@@ -126,7 +126,8 @@ below as `beatMs` moves with it.
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
 The window is accurate only if players move **on the rhythm**. Reacting to the "LOOK!" cue takes
-longer than 400 ms for some people once head travel is included. Tutorial copy must say
+longer than 400 ms for some people once head travel is included, so the window runs to +650
+(project owner, 2026-11-29). Tutorial copy must still say
 **"Turn ON the beat!"** and practice rounds must teach it. See Open Decisions.
 
 ### 4.1 Lock rules
@@ -144,11 +145,11 @@ classifier, which already turns diagonals into a direction
 3. **Confirmation:** the candidate is confirmed by `confirmFrames` (2) consecutive tracked frames with
    the same direction, the first of them included. The onset is the capture time of the first.
    A `NEUTRAL` frame or a different direction cancels the candidate.
-4. The confirming frame may fall after +400, up to +550 inclusive, if the onset was in the window.
-   Frames captured after +550 are ignored.
+4. The confirming frame may fall after +650, up to +800 inclusive, if the onset was in the window.
+   Frames captured after +800 are ignored.
 5. **First lock wins.** Later flicks, returns and reversals are ignored.
 6. A one-frame flick is noise and does not lock.
-7. A candidate whose onset is after +400 can never lock, so the reading is `NO_TURN`.
+7. A candidate whose onset is after +650 can never lock, so the reading is `NO_TURN`.
 
 ### 4.2 False starts
 
@@ -180,20 +181,20 @@ Show the reason on the result screen, so a player can tell a rules loss from a t
 | Void reason | Trigger | Attributed to | Counted |
 |---|---|---|---|
 | `TRACKING_LOST` | See the rule below | That side | Yes |
-| `TAB_HIDDEN` | Page hidden from `−2·beatMs` to +550 | That side | Yes |
+| `TAB_HIDDEN` | Page hidden from `−2·beatMs` to +800 | That side | Yes |
 | `SCHEDULE_MISSED` | Online schedule arrived after "READY" was due | That side | Yes |
 | `NET_TIMEOUT` | No commit by the server deadline | The missing side | Yes, unless **both** sides are missing: then neither is counted |
 | `DISCONNECT` | Connection lost mid-round (unused: online, a drop abandons the match) | Not applicable | No |
 | `FALSE_START_WARNING` | Issued by the engine (§3, rule 2) | The warned side(s) | No |
 
-**`TRACKING_LOST` rule.** Look at tracked frames captured from −150 to +550.
+**`TRACKING_LOST` rule.** Look at tracked frames captured from −150 to +800.
 
 - If a turn locked, check only up to its confirming frame. If the time from −150 to the first
   tracked frame, or between consecutive tracked frames, is **more than 150 ms**, the reading is
   `TRACKING_LOST` instead of the lock. A lock that finished before tracking was lost still counts,
   since turning far can hide landmarks.
 - If nothing locked: the reading is `TRACKING_LOST` if there are fewer than 4 tracked frames, or if
-  any gap (from −150 to the first frame, between frames, or from the last frame to +550) is more
+  any gap (from −150 to the first frame, between frames, or from the last frame to +800) is more
   than 150 ms. Otherwise it is `NO_TURN`.
 - A false start (§4.2) stands whatever happens to tracking afterwards.
 
@@ -268,7 +269,7 @@ Fast (470) speeds up only once. The points keep rising after the tempo reaches i
 
 **Finger lead-up (project owner, 2026-11-29).** The hand turns the AI's way and starts extending its
 finger at `T0 − 160` (`attackRevealMs`), so it is fully out on "LOOK!". The direction is visible
-while it extends, on purpose, to give the player time to react: turns can still start until `T0 + 400`.
+while it extends, on purpose, to give the player time to react: turns can still start until `T0 + 650`.
 
 The countdown and the false-start zone follow `beatMs`. The grace, the window and the drain never
 change during a run. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
@@ -386,7 +387,7 @@ Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 | # | Question | Current default | Decide by |
 |---|---|---|---|
-| 1 | Is the window playable? | `windowMs` 400 (project owner, 2026-11-29). Playtest gate: if under 90% of deliberate turns lock after practice, tune grace and offsets first | Phase 3 exit |
+| 1 | Is the window playable? | `windowMs` 650 (project owner, 2026-11-29). Playtest gate: if under 90% of deliberate turns lock after practice, tune grace and offsets first | Phase 3 exit |
 | 2 | Early grace and false-start zone | −150; `[−beatMs, −150)` | Phase 3 playtest |
 | 3 | Camera latency offset when capture time is unavailable | Constant 60 ms. A per-device calibration would mix in human anticipation | Phase 3 |
 | 4 | Is keep-attack-on-hit too swingy (Versus)? | **Decided:** no. Roles swap every round (Duel rule, 2026-11-29) | Decided |
@@ -405,7 +406,8 @@ Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 Do not change these without asking. They can look unusual, so they are listed on purpose.
 
-- Valid onsets include both ends: −150 and +400 (changed from −100 and +300 on 2026-11-29).
+- Valid onsets include both ends: −150 and +650 (2026-11-29; before that −150 and +400, and first
+  −100 and +300).
 - A candidate starts only after a `NEUTRAL` frame; direct reversals never lock (§4.1).
 - Untracked frames are skipped inside a candidate (§4.1).
 - A turn already held when the false-start zone opens is a false start (§4.2).

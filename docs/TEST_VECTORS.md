@@ -14,7 +14,7 @@ Every vector here was checked against a prototype of the written rules on 2026-1
 
 ## 0. Defaults and notation
 
-The judging vectors use a narrower window than the live `DEFAULT_TIMING` (−150 to +400 since
+The judging vectors use a narrower window than the live `DEFAULT_TIMING` (−150 to +650 since
 2026-11-29), so pass these values explicitly. Unless a vector says otherwise: (`beatMs` 600, `earlyGraceMs` 100, `windowMs` 300,
 `lockInDrainMs` 150, `confirmFrames` 2, `trackingGapMs` 150, `minTrackedFrames` 4) and `T0 = 0`.
 In a test, any `t0Ms` works; add it to every time below.

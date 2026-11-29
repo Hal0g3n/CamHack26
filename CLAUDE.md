@@ -65,6 +65,8 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: Endless runs in batches of 5 rounds: points and tempo step up each batch, and each
   batch has one unique round worth double (GAME_DESIGN §6.1). Best scores saved under the old
   scoring are kept. Checked by typecheck, lint, build and a script; not yet played in a browser.
+- 2026-11-29: the window widened to −150 to +650 (`windowMs` 650; confirm by +800) in every mode.
+  Checked by typecheck, lint and build; not yet played with a camera.
 
 ## Stack
 
@@ -202,8 +204,8 @@ docs/phases/   task cards
   `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
 - **Battle royale (online, up to 6):** everyone dodges the host's finger; 3 lives; a freeze or lost
   face counts as caught; if everyone is caught, nobody loses a life; last one standing wins.
-- Countdown "READY", "SET", then "LOOK!" at `T0`; onset −150 to +400 (both included); confirm by
-  +550, in every mode. The Endless finger extends from −160, fully out on "LOOK!". False start from `−beatMs`.
+- Countdown "READY", "SET", then "LOOK!" at `T0`; onset −150 to +650 (both included); confirm by
+  +800, in every mode. The Endless finger extends from −160, fully out on "LOOK!". False start from `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.
 
 ## Docs index
