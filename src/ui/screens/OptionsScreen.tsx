@@ -3,7 +3,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { blip } from '../dl/blip';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
-interface Row<T> {
+export interface Row<T> {
   key: string;
   label: string;
   values: readonly (readonly [T, string])[];
@@ -12,7 +12,7 @@ interface Row<T> {
 }
 
 /** One option row: left/right (or click) cycles the value, like a console menu. */
-function OptionRow<T>({ row, first }: { row: Row<T>; first?: boolean }) {
+export function OptionRow<T>({ row, first }: { row: Row<T>; first?: boolean }) {
   const index = Math.max(0, row.values.findIndex(([v]) => v === row.value));
   const cycle = (d: number) => {
     const next = row.values[(index + d + row.values.length) % row.values.length];

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { playSound } from '../../audio/play';
 import { loseSound, winSound } from '../../audio/sfx';
+import { isDefaultSolo } from '../../engine';
 import { useMatchStore } from '../../stores/matchStore';
 import { currentProfile, useProfileStore } from '../../stores/profileStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -21,6 +22,7 @@ export function ResultsScreen({ onAgain, onHome }: { onAgain: () => void; onHome
   useConsoleNav(onHome);
   const score = useMatchStore((s) => s.score);
   const newBest = useMatchStore((s) => s.newBest);
+  const custom = useMatchStore((s) => !isDefaultSolo(s.solo));
   const deviceBest = useSettingsStore((s) => s.bestScore);
   const profiles = useProfileStore((s) => s.profiles);
   const currentId = useProfileStore((s) => s.currentId);
@@ -62,6 +64,7 @@ export function ResultsScreen({ onAgain, onHome }: { onAgain: () => void; onHome
             <p style={{ fontWeight: 900, fontSize: 18 }}>
               {newBest && score > 0 ? 'New best!' : `Best: ${best}`} {me ? `· ${me.name}` : ''}
             </p>
+            {custom && <p className="dl-muted">Custom settings, so this run doesn&apos;t set a best.</p>}
             <div className="dl-btns">
               <button type="button" className="dl-btn go big" data-nav data-first onClick={onAgain}>
                 Again

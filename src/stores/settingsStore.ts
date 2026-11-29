@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { clampRange, type Side, type Thresholds } from '../input/webcam/calibration';
 import { DEFAULT_TRACKING } from '../input/webcam/config';
+import { DEFAULT_SOLO, SOLO_CHOICES, type SoloOptions } from '../engine';
 
 interface Settings {
   mute: boolean;
@@ -10,6 +11,8 @@ interface Settings {
   bestScore: number;
   /** Calibrated head thresholds. Neutral is not saved: each session confirms it again. */
   calibration: Thresholds | null;
+  /** The Endless pre-game options, kept for the next run. */
+  solo: SoloOptions;
 }
 
 interface SettingsStore extends Settings {
@@ -17,6 +20,7 @@ interface SettingsStore extends Settings {
   setVolume(volume: number): void;
   setReducedMotion(reducedMotion: boolean | null): void;
   setCalibration(calibration: Thresholds): void;
+  setSolo(change: Partial<SoloOptions>): void;
   /** Saves `score` if it beats the best. Returns whether it did. */
   recordScore(score: number): boolean;
 }
@@ -27,6 +31,7 @@ const DEFAULTS: Settings = {
   reducedMotion: null,
   bestScore: 0,
   calibration: null,
+  solo: DEFAULT_SOLO,
 };
 const VERSION = 1;
 
@@ -44,6 +49,20 @@ function validThresholds(stored: unknown): Thresholds | null {
     : { left, right, up, down };
 }
 
+function validSolo(stored: unknown): SoloOptions {
+  const o = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
+    Record<keyof SoloOptions, unknown>
+  >;
+  const pick = <T>(value: unknown, choices: readonly T[], fallback: T): T =>
+    choices.includes(value as T) ? (value as T) : fallback;
+  return {
+    lives: pick(o.lives, SOLO_CHOICES.lives, DEFAULT_SOLO.lives),
+    speed: pick(o.speed, ['chill', 'normal', 'fast'] as const, DEFAULT_SOLO.speed),
+    directions: pick(o.directions, SOLO_CHOICES.directions, DEFAULT_SOLO.directions),
+    outOfSync: typeof o.outOfSync === 'boolean' ? o.outOfSync : DEFAULT_SOLO.outOfSync,
+  };
+}
+
 /** Keeps each stored value only if it is valid. */
 function sanitise(stored: unknown): Settings {
   const s = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<
@@ -59,6 +78,7 @@ function sanitise(stored: unknown): Settings {
         ? bestScore
         : DEFAULTS.bestScore,
     calibration: validThresholds(s.calibration),
+    solo: validSolo(s.solo),
   };
 }
 
@@ -70,6 +90,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setVolume: (volume) => set({ volume }),
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
       setCalibration: (calibration) => set({ calibration }),
+      setSolo: (change) => set(({ solo }) => ({ solo: { ...solo, ...change } })),
       recordScore(score) {
         if (score <= get().bestScore) return false;
         set({ bestScore: score });

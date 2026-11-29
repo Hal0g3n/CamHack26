@@ -72,6 +72,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       roundId: nextRoundId,
       ownReading: null,
       attackPreview: null,
+      chaos: null,
       lastResult: null,
       pauseReason: null,
     });
@@ -129,6 +130,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       facePrompt: false,
       readySent: false,
       attackPreview: event.attackPreview ?? null,
+      chaos: event.chaos ?? null,
     });
     if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
       submit({ kind: 'VOID', reason: 'SCHEDULE_MISSED' });

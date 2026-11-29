@@ -41,6 +41,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-28: every screen now uses the main menu's style, `src/scene/` and the three.js packages are
   gone (this replaces the 3D items under Phases 2, 4 and 6 above), and face photos are circular.
   Typecheck, lint and build pass; the new look has not been checked in a browser.
+- 2026-11-29: a solo pre-game menu (lives, starting speed, directions, out-of-sync rounds;
+  `ui/screens/SoloMenu.tsx`, `engine/chaos.ts`, GAME_DESIGN §6.1.1 and §6.1.2). Typechecked only against
+  stub library types (no `node_modules` at the time); lint and build not run. Not yet checked in
+  a browser, with a camera or by ear.
 
 ## Stack
 

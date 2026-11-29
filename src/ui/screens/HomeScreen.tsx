@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { currentProfile, useProfileStore } from '../../stores/profileStore';
 import { HandArt } from '../dl/Hand';
 import { useConsoleNav } from '../dl/useConsoleNav';
@@ -39,6 +39,7 @@ export function HomeScreen({
   onOptions,
   onPlayers,
   onScores,
+  covered = false,
   message,
 }: {
   /** `undefined` while input is loading. */
@@ -49,6 +50,8 @@ export function HomeScreen({
   onOptions: () => void;
   onPlayers: () => void;
   onScores: () => void;
+  /** A menu is open over the tiles: they are inert, and focus returns to Play when it closes. */
+  covered?: boolean;
   message?: string | null;
 }) {
   useConsoleNav(onBack);
@@ -56,8 +59,14 @@ export function HomeScreen({
   const currentId = useProfileStore((s) => s.currentId);
   const me = useMemo(() => currentProfile({ profiles, currentId }), [profiles, currentId]);
   const leader = useMemo(() => [...profiles].sort((a, b) => b.best - a.best)[0], [profiles]);
+  const play = useRef<HTMLButtonElement>(null);
+  const wasCovered = useRef(covered);
+  useEffect(() => {
+    if (wasCovered.current && !covered) play.current?.focus();
+    wasCovered.current = covered;
+  }, [covered]);
   return (
-    <main className="dl-main">
+    <main className="dl-main" inert={covered}>
       <div className="dl-hometop">
         {me && (
           <div className="dl-chip">
@@ -70,7 +79,7 @@ export function HomeScreen({
         )}
       </div>
       <div className="dl-tiles">
-        <button type="button" className="dl-tile play" data-nav data-first disabled={!onPlay} onClick={onPlay}>
+        <button ref={play} type="button" className="dl-tile play" data-nav data-first disabled={!onPlay} onClick={onPlay}>
           <HandArt className="tile-hand" />
           <span className="tname">Don&apos;t Look!</span>
           <span className="tsub">{onPlay ? 'Play solo' : 'Loading…'}</span>

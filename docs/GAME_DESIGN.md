@@ -270,6 +270,35 @@ from resolved rounds, oldest first. `NEUTRAL` readings and voided rounds are not
 The AI never false-starts, voids or returns `NEUTRAL`. Ramp values are starting points for
 playtests (Open Decisions).
 
+#### 6.1.1 Pre-game options (added 2026-11-29 at the owner's request)
+
+"Play solo" opens a small menu before the run. Choices are saved on the device and fixed for the
+whole run. Numbers live in `SOLO_CHOICES` / `DEFAULT_SOLO` (`engine/config.ts`).
+
+| Option | Choices | Default | Effect |
+|---|---|---|---|
+| Lives | 1, 3, 5 | 3 | `startingLives` |
+| Starting speed | Chill 760, Normal 600, Fast 470 ms | Normal | Base `beatMs`; the ramp above still applies, down to 450 |
+| Directions | Left / right, All four | All four | Left / right: the AI picks only `LEFT` or `RIGHT` (its distribution cut to those two and rescaled; two draws as always), and an `UP` or `DOWN` reading is judged as `NEUTRAL` (`NO_TURN`), so it is a `HIT` |
+| Out-of-sync rounds | Off, On | Off | §6.1.2 |
+
+Only runs with every default set a best score (device and player). Other runs still count as played.
+
+#### 6.1.2 Out-of-sync rounds
+
+From the third round on, each round is out of sync with chance 0.42, drawn from a **separate** seeded
+RNG (three draws per round), so the AI's stream and choices are unchanged. A banner (1500 ms) names
+the round before its countdown. A dodge scores **+2** instead of +1 (this also moves the ramp on
+faster). Judging (grace, window, drain, false-start zone from `−beatMs`) never changes.
+Numbers: `DEFAULT_CHAOS` (`engine/config.ts`).
+
+| Round | What changes |
+|---|---|
+| LAG | The self view (picture and arrow) shows the camera 950 ms late |
+| LIAR | A direction is shouted (text, and speech if sound is on) on the second CHAM. It is drawn without looking at the AI's choice, so it carries no information |
+| OFFBEAT | An extra 500–1100 ms wait before "LOOK!"; the earlier beats move earlier by that much |
+| DESYNC | Every beat sound plays 0.55 × `beatMs` late; the picture stays on time |
+
 ### 6.2 Online 1v1
 
 Two browsers join by room code. There is no local hotseat. Each player sees the **opponent's captured
