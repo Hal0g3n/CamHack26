@@ -64,44 +64,102 @@
 .dl-start { font-size: clamp(22px, 3.4vw, 32px); padding: 16px 40px; animation: dl-pulse 1s ease-in-out infinite; }
 @keyframes dl-pulse { 50% { transform: scale(1.06); } }
 
-/* Home tiles */
-.dl-hometop { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
-.dl-chip { display: flex; align-items: center; gap: 14px; padding: 10px; border: 3px solid var(--dl-ink); border-radius: 16px; background: #fff; }
-.dl-chip img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--dl-ink); background: #eee; }
-.dl-chip b { font: 400 20px var(--dl-display); display: block; }
-.dl-tiles { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 0.72fr) minmax(0, 0.42fr) minmax(0, 0.58fr); grid-template-rows: repeat(3, minmax(140px, 1fr)); gap: 20px; min-height: min(66vh, 560px); }
+/* Home: logo, player chip, tiles */
+.dl-hometop { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin: 4px 0 20px; }
+.dl-homelogo { font: 400 clamp(34px, 4.6vw, 58px)/0.95 var(--dl-display); color: var(--dl-ink); text-shadow: 4px 4px 0 var(--dl-pop); transform: rotate(-3deg); margin: 6px 0 0; letter-spacing: 0.5px; }
+.dl-homelogo .eye { display: inline-block; width: 0.78em; height: 0.78em; border: 4px solid var(--dl-ink); border-radius: 50%; background: #fff; vertical-align: -0.06em; position: relative; margin: 0 0.02em; box-shadow: 3px 3px 0 var(--dl-pop); }
+.dl-homelogo .eye::after { content: ''; position: absolute; width: 42%; height: 42%; border-radius: 50%; background: var(--dl-ink); left: 6%; top: 26%; animation: dl-look 4s ease-in-out infinite; }
+@keyframes dl-look { 0%, 40% { left: 6%; } 50%, 90% { left: 52%; } }
+.dl-homelogo small { display: block; font: 800 15px var(--dl-body); text-shadow: none; transform: rotate(3deg); margin-top: 8px; letter-spacing: 0; }
+.dl-hometop .who { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.dl-chip { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 3px solid var(--dl-ink); border-radius: 16px; background: #fff; box-shadow: 4px 4px 0 var(--dl-ink); font: inherit; color: var(--dl-ink); cursor: pointer; text-align: left; }
+.dl-chip > img, .dl-chip > .blank { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 3px solid var(--dl-ink); background: #eee; flex: none; }
+.dl-chip b { font: 400 18px var(--dl-display); display: block; }
+.dl-chip .dl-muted { font-size: 13px; font-weight: 800; }
+.dl-chip .stack { display: flex; margin-left: 8px; }
+.dl-chip .stack img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 2px solid var(--dl-ink); margin-left: -10px; background: #fff; }
+.dl-chip .sw { font: 900 12px var(--dl-body); background: var(--color-grape); color: #fff; border: 2px solid var(--dl-ink); border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+
+.dl-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(290px, 1.6fr) minmax(170px, 1fr); grid-template-areas: 'play play play duel' 'battle top shame opt'; gap: 20px; min-height: min(64vh, 540px); }
 .dl-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; text-align: left; border: 5px solid var(--dl-ink); border-radius: 30px; box-shadow: 8px 8px 0 var(--dl-ink); padding: 18px 22px; cursor: pointer; color: #fff; transition: transform 0.12s; font: inherit; }
-.dl-tile .tname { font: 400 clamp(22px, 2.8vw, 34px)/1 var(--dl-display); position: relative; text-shadow: 3px 3px 0 var(--dl-ink); }
-.dl-tile .tsub { font: 800 17px var(--dl-body); position: relative; margin-top: 6px; text-shadow: 1.5px 1.5px 0 var(--dl-ink), 0 0 2px var(--dl-ink); }
+.dl-tile .tname { font: 400 clamp(22px, 2.6vw, 32px)/1.05 var(--dl-display); position: relative; text-shadow: 3px 3px 0 var(--dl-ink); }
+.dl-tile .tsub { font: 800 15px var(--dl-body); position: relative; margin-top: 6px; text-shadow: 1.5px 1.5px 0 var(--dl-ink), 0 0 2px var(--dl-ink); }
 .dl-tile:focus { outline: 6px solid #fff !important; outline-offset: -14px !important; transform: scale(1.035); animation: dl-sel 0.3s ease-out; }
 .dl-tile:disabled { cursor: not-allowed; }
 .dl-tile:disabled .tname, .dl-tile:disabled .tsub, .dl-tile:disabled svg { opacity: 0.6; }
-@keyframes dl-sel { 0% { transform: scale(1); } 60% { transform: scale(1.06); } 100% { transform: scale(1.035); } }
-.dl-tile.play { background: var(--dl-pop); grid-column: 1 / 3; grid-row: 1 / 3; }
-.dl-tile.play .tname { font-size: clamp(30px, 4.6vw, 56px); text-shadow: 4px 4px 0 var(--dl-ink); }
-.dl-tile.play .tile-hand { position: absolute; width: 78%; right: -6%; top: 10%; transform: rotate(-12deg); animation: dl-bob 1.3s ease-in-out infinite alternate; }
-.dl-tile.online { background: var(--color-sky); grid-column: 1 / 3; grid-row: 3; }
-.dl-tile.battle { background: var(--color-sky); grid-column: 1; grid-row: 3; }
-.dl-tile.duel { background: #ff7a59; grid-column: 2; grid-row: 3; }
-.dl-tile.opt { background: var(--dl-mint); grid-column: 3; grid-row: 1; padding: 14px 16px; }
-.dl-tile.opt .tname { font-size: clamp(16px, 1.6vw, 22px); }
-.dl-tile.opt .icon { width: clamp(44px, 4.5vw, 64px); right: 12px; top: 12px; }
-/* Hall of Shame: a little WANTED poster beside Options. */
-.dl-tile.shame { grid-column: 4; grid-row: 1; color: var(--dl-ink); padding: 12px 16px 14px; align-items: center; text-align: center; justify-content: flex-start; gap: 4px; background: radial-gradient(circle at 50% 45%, #f8e7bf 40%, #dcbb80); }
-.dl-tile.shame .wanted { font: 400 clamp(20px, 2.2vw, 30px)/1 var(--dl-display); letter-spacing: 2px; }
-.dl-tile.shame .mug { width: clamp(52px, 5vw, 72px); aspect-ratio: 1; border: 3px solid var(--dl-ink); background: #fff; overflow: hidden; transform: rotate(-3deg); flex: none; }
+.dl-tile .icon { position: absolute; right: 18px; top: 14px; width: clamp(60px, 6.5vw, 96px); }
+
+/* Play: the face being pointed at on the left, the words on the right. */
+.dl-tile.play { grid-area: play; background: var(--dl-pop); padding-left: 46%; justify-content: flex-end; }
+.dl-tile.play .words { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.dl-tile.play .tname { font-size: clamp(32px, 4.4vw, 58px); text-shadow: 4px 4px 0 var(--dl-ink); }
+.dl-tile.play .tsub { font-size: 17px; }
+.dl-tile.play .cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; background: var(--dl-yellow); color: var(--dl-ink); border: 4px solid var(--dl-ink); border-radius: 99px; padding: 6px 18px 6px 14px; font: 400 18px var(--dl-display); box-shadow: 4px 4px 0 var(--dl-ink); }
+.dl-tile.play kbd { border: 2px solid var(--dl-ink); border-radius: 6px; background: #fff; padding: 0 6px; font: 900 12px var(--dl-body); }
+.dl-playart { position: absolute; inset: 0; pointer-events: none; }
+.dl-playart .you { position: absolute; left: 5%; top: 50%; width: min(32%, 230px); aspect-ratio: 1; transform: translateY(-50%); }
+.dl-playart .ring { position: absolute; inset: 0; border-radius: 50%; background: #fff; border: 6px solid var(--dl-ink); box-shadow: 6px 6px 0 var(--dl-ink); overflow: hidden; perspective: 400px; }
+.dl-playart .ring img, .dl-playart .ring .blank { display: block; width: 100%; height: 100%; object-fit: cover; animation: dl-dodge 2.4s ease-in-out infinite; }
+.dl-playart .ring .blank { background: var(--dl-skin); }
+@keyframes dl-dodge { 0%, 20% { transform: none; } 32%, 55% { transform: rotateY(-28deg) translateX(-7%); } 67%, 100% { transform: rotateY(28deg) translateX(7%); } }
+.dl-playart .arr { position: absolute; top: 42%; font: 400 32px var(--dl-display); color: #fff; text-shadow: 3px 3px 0 var(--dl-ink); }
+.dl-playart .arr.l { left: -18%; }
+.dl-playart .arr.r { right: -18%; }
+.dl-playart .tag { position: absolute; left: -6%; top: 0; background: var(--dl-ink); color: #fff; font: 900 13px var(--dl-body); padding: 4px 11px; border-radius: 99px; transform: rotate(-6deg); white-space: nowrap; }
+.dl-playart .say { position: absolute; left: -8%; bottom: -12%; background: #fff; color: var(--dl-ink); border: 4px solid var(--dl-ink); border-radius: 14px; padding: 5px 11px; font: 900 13px var(--dl-body); transform: rotate(-3deg); white-space: nowrap; }
+.dl-playart .hand { position: absolute; width: min(24%, 200px); right: 4%; top: 5%; transform: scaleX(-1) rotate(-8deg); animation: dl-poke 1.3s ease-in-out infinite alternate; }
+@keyframes dl-poke { to { transform: scaleX(-1) rotate(-8deg) translateX(14px); } }
+
+.dl-tile.duel { grid-area: duel; background: #ff7a59; }
+.dl-tile.battle { grid-area: battle; background: var(--color-sky); }
+.dl-tile.top { grid-area: top; background: var(--color-orange); }
+.dl-tile.opt { grid-area: opt; background: var(--dl-mint); }
+.dl-tile.battle .tname, .dl-tile.top .tname, .dl-tile.opt .tname { font-size: clamp(20px, 2.1vw, 28px); }
+.dl-tile.battle .icon, .dl-tile.top .icon, .dl-tile.opt .icon { width: clamp(48px, 5vw, 72px); }
+.dl-tile.shame { grid-area: shame; color: var(--dl-ink); padding: 12px 14px 14px; align-items: center; text-align: center; justify-content: center; gap: 4px; background: radial-gradient(circle at 50% 45%, #f8e7bf 40%, #dcbb80); }
+.dl-tile.shame .wanted { font: 400 clamp(18px, 2vw, 26px)/1 var(--dl-display); letter-spacing: 2px; }
+.dl-tile.shame .mug { width: clamp(56px, 5.5vw, 80px); aspect-ratio: 1; border: 3px solid var(--dl-ink); background: #fff; overflow: hidden; transform: rotate(-3deg); flex: none; }
 .dl-tile.shame .mug img, .dl-tile.shame .mug span { display: block; width: 100%; height: 100%; object-fit: cover; }
-.dl-tile.shame .tname { font-size: clamp(14px, 1.4vw, 19px); text-shadow: none; }
+.dl-tile.shame .tname { font-size: clamp(15px, 1.5vw, 20px); text-shadow: none; }
 .dl-tile.shame .tsub { font-size: 13px; text-shadow: none; margin-top: 0; }
-.dl-tile.usr { background: var(--color-grape); grid-column: 3 / 5; }
-.dl-tile.top { background: var(--color-orange); grid-column: 3 / 5; }
-.dl-tile .icon { position: absolute; right: 20px; top: 16px; width: clamp(64px, 8vw, 110px); }
-.dl-faces { position: absolute; right: 20px; top: 20px; display: flex; }
-.dl-faces img, .dl-faces span { width: clamp(56px, 7vw, 76px); height: clamp(56px, 7vw, 76px); border-radius: 50%; border: 4px solid var(--dl-ink); object-fit: cover; margin-left: -22px; background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-homelogo .eye::after, .dl-playart .ring img, .dl-playart .ring .blank, .dl-playart .hand { animation: none; }
+}
+
+/* Phone: logo on top, Play full width, the two online modes side by side, three small tiles. */
 @media (max-width: 700px) {
-  .dl-tiles { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .dl-tile.play, .dl-tile.online, .dl-tile.battle, .dl-tile.duel, .dl-tile.opt, .dl-tile.shame, .dl-tile.usr, .dl-tile.top { grid-column: auto; grid-row: auto; min-height: 170px; }
-  .dl-tile.play { min-height: 260px; }
+  .dl-hometop { flex-direction: column; align-items: stretch; }
+  .dl-homelogo { font-size: clamp(30px, 10vw, 42px); text-align: center; }
+  .dl-homelogo small { font-size: 14px; }
+  .dl-hometop .who { align-items: stretch; }
+  .dl-hometop .who .dl-track { align-self: center; }
+  .dl-chip { padding: 6px 10px 6px 6px; gap: 10px; }
+  .dl-chip .txt { flex: 1; }
+  .dl-chip > img, .dl-chip > .blank { width: 42px; height: 42px; }
+  .dl-chip b { font-size: 15px; }
+  .dl-chip .stack { display: none; }
+  .dl-hometop .dl-track { font-size: 12px; padding: 4px 10px; }
+  .dl-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas: 'play play play play play play' 'battle battle battle duel duel duel' 'top top shame shame opt opt'; gap: 14px; min-height: 0; }
+  .dl-tile { border-width: 4px; border-radius: 24px; box-shadow: 6px 6px 0 var(--dl-ink); padding: 14px; }
+  .dl-tile.play { padding: 18px; min-height: 340px; justify-content: flex-end; }
+  .dl-playart .you { left: 50%; top: 9%; width: 46%; transform: translateX(-62%); }
+  .dl-playart .say { display: none; }
+  .dl-playart .hand { width: 40%; right: -8%; top: 22%; }
+  .dl-tile.duel, .dl-tile.battle { min-height: 160px; }
+  .dl-tile.duel .icon, .dl-tile.battle .icon { width: 56px; right: 12px; top: 12px; }
+  .dl-tile.duel .tname, .dl-tile.battle .tname { font-size: 21px; }
+  .dl-tile.duel .tsub, .dl-tile.battle .tsub { font-size: 13px; }
+  .dl-tile.play kbd { display: none; }
+  .dl-tile.top, .dl-tile.opt, .dl-tile.shame { min-height: 140px; padding: 10px 8px 16px; align-items: center; text-align: center; justify-content: flex-end; }
+  .dl-tile.top .icon, .dl-tile.opt .icon { position: static; width: 44px; margin: 0 auto 8px; }
+  .dl-tile.top .tname, .dl-tile.opt .tname, .dl-tile.shame .tname { font-size: 14px; line-height: 1.2; text-shadow: 2px 2px 0 var(--dl-ink); }
+  .dl-tile.shame .tname { text-shadow: none; }
+  .dl-tile.top .tsub, .dl-tile.opt .tsub { display: none; }
+  .dl-tile.shame { justify-content: center; }
+  .dl-tile.shame .wanted { font-size: 15px; letter-spacing: 1px; }
+  .dl-tile.shame .mug { width: 46px; }
+  .dl-tile.shame .tsub { font-size: 11px; }
 }
 
 /* Options rows */

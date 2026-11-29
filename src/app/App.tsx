@@ -371,8 +371,8 @@ function Chrome() {
   return (
     <>
       {heads && <FloatingHeads photos={photos} />}
-      {/* Versus fills the whole window. */}
-      {screen !== 'title' && screen !== 'versus' && screen !== 'battle' && (
+      {/* Versus fills the whole window. Home has its own logo. */}
+      {screen !== 'title' && screen !== 'versus' && screen !== 'battle' && !heads && (
         <header className="dl-header">
           <h1 className="dl-h1">Don&apos;t Look!</h1>
         </header>

@@ -65,6 +65,40 @@ function ShameTile({ onClick }: { onClick?: () => void }) {
   );
 }
 
+/** The game's name, with googly eyes for the O's. */
+function Logo() {
+  const eye = <span className="eye" />;
+  return (
+    <h1 className="dl-homelogo">
+      <span className="sr-only">Don&apos;t Look!</span>
+      <span aria-hidden="true">
+        D{eye}N&apos;T L{eye}
+        {eye}K!
+      </span>
+      <small>Turn your head. Don&apos;t get caught.</small>
+    </h1>
+  );
+}
+
+/**
+ * The Play tile's picture: the player's face, turning from side to side, with the hand pointing at
+ * it. It is animated, not live: the camera stays closed on the menus.
+ */
+function PlayArt({ photo }: { photo: string | null }) {
+  return (
+    <span className="dl-playart" aria-hidden="true">
+      <span className="you">
+        <span className="ring">{photo ? <img src={photo} alt="" /> : <span className="blank" />}</span>
+        <span className="arr l">◀</span>
+        <span className="arr r">▶</span>
+        <span className="tag">That&apos;s you!</span>
+        <span className="say">Turn your head!</span>
+      </span>
+      <HandArt className="hand" />
+    </span>
+  );
+}
+
 /** `ready`: tracking loaded and calibrated; `calibrate`: loaded but calibration (or centring) is due. */
 export type TrackingStatus = 'loading' | 'ready' | 'calibrate' | 'failed';
 
@@ -146,50 +180,52 @@ export function HomeScreen({
     if (wasCovered.current && !covered) play.current?.focus();
     wasCovered.current = covered;
   }, [covered]);
+  const others = profiles.filter((p) => p.id !== currentId && p.photo).slice(0, 3);
   return (
-    <main className="dl-main" inert={covered}>
+    <main className="dl-main dl-home" inert={covered}>
       <div className="dl-hometop">
-        {me && (
-          <div className="dl-chip">
-            {me.photo ? <img src={me.photo} alt="" /> : <span />}
-            <div>
-              <b>{me.name}</b>
-              <span className="dl-muted">Best: {me.best} dodges</span>
-            </div>
-          </div>
-        )}
-        {tracking && <TrackingPill status={tracking} onCalibrate={onCalibrate} />}
+        <Logo />
+        <div className="who">
+          {me && (
+            <button type="button" className="dl-chip" data-nav onClick={onPlayers} title="Switch player or add a new one">
+              {me.photo ? <img src={me.photo} alt="" /> : <span className="blank" />}
+              <span className="txt">
+                <b>{me.name}</b>
+                <span className="dl-muted">Best: {me.best} dodges</span>
+              </span>
+              {others.length > 0 && (
+                <span className="stack" aria-hidden="true">
+                  {others.map((p) => (
+                    <img key={p.id} src={p.photo} alt="" />
+                  ))}
+                </span>
+              )}
+              <span className="sw">Switch ▾</span>
+            </button>
+          )}
+          {tracking && <TrackingPill status={tracking} onCalibrate={onCalibrate} />}
+        </div>
       </div>
       <div className="dl-tiles">
         <button ref={play} type="button" className="dl-tile play" data-nav data-first disabled={!onPlay} onClick={onPlay}>
-          <HandArt className="tile-hand" />
-          <span className="tname">Don&apos;t Look!</span>
-          <span className="tsub">{onPlay ? 'Play solo' : 'Loading…'}</span>
-        </button>
-        <button type="button" className="dl-tile battle" data-nav disabled={!onBattle} onClick={onBattle}>
-          {CROWN}
-          <span className="tname">Battle royale</span>
-          <span className="tsub">Online · last one standing</span>
+          <PlayArt photo={me?.photo || null} />
+          <span className="words">
+            <span className="tname">Play solo</span>
+            <span className="tsub">{onPlay ? 'Dodge the pointing finger' : 'Loading…'}</span>
+            <span className="cta" aria-hidden="true">
+              ▶ START <kbd>Enter</kbd>
+            </span>
+          </span>
         </button>
         <button type="button" className="dl-tile duel" data-nav disabled={!onOnline} onClick={onOnline}>
           {VS}
           <span className="tname">1v1 Duel</span>
           <span className="tsub">Online · point or dodge</span>
         </button>
-        <button type="button" className="dl-tile opt" data-nav onClick={onOptions}>
-          {SLIDERS}
-          <span className="tname">Options</span>
-        </button>
-        <ShameTile onClick={onShame} />
-        <button type="button" className="dl-tile usr" data-nav onClick={onPlayers}>
-          <div className="dl-faces">
-            {profiles.slice(0, 4).map((p) => (p.photo ? <img key={p.id} src={p.photo} alt="" /> : <span key={p.id} />))}
-            {profiles.length < 4 && <span />}
-          </div>
-          <span className="tname">Switch player</span>
-          <span className="tsub">
-            {profiles.length} player{profiles.length === 1 ? '' : 's'} · or add a new one
-          </span>
+        <button type="button" className="dl-tile battle" data-nav disabled={!onBattle} onClick={onBattle}>
+          {CROWN}
+          <span className="tname">Battle royale</span>
+          <span className="tsub">Online · up to 6</span>
         </button>
         <button type="button" className="dl-tile top" data-nav onClick={onScores}>
           {TROPHY}
@@ -197,6 +233,12 @@ export function HomeScreen({
           <span className="tsub">
             {leader && leader.best > 0 ? `Leader: ${leader.name}, ${leader.best}` : "Everyone's best"}
           </span>
+        </button>
+        <ShameTile onClick={onShame} />
+        <button type="button" className="dl-tile opt" data-nav onClick={onOptions}>
+          {SLIDERS}
+          <span className="tname">Options</span>
+          <span className="tsub">Sound, camera, calibration</span>
         </button>
       </div>
       {message && (
