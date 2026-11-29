@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { currentProfile, useProfileStore } from '../../stores/profileStore';
+import { currentProfile, useProfileStore, type ShameShot } from '../../stores/profileStore';
+import { useShameImage } from '../kit/WantedPoster';
 import { HandArt } from '../dl/Hand';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
@@ -38,6 +39,31 @@ const CROWN = (
     <circle cx="60" cy="56" r="8" fill="#ff4f6d" />
   </svg>
 );
+
+/** The Hall of Shame tile: a little WANTED poster of whoever is playing (their latest catch). */
+function ShameTile({ onClick }: { onClick?: () => void }) {
+  const me = useProfileStore((s) => currentProfile(s));
+  const latest = useProfileStore((s) =>
+    s.shame.filter((x) => x.who === s.currentId).reduce<ShameShot | null>((a, b) => (!a || b.t > a.t ? b : a), null),
+  );
+  const count = useProfileStore((s) => s.shame.length);
+  const img = useShameImage(latest?.id ?? null);
+  const face = img ?? me?.photo ?? null;
+  return (
+    <button type="button" className="dl-tile shame" data-nav disabled={!onClick} onClick={onClick}>
+      <span className="wanted" aria-hidden="true">
+        WANTED
+      </span>
+      <span className="mug" aria-hidden="true">
+        {face ? <img src={face} alt="" /> : <span />}
+      </span>
+      <span className="tname">Hall of Shame</span>
+      <span className="tsub">
+        {count} poster{count === 1 ? '' : 's'}
+      </span>
+    </button>
+  );
+}
 
 /** `ready`: tracking loaded and calibrated; `calibrate`: loaded but calibration (or centring) is due. */
 export type TrackingStatus = 'loading' | 'ready' | 'calibrate' | 'failed';
@@ -83,6 +109,7 @@ export function HomeScreen({
   onOptions,
   onPlayers,
   onScores,
+  onShame,
   covered = false,
   tracking,
   onCalibrate,
@@ -98,6 +125,8 @@ export function HomeScreen({
   onOptions: () => void;
   onPlayers: () => void;
   onScores: () => void;
+  /** The Hall of Shame (WANTED posters). */
+  onShame?: () => void;
   /** A menu is open over the tiles: they are inert, and focus returns to Play when it closes. */
   covered?: boolean;
   /** Head-tracking status for the pill at the top. Absent: no pill (keyboard mode). */
@@ -150,8 +179,8 @@ export function HomeScreen({
         <button type="button" className="dl-tile opt" data-nav onClick={onOptions}>
           {SLIDERS}
           <span className="tname">Options</span>
-          <span className="tsub">Sound, motion, calibration</span>
         </button>
+        <ShameTile onClick={onShame} />
         <button type="button" className="dl-tile usr" data-nav onClick={onPlayers}>
           <div className="dl-faces">
             {profiles.slice(0, 4).map((p) => (p.photo ? <img key={p.id} src={p.photo} alt="" /> : <span key={p.id} />))}

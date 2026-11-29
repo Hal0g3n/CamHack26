@@ -3,10 +3,14 @@ import { useBattleStore } from '../../stores/battleStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
 import { RoomCode } from '../kit/RoomCode';
 import { rivalName } from '../describe';
+import { BattleFinale } from './BattleFinale';
 
 /** The battle royale room: the code to share, everyone's card, the last winner and Start. */
 export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; onLeave: () => void }) {
-  useConsoleNav(onLeave);
+  const finale = useBattleStore((s) => s.finale);
+  const closeFinale = () => useBattleStore.setState({ finale: null });
+  // Esc or B closes the Wall of Shame first, then leaves.
+  useConsoleNav(finale ? closeFinale : onLeave);
   const code = useBattleStore((s) => s.code);
   const room = useBattleStore((s) => s.room);
   const mySeat = useBattleStore((s) => s.mySeat);
@@ -25,7 +29,22 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
   }
 
   return (
-    <main className="dl-main">
+    <>
+    {finale && (
+      <BattleFinale
+        finale={finale}
+        onClose={closeFinale}
+        onRematch={
+          isHost && enough
+            ? () => {
+                closeFinale();
+                onStart();
+              }
+            : undefined
+        }
+      />
+    )}
+    <main className="dl-main" inert={finale !== null}>
       <section className="dl-card">
         <div className="dl-screenhead">
           <button type="button" className="dl-btn sm dl-back" data-nav onClick={onLeave}>
@@ -91,5 +110,6 @@ export function BattleLobbyScreen({ onStart, onLeave }: { onStart: () => void; o
         </p>
       </section>
     </main>
+    </>
   );
 }

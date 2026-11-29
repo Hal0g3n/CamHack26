@@ -180,3 +180,26 @@ All sounds are synthesised with the Web Audio API, so there are no audio files.
 - **Flashing:** no more than 3 flashes per second; no full-screen saturated red or magenta strobing.
 - **Keyboard and screen readers:** all menus are keyboard-usable with a visible focus ring. Announce role, outcome and lives through a polite live region; do not announce each beat over the game audio.
 - **Input limits:** webcam play requires head movement. Calibration allows small ranges within its clamps. Alternative inputs are a future provider.
+
+## Hall of Shame and WANTED posters (added 2026-11-29)
+
+- **Caught picture:** taken from the real camera frame ~300 ms after "LOOK!" (the replay buffer),
+  lined up by the tracker's eye points like a profile photo (`face/caughtFace.ts`), then made goofy
+  (`makeGoofy(…, { faceOnly: true })`). Falls back to the profile photo. It stays on the device.
+- **Poster** (`ui/kit/WantedPoster.tsx`): old paper, "WANTED · for being in sync", the face, a red
+  stamp (100% IN SYNC, FROZE SOLID, TOO EARLY, a unique round's name, KNOCKED OUT), the name,
+  Looked / Finger chips and round · reaction time. Shown on the catch flash, the results screen,
+  the Hall of Shame and the battle royale finale. "Save poster" draws it as a JPEG
+  (`ui/dl/posterImage.ts`).
+- **Storage:** posters' details in the profile store (persist version 2); pictures in IndexedDB
+  (`stores/shameImages.ts`). Each player keeps their 8 newest posters plus up to 8 pinned ones.
+- **Hall of Shame screen** (`ui/screens/ShameScreen.tsx`): opens on the selected player. A face strip
+  (sorted by most shame, with counts) switches players, also with Q / E; a search box appears above 8
+  players; "Everyone" is a leaderboard (rank, face, tell, catches, cover poster). A player's wall shows
+  their stats (caught, their tell, quickest catch, freezes) and a cork board of posters; a poster
+  opens big to pin, save or tear down.
+- **Home:** Options is the small tile in the right-hand column's first row; the Hall of Shame tile (a
+  small WANTED poster with the player's latest face) sits beside it.
+- **Battle royale finale** (`ui/screens/BattleFinale.tsx`): when a battle ends, the lobby opens on a
+  Wall of Shame: the winner, joke awards (Most predictable, Frozen solid, Perfectly in sync,
+  Professional dodger) and one poster per caught player, made locally from the room's snapshots.

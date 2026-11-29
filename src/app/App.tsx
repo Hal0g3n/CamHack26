@@ -7,7 +7,7 @@ import { upgradeSquarePhotos } from '../face/upgradeSquarePhotos';
 import { stepQualityDown } from '../ui/quality';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { useOnlineStore } from '../stores/onlineStore';
-import { currentProfile, useProfileStore } from '../stores/profileStore';
+import { currentProfile, moveOldShamePictures, useProfileStore } from '../stores/profileStore';
 import { useSessionStore, type Screen } from '../stores/sessionStore';
 import { FloatingHeads } from '../ui/dl/FloatingHeads';
 import { Legend } from '../ui/dl/Legend';
@@ -23,6 +23,7 @@ import { PlayersScreen } from '../ui/screens/PlayersScreen';
 import { PracticeScreen } from '../ui/screens/PracticeScreen';
 import { ResultsScreen } from '../ui/screens/ResultsScreen';
 import { ScoresScreen } from '../ui/screens/ScoresScreen';
+import { ShameScreen } from '../ui/screens/ShameScreen';
 import { SettingsScreen } from '../ui/screens/SettingsScreen';
 import { SoloMenu } from '../ui/screens/SoloMenu';
 import { stopCamera } from '../vision/camera';
@@ -110,7 +111,7 @@ function saveCapturedFace() {
   if (face && currentId) setPhoto(currentId, circularPhotoUrl(face.opaque));
 }
 
-const MENU_SCREENS: readonly Screen[] = ['title', 'home', 'options', 'players', 'newPlayer', 'scores', 'results', 'versusResults'];
+const MENU_SCREENS: readonly Screen[] = ['title', 'home', 'options', 'players', 'newPlayer', 'scores', 'shame', 'results', 'versusResults'];
 
 function Screens() {
   const screen = useSessionStore((s) => s.screen);
@@ -139,6 +140,8 @@ function Screens() {
   /** The solo pre-game menu, open over the (inert) home tiles. Only its own buttons close it. */
   const [soloMenu, setSoloMenu] = useState(false);
 
+  // Older Hall of Shame pictures move out of localStorage into IndexedDB, once.
+  useEffect(() => void moveOldShamePictures(), []);
   // The selected player's saved face becomes the session face on start-up.
   useEffect(() => {
     void upgradeSquarePhotos().then(() => {
@@ -210,6 +213,7 @@ function Screens() {
             onPlay={input === undefined ? undefined : () => setSoloMenu(true)}
             onOnline={() => enterOnline('duel')}
             onBattle={() => enterOnline('battle')}
+            onShame={() => goTo('shame')}
             tracking={tracking}
             onCalibrate={calibrateFromHome}
             // With the menu open, Esc and B close it instead of leaving home.
@@ -258,6 +262,7 @@ function Screens() {
           onBack={toHome}
           onPicked={pick}
           onNewPlayer={() => goTo('newPlayer')}
+          onShame={() => goTo('shame')}
           onRetakePhoto={() => {
             setAfter('players');
             goTo('faceCapture');
@@ -278,6 +283,8 @@ function Screens() {
           }}
         />
       );
+    case 'shame':
+      return <ShameScreen onBack={toHome} />;
     case 'scores':
       return <ScoresScreen onBack={toHome} onPicked={pick} />;
     case 'about':
@@ -336,7 +343,7 @@ function Screens() {
         <HomeScreen onPlay={undefined} onBack={toHome} onOptions={toHome} onPlayers={toHome} onScores={toHome} />
       );
     case 'results':
-      return <ResultsScreen onAgain={() => goTo('match')} onHome={toHome} />;
+      return <ResultsScreen onAgain={() => goTo('match')} onHome={toHome} onShame={() => goTo('shame')} />;
     case 'settings':
       return (
         <SettingsScreen />

@@ -55,6 +55,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   setup and lobbies use the Cham Cham Cham lobby look. Typechecked against stub types (and the
   battle protocol against real Zod 4 types); the battle referee was simulated with bot players
   over loopback links. Not run in a browser, over PeerJS, with a camera or across devices.
+- 2026-11-29: **Hall of Shame** with WANTED posters from the real caught frame, per-player walls,
+  pins, IndexedDB storage, a home tile beside a smaller Options tile, and a battle royale Wall of
+  Shame finale with awards (UI_AND_THEME, "Hall of Shame and WANTED posters"). Typechecked against
+  stub types and rendered with sample data; not run with a camera or in a real browser session.
 
 ## Stack
 

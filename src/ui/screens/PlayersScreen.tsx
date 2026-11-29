@@ -2,28 +2,20 @@ import { useMemo, useState } from 'react';
 import { currentProfile, useProfileStore } from '../../stores/profileStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
 
-function savePicture(src: string) {
-  const a = document.createElement('a');
-  a.href = src;
-  a.download = `caught-${Date.now()}.jpg`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
 export function PlayersScreen({
   onBack,
   onPicked,
   onNewPlayer,
   onRetakePhoto,
+  onShame,
 }: {
   onBack: () => void;
   onPicked: (id: string) => void;
   onNewPlayer: () => void;
   onRetakePhoto: () => void;
+  onShame: () => void;
 }) {
-  const [viewing, setViewing] = useState<string | null>(null);
-  useConsoleNav(viewing ? () => setViewing(null) : onBack);
+  useConsoleNav(onBack);
   const profiles = useProfileStore((s) => s.profiles);
   const currentId = useProfileStore((s) => s.currentId);
   const shame = useProfileStore((s) => s.shame);
@@ -78,21 +70,10 @@ export function PlayersScreen({
         </div>
         {me && (
           <>
-            <h3 className="dl-h2" style={{ fontSize: 20 }}>
-              Hall of shame: {me.name}
-            </h3>
-            {mine.length ? (
-              <div className="dl-shame">
-                {mine.map((s) => (
-                  <button key={s.t} type="button" data-nav onClick={() => setViewing(s.img)} aria-label="Open caught picture">
-                    <img src={s.img} alt="" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="dl-muted">No caught faces yet. Keep it that way.</p>
-            )}
             <div className="dl-btns">
+              <button type="button" className="dl-btn dl-wantedbtn" data-nav onClick={onShame}>
+                {me.name}&apos;s Hall of Shame ({mine.length})
+              </button>
               <button type="button" className="dl-btn" data-nav onClick={onRetakePhoto}>
                 Retake my photo
               </button>
@@ -103,21 +84,6 @@ export function PlayersScreen({
           </>
         )}
       </section>
-      {viewing && (
-        <div className="dl-viewer" role="dialog" aria-label="Caught picture">
-          <div>
-            <img src={viewing} alt="Caught face" />
-            <div className="dl-btns" style={{ justifyContent: 'center' }}>
-              <button type="button" className="dl-btn" data-nav onClick={() => savePicture(viewing)}>
-                Save pic
-              </button>
-              <button type="button" className="dl-btn" data-nav data-first onClick={() => setViewing(null)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   );
 }

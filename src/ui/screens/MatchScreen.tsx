@@ -10,7 +10,7 @@ import {
 import { stopSpeaking } from '../../audio/voice';
 import { scheduleRoundBeats } from '../../audio/beatScheduler';
 import type { DirectionInputProvider } from '../../input/DirectionInputProvider';
-import type { WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
+import type { FacePoints, WebcamHeadTracker } from '../../input/webcam/WebcamHeadTracker';
 import { performanceClock, timeoutScheduler } from '../../match/clock';
 import { createLocalMatchHost } from '../../match/LocalMatchHost';
 import type { MatchHost } from '../../match/MatchHost';
@@ -18,7 +18,7 @@ import { createRoundController } from '../../match/roundController';
 import { useMatchStore } from '../../stores/matchStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { currentProfile, useProfileStore } from '../../stores/profileStore';
+import { currentProfile, useProfileStore, type ShameDetails } from '../../stores/profileStore';
 import { openCamera } from '../../vision/camera';
 import { HealthNotice } from '../HealthNotice';
 import { useDriftInReady } from '../useDriftInReady';
@@ -27,6 +27,8 @@ import { EdgePulse } from '../hud/HudEffects';
 import { SelfView } from '../hud/SelfView';
 import { Hearts } from '../kit/Hearts';
 import { makeGoofy } from '../dl/goofy';
+import { alignCaughtFrame } from '../../face/caughtFace';
+import { WantedPoster } from '../kit/WantedPoster';
 import { Hand, type HandPose } from '../dl/Hand';
 import { createKillcam, playReplay, type Killcam } from '../dl/killcam';
 import { UNIQUE_TEXT } from '../dl/uniqueRounds';
@@ -246,13 +248,30 @@ interface Flash {
   caption: string;
   replay: boolean;
   img: string | null;
+  details: ShameDetails | null;
+}
+
+/** How long after "LOOK!" the caught face is taken: mid-turn, when it shows most. */
+const CAUGHT_FACE_AFTER_MS = 300;
+/** Eye positions kept for lining up the caught frame. */
+const FACE_HISTORY_MS = 2000;
+
+/** What the player did, for the poster. */
+function shameDetails(you: RoundReading | null, ai: Direction | null, round: number, unique: string | null): ShameDetails {
+  return {
+    looked: you?.kind === 'DIRECTION' ? you.direction : you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START' ? 'EARLY' : 'FROZE',
+    pointed: ai,
+    round,
+    reactionMs: you?.kind === 'DIRECTION' ? Math.round(you.onsetMs) : null,
+    tag: unique,
+  };
 }
 
 /**
  * The catch: an instant replay of the real webcam moment, then the goofy picture. It stays up until
  * the next countdown starts. Frames never leave the device.
  */
-function useCatchFlash(needsCamera: boolean) {
+function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) {
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Also read by the self view in a LAG round. */
@@ -276,6 +295,25 @@ function useCatchFlash(needsCamera: boolean) {
         () => {}, // no camera: no replay, the goofy picture still shows
       );
     }
+    // Eye positions with their capture times, so the caught frame can be lined up like a photo.
+    const faces: { t: number; face: FacePoints }[] = [];
+    const offFaces =
+      tracker?.onFrame((f) => {
+        if (!f.face) return;
+        faces.push({ t: f.tMs, face: { eyeA: { ...f.face.eyeA }, eyeB: { ...f.face.eyeB } } });
+        while (faces.length && faces[0]!.t < f.tMs - FACE_HISTORY_MS) faces.shift();
+      }) ?? (() => {});
+    /** The real camera frame from just after "LOOK!", lined up; else the profile photo. */
+    const caughtBase = (t0: number): { base: string; real: boolean } => {
+      const photo = currentProfile(useProfileStore.getState())?.photo ?? '';
+      const frame = killcam?.frameAt(t0 + CAUGHT_FACE_AFTER_MS);
+      if (!frame || !faces.length) return { base: photo, real: false };
+      let near = faces[0]!;
+      for (const f of faces) if (Math.abs(f.t - frame.t) < Math.abs(near.t - frame.t)) near = f;
+      if (Math.abs(near.t - frame.t) > 150) return { base: photo, real: false };
+      const aligned = alignCaughtFrame(frame.canvas, near.face);
+      return aligned ? { base: aligned, real: true } : { base: photo, real: false };
+    };
     let t0 = 0;
     const off = useMatchStore.subscribe((s, prev) => {
       if (s.beat === 'LOOK!' && prev.beat !== 'LOOK!') t0 = performance.now();
@@ -285,11 +323,12 @@ function useCatchFlash(needsCamera: boolean) {
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
       const words = resultWords(you, ai, r.outcome, s.unique !== null);
-      const profile = currentProfile(useProfileStore.getState());
-      const goofy = makeGoofy(profile?.photo ?? '').then((img) => {
+      const details = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
+      const { base } = caughtBase(t0);
+      const goofy = makeGoofy(base, { faceOnly: true }).then((img) => {
         if (img) {
-          useProfileStore.getState().addShame(img);
-          useProfileStore.getState().setLastGoofy(img);
+          const id = useProfileStore.getState().addShame(img, details);
+          useProfileStore.getState().setLastGoofy(img, id, base);
         }
         return img;
       });
@@ -306,24 +345,25 @@ function useCatchFlash(needsCamera: boolean) {
         if (!live) return;
         if (frames.length >= 6) {
           killcam?.pause(true);
-          setFlash({ caption: words.hint, replay: true, img: null });
+          setFlash({ caption: words.hint, replay: true, img: null, details });
           await new Promise((res) => requestAnimationFrame(res));
           const canvas = canvasRef.current;
           if (canvas && live) await playReplay(canvas, frames, t0, { finger: ai ?? '?', you: youLabel });
           killcam?.pause(false);
         }
         const img = await goofy;
-        if (live) setFlash((f) => (f || frames.length < 6 ? { caption: words.hint, replay: false, img } : f));
+        if (live) setFlash((f) => (f || frames.length < 6 ? { caption: words.hint, replay: false, img, details } : f));
       })();
     });
     return () => {
       live = false;
       off();
+      offFaces();
       killcam?.stop();
       killcamRef.current = null;
       video.srcObject = null;
     };
-  }, [needsCamera]);
+  }, [needsCamera, tracker]);
   return { flash, canvasRef, killcamRef };
 }
 
@@ -345,7 +385,8 @@ export function MatchScreen({
 }) {
   const { host, mustRecalibrate } = useEndlessRun(input);
   useDriftInReady(tracker);
-  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera);
+  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera, tracker);
+  const flashName = useProfileStore((s) => currentProfile(s)?.name ?? 'You');
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
   const [leaving, setLeaving] = useState(false);
@@ -438,7 +479,7 @@ export function MatchScreen({
                 {flash.replay ? (
                   <canvas ref={canvasRef} width={640} height={480} />
                 ) : (
-                  flash.img && <img src={flash.img} alt="Your goofy caught face" />
+                  flash.details && <WantedPoster img={flash.img} name={flashName} details={flash.details} tilt={-2} size="md" />
                 )}
                 <p>{flash.caption}</p>
               </div>

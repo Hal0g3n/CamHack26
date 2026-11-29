@@ -73,8 +73,11 @@ function googlyEye(x: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   x.restore();
 }
 
-/** Returns a JPEG data URL. Falls back to a plain card if the photo is missing. */
-export async function makeGoofy(photo: string): Promise<string> {
+/**
+ * Returns a JPEG data URL. Falls back to a plain card if the photo is missing. `faceOnly`
+ * returns just the warped face (a square), for the wanted posters.
+ */
+export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?: boolean } = {}): Promise<string> {
   const S = 400;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -119,6 +122,7 @@ export async function makeGoofy(photo: string): Promise<string> {
       x.fill();
     }
   }
+  if (faceOnly) return c.toDataURL('image/jpeg', 0.86);
   // Card: colour burst, shock lines, tilted face, sweat drop, speech bubble, CAUGHT! stamp.
   o.fillStyle = pick(['#ff4f6d', '#2ec4b6', '#6c5ce7', '#ff9f1c']);
   o.fillRect(0, 0, 520, 600);

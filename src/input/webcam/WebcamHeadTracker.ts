@@ -35,6 +35,28 @@ export interface TrackerFrame {
   state: DirectionState;
   fps: number;
   latencyMs: number; // from the frame being available to this sample
+  /**
+   * Eye centres and mouth in 0–1 video coordinates (not mirrored), or `null` when untracked.
+   * Only the caught picture uses them, on this device (ARCHITECTURE §3: never sent or logged).
+   */
+  face: FacePoints | null;
+}
+
+/** Points on the unmirrored video frame, 0–1. */
+export interface FacePoints {
+  eyeA: { x: number; y: number };
+  eyeB: { x: number; y: number };
+}
+
+type Landmark = { x: number; y: number };
+const avg = (a: Landmark | undefined, b: Landmark | undefined) =>
+  a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null;
+/** Eye corners of the Face Landmarker mesh: 33 and 133 (one eye), 362 and 263 (the other). */
+function facePoints(landmarks: readonly Landmark[] | undefined): FacePoints | null {
+  if (!landmarks) return null;
+  const eyeA = avg(landmarks[33], landmarks[133]);
+  const eyeB = avg(landmarks[362], landmarks[263]);
+  return eyeA && eyeB ? { eyeA, eyeB } : null;
 }
 
 export interface WebcamHeadTracker extends DirectionInputProvider {
@@ -99,6 +121,7 @@ export function createWebcamHeadTracker({
     state: 'NEUTRAL',
     fps: 0,
     latencyMs: 0,
+    face: null,
   };
 
   const frameTimes = new Float64Array(FRAME_TIMES); // processing times, as a ring
@@ -290,6 +313,7 @@ export function createWebcamHeadTracker({
       if (!video.videoWidth) return;
       try {
         const result = detectFrame(landmarker, video, clock.now());
+        frame.face = facePoints(result.faceLandmarks[0]);
         process(result.facialTransformationMatrixes[0]?.data ?? null, captureMs, availableMs);
       } catch (error) {
         fail('tracking', 'Face tracking stopped', error);

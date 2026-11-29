@@ -9,6 +9,7 @@ export type Screen =
   | 'players'
   | 'newPlayer'
   | 'scores'
+  | 'shame' // Hall of Shame
   | 'settings'
   | 'about'
   | 'endlessStart'

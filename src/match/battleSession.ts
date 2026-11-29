@@ -102,19 +102,39 @@ export function createBattleSession(options: BattleSessionOptions) {
         break;
       case 'battle_start':
         inBattle = true;
-        store.setState({ room: msg.room, lastResult: null });
+        store.setState({ room: msg.room, lastResult: null, catches: [], finale: null });
         options.onBattle();
         break;
       case 'round_result':
-        store.setState({
+        store.setState((s) => ({
           room: msg.room,
           lastResult: { roundId: msg.roundId, arrow: msg.arrow, outcomes: msg.outcomes, saved: msg.saved },
-        });
+          catches: [
+            ...s.catches,
+            ...msg.outcomes
+              .filter((o) => o.caught)
+              .map((o) => ({
+                seat: o.seat,
+                roundId: msg.roundId,
+                arrow: msg.arrow,
+                reading: o.reading,
+                livesAfter: o.livesAfter,
+                saved: msg.saved,
+              })),
+          ],
+        }));
         clockSync?.sample(DEFAULT_NET.syncBetweenRounds);
         break;
       case 'battle_over':
         inBattle = false;
-        store.setState({ room: msg.room });
+        store.setState((s) => ({
+          room: msg.room,
+          finale: {
+            winnerSeat: msg.winnerSeat,
+            rounds: s.lastResult?.roundId ?? 0,
+            catches: s.catches,
+          },
+        }));
         options.onOver();
         break;
       case 'room_closed':

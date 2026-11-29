@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Direction } from '../engine';
+import type { Direction, RoundReading } from '../engine';
 import type { BattleOutcomeView, BattleRoomView } from '../protocol/battle';
 
 export interface BattleResultView {
@@ -7,6 +7,24 @@ export interface BattleResultView {
   arrow: Direction;
   outcomes: BattleOutcomeView[];
   saved: boolean;
+}
+
+/** One player caught in one round of the current battle, for the Wall of Shame finale. */
+export interface BattleCatch {
+  seat: number;
+  roundId: number;
+  arrow: Direction;
+  reading: RoundReading | null;
+  livesAfter: number;
+  /** Everyone was caught that round, so it cost nothing. */
+  saved: boolean;
+}
+
+/** The Wall of Shame shown when a battle ends. */
+export interface BattleFinale {
+  winnerSeat: number | null;
+  rounds: number;
+  catches: BattleCatch[];
 }
 
 interface BattleRoomState {
@@ -17,6 +35,10 @@ interface BattleRoomState {
   /** Each player's face thumbnail, by seat. Kept in memory only, dropped with the room. */
   thumbs: Record<number, string>;
   lastResult: BattleResultView | null;
+  /** This battle's catches so far. */
+  catches: BattleCatch[];
+  /** Set when a battle ends; the lobby shows it until dismissed. */
+  finale: BattleFinale | null;
   /** The host left after a battle started. */
   closed: boolean;
 }
@@ -34,6 +56,8 @@ const noRoom = (): BattleRoomState => ({
   room: null,
   thumbs: {},
   lastResult: null,
+  catches: [],
+  finale: null,
   closed: false,
 });
 
