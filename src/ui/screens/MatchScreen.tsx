@@ -30,7 +30,7 @@ import { makeGoofy } from '../dl/goofy';
 import { alignCaughtFrame } from '../../face/caughtFace';
 import { WantedPoster } from '../kit/WantedPoster';
 import { Hand, type HandPose } from '../dl/Hand';
-import { createKillcam, playReplay, type Killcam } from '../dl/killcam';
+import { createKillcam, playReplay, type Killcam, type KillcamFrame, type ReplayFace } from '../dl/killcam';
 import { UNIQUE_TEXT } from '../dl/uniqueRounds';
 
 /** Creates the host and controller for one run. */
@@ -38,6 +38,7 @@ function useEndlessRun(input: DirectionInputProvider) {
   /** Set from the third void until the run resumes. */
   const mustRecalibrate = useRef(false);
   const hostRef = useRef<MatchHost | null>(null);
+  const controllerRef = useRef<ReturnType<typeof createRoundController> | null>(null);
   const goTo = useSessionStore((s) => s.goTo);
   useEffect(() => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
@@ -54,6 +55,7 @@ function useEndlessRun(input: DirectionInputProvider) {
       audio: { scheduleRoundBeats },
     });
     controller.start();
+    controllerRef.current = controller;
     // start() resets the match store to the default options.
     useMatchStore.setState({ solo: options, lives: [options.lives, options.lives] });
     // Subscribed after the controller, whose start() resets the match store.
@@ -81,13 +83,19 @@ function useEndlessRun(input: DirectionInputProvider) {
       offBest();
       offRecalibrate();
       controller.stop();
+      controllerRef.current = null;
       input.stop();
       stopSpeaking();
     };
   }, [input, goTo]);
-  const run: { host: RefObject<MatchHost | null>; mustRecalibrate: RefObject<boolean> } = {
+  const run: {
+    host: RefObject<MatchHost | null>;
+    mustRecalibrate: RefObject<boolean>;
+    holdNextRound: (held: boolean) => void;
+  } = {
     host: hostRef,
     mustRecalibrate,
+    holdNextRound: (held) => controllerRef.current?.setHeld(held),
   };
   return run;
 }
@@ -252,28 +260,30 @@ interface Flash {
 }
 
 /**
- * The caught face is taken from a short span around the catch: from just before "LOOK!" to just
- * after the turn starts (by the onset; a freeze uses a fixed span). Within it, the frame where the
- * face is most front-on wins, so it is never the back of a turned head.
+ * The caught face is the last moment the player still looked straight at the camera before the
+ * mistake: the latest frame up to the turn's onset (a freeze: just after "LOOK!"; too early: up to
+ * "LOOK!") whose head yaw is within `CAUGHT_FACE_FRONT_DEG` of straight ahead.
  */
-const CAUGHT_FACE_FROM_MS = -250;
-const CAUGHT_FACE_AFTER_ONSET_MS = 100;
+const CAUGHT_FACE_FROM_MS = -1200;
 const CAUGHT_FACE_FREEZE_MS = 250;
+const CAUGHT_FACE_FRONT_DEG = 6;
 /** A frame and the eye points must be this close in time to be lined up together. */
-const FACE_MATCH_MS = 80;
+const FACE_MATCH_MS = 60;
 /**
  * The replay runs from a little before "LOOK!" to well after the turn starts, so the whole turn is
  * in it. The result arrives before the turn has finished, so the clip is cut only once its end
  * has been recorded.
  */
-const REPLAY_FROM_MS = -450;
-const REPLAY_AFTER_ONSET_MS = 750;
-const REPLAY_FREEZE_MS = 1000;
+const REPLAY_FROM_MS = -400;
+const REPLAY_AFTER_ONSET_MS = 900;
+const REPLAY_FREEZE_MS = 1100;
+/** The next round waits this long after the replay, so the poster is seen. */
+const POSTER_HOLD_MS = 1200;
 /** The replay plays at this speed (the "x0.4" caption), but never longer than the cap. */
 const REPLAY_SPEED = 0.4;
 const REPLAY_MAX_MS = 3600;
 /** Eye positions kept for lining up the caught frame. */
-const FACE_HISTORY_MS = 2000;
+const FACE_HISTORY_MS = 3000;
 
 /** What the player did, for the poster. */
 function shameDetails(you: RoundReading | null, ai: Direction | null, round: number, unique: string | null): ShameDetails {
@@ -290,7 +300,14 @@ function shameDetails(you: RoundReading | null, ai: Direction | null, round: num
  * The catch: an instant replay of the real webcam moment, then the goofy picture. It stays up until
  * the next countdown starts. Frames never leave the device.
  */
-function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) {
+function useCatchFlash(
+  needsCamera: boolean,
+  tracker: WebcamHeadTracker | null,
+  /** Holds the next round back while the replay plays, so the countdown cannot cut it off. */
+  holdNextRound: (held: boolean) => void,
+) {
+  const holdRef = useRef(holdNextRound);
+  holdRef.current = holdNextRound;
   const [flash, setFlash] = useState<Flash | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Also read by the self view in a LAG round. */
@@ -315,35 +332,52 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
       );
     }
     // Eye positions with their capture times, so the caught frame can be lined up like a photo.
-    const faces: { t: number; face: FacePoints }[] = [];
+    // The yaw (degrees from straight ahead) says when the face was front-on.
+    const faces: { t: number; face: FacePoints; yaw: number }[] = [];
+    const nearestFace = (t: number) => {
+      let near = faces[0];
+      for (const f of faces) if (Math.abs(f.t - t) < Math.abs(near!.t - t)) near = f;
+      return near && Math.abs(near.t - t) <= FACE_MATCH_MS ? near : null;
+    };
     const offFaces =
       tracker?.onFrame((f) => {
-        if (!f.face) return;
-        faces.push({ t: f.tMs, face: { eyeA: { ...f.face.eyeA }, eyeB: { ...f.face.eyeB } } });
+        if (!f.face || !f.tracked) return;
+        faces.push({ t: f.tMs, face: { eyeA: { ...f.face.eyeA }, eyeB: { ...f.face.eyeB } }, yaw: f.yawDeg });
         while (faces.length && faces[0]!.t < f.tMs - FACE_HISTORY_MS) faces.shift();
       }) ?? (() => {});
     /** The real camera frame of the catch, lined up; else the profile photo. */
-    const caughtBase = (t0: number, onsetMs: number | null): { base: string; real: boolean } => {
+    const caughtBase = (t0: number, you: RoundReading | null): { base: string; real: boolean } => {
       const photo = currentProfile(useProfileStore.getState())?.photo ?? '';
       if (!killcam || !faces.length) return { base: photo, real: false };
-      const to = t0 + (onsetMs !== null ? Math.max(0, onsetMs) + CAUGHT_FACE_AFTER_ONSET_MS : CAUGHT_FACE_FREEZE_MS);
-      // Each frame with eye points close in time, scored by eye spacing (wider = more front-on).
+      const to =
+        you?.kind === 'DIRECTION'
+          ? t0 + Math.max(0, you.onsetMs)
+          : you?.kind === 'NEUTRAL' && you.reason === 'FALSE_START'
+            ? t0
+            : t0 + CAUGHT_FACE_FREEZE_MS;
       const scored = killcam
         .clip(t0 + CAUGHT_FACE_FROM_MS, to)
-        .map((frame) => {
-          let near = faces[0]!;
-          for (const f of faces) if (Math.abs(f.t - frame.t) < Math.abs(near.t - frame.t)) near = f;
-          const spacing = Math.hypot(near.face.eyeA.x - near.face.eyeB.x, near.face.eyeA.y - near.face.eyeB.y);
-          return { frame, face: near.face, spacing, ok: Math.abs(near.t - frame.t) <= FACE_MATCH_MS };
-        })
-        .filter((s) => s.ok);
+        .map((frame) => ({ frame, near: nearestFace(frame.t) }))
+        .filter((s): s is { frame: KillcamFrame; near: NonNullable<ReturnType<typeof nearestFace>> } => s.near !== null);
       if (!scored.length) return { base: photo, real: false };
-      // The latest frame that is nearly as front-on as the best one: closest to the catch.
-      const best = Math.max(...scored.map((s) => s.spacing));
-      const pick = [...scored].reverse().find((s) => s.spacing >= best * 0.92)!;
-      const aligned = alignCaughtFrame(pick.frame.canvas, pick.face);
+      // The latest front-on frame; if none is front-on, the most front-on one.
+      const front = [...scored].reverse().find((s) => Math.abs(s.near.yaw) <= CAUGHT_FACE_FRONT_DEG);
+      const pick = front ?? scored.reduce((a, b) => (Math.abs(b.near.yaw) < Math.abs(a.near.yaw) ? b : a));
+      const aligned = alignCaughtFrame(pick.frame.canvas, pick.near.face);
       return aligned ? { base: aligned, real: true } : { base: photo, real: false };
     };
+    /** Where the face is in each replay frame (mirrored, like the frames), for the zoom. */
+    const replayFaces = (frames: KillcamFrame[]): (ReplayFace | null)[] =>
+      frames.map((frame) => {
+        const near = nearestFace(frame.t);
+        if (!near) return null;
+        const { eyeA, eyeB } = near.face;
+        return {
+          x: 1 - (eyeA.x + eyeB.x) / 2,
+          y: (eyeA.y + eyeB.y) / 2,
+          eyes: Math.hypot(eyeA.x - eyeB.x, (eyeA.y - eyeB.y) * 0.75),
+        };
+      });
     let t0 = 0;
     const off = useMatchStore.subscribe((s, prev) => {
       if (s.beat === 'LOOK!' && prev.beat !== 'LOOK!') t0 = performance.now();
@@ -354,7 +388,9 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
       const ai = aiDirection(r.readings[1]);
       const words = resultWords(you, ai, r.outcome, s.unique !== null);
       const details = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
-      const { base } = caughtBase(t0, you?.kind === 'DIRECTION' ? you.onsetMs : null);
+      const { base } = caughtBase(t0, you);
+      holdRef.current(true);
+      const release = () => setTimeout(() => live && holdRef.current(false), POSTER_HOLD_MS);
       const goofy = makeGoofy(base, { faceOnly: true }).then((img) => {
         if (img) {
           const id = useProfileStore.getState().addShame(img, details);
@@ -385,16 +421,25 @@ function useCatchFlash(needsCamera: boolean, tracker: WebcamHeadTracker | null) 
           const canvas = canvasRef.current;
           if (canvas && live) {
             const spanMs = frames[frames.length - 1]!.t - frames[0]!.t;
-            await playReplay(canvas, frames, t0, { finger: ai ?? '?', you: youLabel }, Math.min(REPLAY_MAX_MS, spanMs / REPLAY_SPEED));
+            await playReplay(
+              canvas,
+              frames,
+              t0,
+              { finger: ai ?? '?', you: youLabel },
+              Math.min(REPLAY_MAX_MS, spanMs / REPLAY_SPEED),
+              replayFaces(frames),
+            );
           }
           killcam?.pause(false);
         }
         const img = await goofy;
         if (live) setFlash((f) => (f || !replayed ? { caption: words.hint, replay: false, img, details } : f));
+        release();
       })();
     });
     return () => {
       live = false;
+      holdRef.current(false);
       off();
       offFaces();
       killcam?.stop();
@@ -421,9 +466,9 @@ export function MatchScreen({
   /** The calibration screen, shown over the paused match. Absent in keyboard mode. */
   recalibration?: (props: RecalibrationProps) => ReactNode;
 }) {
-  const { host, mustRecalibrate } = useEndlessRun(input);
+  const { host, mustRecalibrate, holdNextRound } = useEndlessRun(input);
   useDriftInReady(tracker);
-  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera, tracker);
+  const { flash, canvasRef, killcamRef } = useCatchFlash(input.capabilities.needsCamera, tracker, holdNextRound);
   const flashName = useProfileStore((s) => currentProfile(s)?.name ?? 'You');
   const phase = useMatchStore((s) => s.phase);
   const pauseReason = useMatchStore((s) => s.pauseReason);
