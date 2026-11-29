@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useEffectsEnabled } from '../quality';
 import { useReducedMotion } from '../useReducedMotion';
 
@@ -13,7 +13,6 @@ const STARS = Array.from({ length: PER_WAVE * WAVES }, (_, i) => {
   const k = i % PER_WAVE;
   return {
     angle: (k / PER_WAVE) * 360 + wave * 11 + ((i * 7) % 9),
-    distance: 34 + ((i * 23) % 28), // vmin: most of the way to the window's edge
     size: 22 + ((i * 13) % 26),
     spin: 180 + ((i * 47) % 360),
     delay: wave * 0.45 + ((i * 3) % 5) * 0.03,
@@ -21,10 +20,27 @@ const STARS = Array.from({ length: PER_WAVE * WAVES }, (_, i) => {
   };
 });
 
-/** Stars shooting out from the centre of the window to near its edges, in waves, for a win. */
+/**
+ * How far a star must fly from the window's centre, at `angle` (0 = straight up, clockwise), to
+ * pass the window's edge completely.
+ */
+function toEdge(angle: number, size: number, width: number, height: number): number {
+  const rad = (angle * Math.PI) / 180;
+  const sin = Math.abs(Math.sin(rad));
+  const cos = Math.abs(Math.cos(rad));
+  const x = sin > 1e-6 ? width / 2 / sin : Infinity;
+  const y = cos > 1e-6 ? height / 2 / cos : Infinity;
+  return Math.min(x, y) + size;
+}
+
+/** Stars shooting out from the centre of the window to its edges, in waves, for a win. */
 export function WinBurst() {
   const effects = useEffectsEnabled();
   const reduced = useReducedMotion();
+  const distances = useMemo(
+    () => STARS.map((s) => toEdge(s.angle, s.size, window.innerWidth, window.innerHeight)),
+    [],
+  );
   if (!effects || reduced) return null;
   return (
     <div className="dl-winburst" aria-hidden="true">
@@ -36,9 +52,11 @@ export function WinBurst() {
             {
               width: s.size,
               height: s.size,
+              marginLeft: -s.size / 2,
+              marginTop: -s.size / 2,
               animationDelay: `${s.delay}s`,
               '--a': `${s.angle}deg`,
-              '--d': `${s.distance}vmin`,
+              '--d': `${distances[i]}px`,
               '--spin': `${s.spin}deg`,
             } as CSSProperties
           }

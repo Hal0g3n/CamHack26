@@ -154,7 +154,7 @@ the master gain so mute and volume apply, and fades out on the play screens (mat
 royale (Wall of Shame), "Yippee!" (`public/audio/yippee.m4a`) plays, then the victory jingle
 (`public/audio/victory.mp3`), both supplied by the owner (licence not confirmed). They go through the
 master gain and duck the menu music while they play. Three waves of stars (`ui/kit/WinBurst.tsx`) shoot
-from the window's centre to near its edges, and confetti (`ui/kit/Confetti.tsx`) falls once over the window;
+from the window's centre until they leave it at the edges, and confetti (`ui/kit/Confetti.tsx`) falls once over the window;
 both are off under reduced motion and on the no-effects quality level. Losers and Endless keep the
 synthesised sounds.
 
