@@ -83,7 +83,7 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   (`unique.everyRounds`, one per cycle, never its first), separate from the 3-round batches.
 - 2026-11-29: the 1v1 Duel screen follows the owner's sketches (`reference images/`): your camera,
   the round, their **live video** side by side, arrows under each (theirs only at the result). Video
-  is a PeerJS call (`net/socket.ts` `VideoChannel`), blanked at the sender from SET until the result.
+  is a PeerJS call (`net/socket.ts` `VideoChannel`), shown the whole round (owner's choice: a defender can see the attacker turn).
   Typechecked, linted and built; not run with two cameras or across devices.
 
 ## Stack
@@ -191,7 +191,7 @@ docs/phases/   task cards
 2. **No per-frame React state.** Inference and beats use refs, buffers and
    transient Zustand subscriptions. React renders only on discrete changes.
 3. **Privacy.** Landmarks and pose never leave the device or reach logs. Live video leaves it only in a
-   1v1 Duel match, to the opponent, blanked from SET until each result, and never for a stock-avatar
+   1v1 Duel match, to the opponent, for the whole round, and never for a stock-avatar
    player (owner's decision, 2026-11-29; MULTIPLAYER §6.1). Online sends one
    face snapshot, including hair and some background, to the opponent after notice, keeps it only in
    memory and drops it when the room closes.
