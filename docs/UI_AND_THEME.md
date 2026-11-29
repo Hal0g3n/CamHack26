@@ -165,7 +165,7 @@ the master gain so mute and volume apply, and fades out on the play screens (mat
 | Win / lose | Major fanfare / descending motif |
 | Button | Bubble pop |
 | Unique round banner | Square-wave three-note siren |
-| "Faster!" banner | Rising three-note fanfare |
+| "Faster!" banner (full screen, one "FASTER" per beat) | The "READY", "SET" and "LOOK!" sounds, one per "FASTER" |
 
 - Create or resume the `AudioContext` on a user gesture. If it becomes suspended, show "Tap to enable sound".
 - Schedule beats ahead on the audio clock, never with `setTimeout` alone.

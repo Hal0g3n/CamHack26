@@ -1,5 +1,6 @@
 import {
   DEFAULT_TIMING,
+  fasterOffsetsMs,
   roleOf,
   type Direction,
   type MatchState,
@@ -14,8 +15,16 @@ import type { HostEvent, MatchHost } from './MatchHost';
 import { beatAt, countdownStartMs, phaseAt } from './phases';
 
 export interface RoundAudio {
-  /** Schedules one round's beats, each `delayMs` late (DESYNC). Returns a cancel function. */
-  scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs?: number): () => void;
+  /**
+   * Schedules one round's beats, each `delayMs` late (DESYNC); `speedUp` adds the "FASTER" calls
+   * before them. Returns a cancel function.
+   */
+  scheduleRoundBeats(
+    t0Ms: number,
+    timing: TimingConfig,
+    delayMs?: number,
+    speedUp?: boolean,
+  ): () => void;
 }
 
 export interface RoundControllerDeps {
@@ -47,6 +56,8 @@ export function createRoundController(deps: RoundControllerDeps) {
     submitted: boolean;
     /** Solo and battle royale: the finger, written to the store from T0 + attackRevealMs. */
     attackPreview: Direction | null;
+    /** When each "FASTER" is called, relative to T0; empty without a speed-up. */
+    fasterOffsets: readonly number[];
   } | null = null;
   /** Timers and sounds of the current step; all are cancelled together. */
   let cancels: (() => void)[] = [];
@@ -81,6 +92,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       attackPreview: null,
       unique: null,
       roundIntro: null,
+      fasterCount: 0,
       lastResult: null,
       pauseReason: null,
     });
@@ -120,9 +132,15 @@ export function createRoundController(deps: RoundControllerDeps) {
     const beat = beatAt(now, round.t0Ms, round.timing);
     const current = store.getState();
     const attackPreview = now >= round.t0Ms + round.timing.attackRevealMs ? round.attackPreview : null;
+    const fasterCount = round.fasterOffsets.filter((o) => now >= round.t0Ms + o).length;
     // Write only on a change, so React renders only on discrete events.
-    if (current.phase !== phase || current.beat !== beat || current.attackPreview !== attackPreview)
-      store.setState({ phase, beat, attackPreview });
+    if (
+      current.phase !== phase ||
+      current.beat !== beat ||
+      current.attackPreview !== attackPreview ||
+      current.fasterCount !== fasterCount
+    )
+      store.setState({ phase, beat, attackPreview, fasterCount });
     cancels.push(scheduler.at(now + TICK_MS, tick));
   };
 
@@ -138,6 +156,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       abort: new AbortController(),
       submitted: false,
       attackPreview: event.attackPreview ?? null,
+      fasterOffsets: event.speedUp ? fasterOffsetsMs(timing) : [],
     };
     open = round;
     lastTiming = timing;
@@ -152,6 +171,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       // Written by tick() from T0 + attackRevealMs.
       attackPreview: null,
       unique,
+      fasterCount: 0,
       roundIntro: unique || event.speedUp ? { unique, speedUp: event.speedUp ?? false } : null,
     });
     if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
@@ -170,7 +190,7 @@ export function createRoundController(deps: RoundControllerDeps) {
     if (audio) {
       const delayMs =
         unique?.kind === 'DESYNC' ? Math.round(timing.beatMs * timing.desyncBeatFraction) : 0;
-      cancels.push(audio.scheduleRoundBeats(t0Ms, timing, delayMs));
+      cancels.push(audio.scheduleRoundBeats(t0Ms, timing, delayMs, event.speedUp));
     }
     tick();
     voidForHiddenTab();

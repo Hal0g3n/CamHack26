@@ -123,7 +123,8 @@ reveal 1500, hit feedback 1800 and role swap 1500. The grace, window and drain a
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
 | `offbeatPauseMs` | 0 | Endless OFFBEAT: set per round; the pause between "SET" and `T0` (§6.1.1) |
 | `offbeatPauseMinMs` / `offbeatPauseMaxMs` | 500 / 1100 | Endless OFFBEAT pause range |
-| `uniqueBannerMs` / `speedUpBannerMs` | 2500 / 1800 | Endless banners, added to the schedule lead before "READY" |
+| `uniqueBannerMs` | 2500 | The unique-round banner, added to the schedule lead before "READY" |
+| `speedUpCalls` / `speedUpRestBeats` | 3 / 1 | The "FASTER" banner, in beats of the round's new `beatMs`, added to the lead before "READY" |
 | `desyncBeatFraction` | 0.55 | Endless DESYNC sound delay as a share of `beatMs` |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 
@@ -275,8 +276,10 @@ while it extends, on purpose, to give the player time to react: turns can still 
 
 The countdown and the false-start zone follow `beatMs`. The grace, the window and the drain never
 change during a run. Timing for each round is fixed when it is scheduled. When a round's `beatMs` is
-lower than the previous scheduled round's, a **"Faster!" banner** and sting play for
-`speedUpBannerMs` before "READY".
+lower than the previous scheduled round's, a **"Faster!" banner** plays before "READY" (project
+owner, 2026-11-29). On each of three beats, at the new tempo, a huge "FASTER" appears, with the
+countdown's "READY", "SET" and "LOOK!" sounds in turn; each takes a third of the screen, so the
+third fills it. One silent beat follows, with all three still up, then the usual countdown.
 
 **Fairness invariant:** the AI fixes its direction when the round is **scheduled**, using only the
 seed, match state and **earlier** rounds. It never reads the current round's frames.

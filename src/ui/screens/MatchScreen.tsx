@@ -166,21 +166,41 @@ function resultWords(
  */
 export function RoundAnnouncement({ scored = true }: { scored?: boolean }) {
   const intro = useMatchStore((s) => (s.phase === 'READY' ? s.roundIntro : null));
-  const beatMs = useMatchStore((s) => s.beatMs);
   if (!intro) return null;
-  const about = intro.unique ? UNIQUE_TEXT[intro.unique.kind] : null;
+  if (!intro.unique) return <FasterBanner />;
+  const about = UNIQUE_TEXT[intro.unique.kind];
   return (
     <div className="dl-announce" role="status">
       <div className="dl-card">
-        <p className="dl-announce-kicker">{about ? 'Unique round!' : 'Faster!'}</p>
-        {about && <p className="dl-announce-name">{about.name}</p>}
-        <p className="dl-announce-about">
-          {about
-            ? `${about.about}${scored ? ' Double points!' : ''}`
-            : `The beat is now ${beatMs} ms.`}
-        </p>
+        <p className="dl-announce-kicker">Unique round!</p>
+        <p className="dl-announce-name">{about.name}</p>
+        <p className="dl-announce-about">{`${about.about}${scored ? ' Double points!' : ''}`}</p>
       </div>
     </div>
+  );
+}
+
+/** One huge FASTER per beat, until they fill the screen. Screen readers hear it once. */
+function FasterBanner() {
+  const count = useMatchStore((s) => s.fasterCount);
+  return (
+    <>
+      <p className="sr-only" role="status">
+        Faster!
+      </p>
+      {count > 0 && (
+        <div className="dl-faster" aria-hidden="true">
+          {Array.from({ length: count }, (_, i) => (
+            // The text is stretched to its row, so it fills any screen shape.
+            <svg key={i} viewBox="0 0 400 90" preserveAspectRatio="none">
+              <text x="6" y="81" textLength="388" lengthAdjust="spacingAndGlyphs">
+                FASTER
+              </text>
+            </svg>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

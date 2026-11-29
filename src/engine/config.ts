@@ -29,9 +29,11 @@ export interface TimingConfig {
   readonly offbeatPauseMs: number;
   readonly offbeatPauseMinMs: number;
   readonly offbeatPauseMaxMs: number;
-  /** Endless: banners shown after scheduling, before READY. */
+  /** Endless: the unique-round banner, shown after scheduling, before READY. */
   readonly uniqueBannerMs: number;
-  readonly speedUpBannerMs: number;
+  /** The speed-up banner, in beats: one "FASTER" per call, then silent beats before READY. */
+  readonly speedUpCalls: number;
+  readonly speedUpRestBeats: number;
   /** Endless DESYNC: round sounds are late by this share of the beat. */
   readonly desyncBeatFraction: number;
 }
@@ -87,7 +89,8 @@ export const DEFAULT_TIMING = {
   offbeatPauseMinMs: 500,
   offbeatPauseMaxMs: 1100,
   uniqueBannerMs: 2500,
-  speedUpBannerMs: 1800,
+  speedUpCalls: 3,
+  speedUpRestBeats: 1,
   desyncBeatFraction: 0.55,
 } as const satisfies TimingConfig;
 

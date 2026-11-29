@@ -39,6 +39,19 @@ export const roundTiming = (
   offbeatPauseMs: unique?.kind === 'OFFBEAT' ? unique.pauseMs : 0,
 });
 
+/** How long the "FASTER" banner lasts: its calls and then its rest, on the round's beat. */
+export const speedUpMs = (timing: TimingConfig): number =>
+  (timing.speedUpCalls + timing.speedUpRestBeats) * timing.beatMs;
+
+/** When each "FASTER" is called, relative to T0. The banner ends where READY starts. */
+export const fasterOffsetsMs = (timing: TimingConfig): number[] => {
+  const readyMs = -timing.offbeatPauseMs - 2 * timing.beatMs;
+  return Array.from(
+    { length: timing.speedUpCalls },
+    (_, i) => readyMs - speedUpMs(timing) + i * timing.beatMs,
+  );
+};
+
 /** One planner per run or battle. */
 export function createRoundPlanner({
   seed,
@@ -85,7 +98,7 @@ export function createRoundPlanner({
       const speedUp = lastBeatMs !== null && planned.beatMs < lastBeatMs;
       lastBeatMs = planned.beatMs;
       const bannerMs =
-        (unique ? planned.uniqueBannerMs : 0) + (speedUp ? planned.speedUpBannerMs : 0);
+        (unique ? planned.uniqueBannerMs : 0) + (speedUp ? speedUpMs(planned) : 0);
       return {
         direction,
         unique,

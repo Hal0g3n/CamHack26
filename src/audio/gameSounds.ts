@@ -9,7 +9,6 @@ import {
   lifeLostSound,
   roleSwapSound,
   safeSound,
-  speedUpSting,
   uniqueSting,
   warningBeep,
   type Sound,
@@ -41,9 +40,9 @@ function soundFor({ phase, lastResult, pauseReason }: MatchView): Sound | undefi
 
 export function bindGameSounds(): () => void {
   return useMatchStore.subscribe((state, previous) => {
-    // Endless banners.
+    // The unique-round banner. The "FASTER" calls are beats, so `beatScheduler` plays them.
     const intro = state.roundIntro;
-    if (intro && intro !== previous.roundIntro) playSound(intro.unique ? uniqueSting : speedUpSting);
+    if (intro?.unique && intro !== previous.roundIntro) playSound(uniqueSting);
     if (state.phase === previous.phase) return;
     const sound = soundFor(state);
     if (sound) playSound(sound);

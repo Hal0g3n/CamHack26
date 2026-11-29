@@ -1,6 +1,13 @@
-import type { TimingConfig } from '../engine';
+import { fasterOffsetsMs, type TimingConfig } from '../engine';
 import { getAudioContext, getSfxOutput } from './audioContext';
-import { countdownClick, lookStab, windowCloseClick } from './sfx';
+import { countdownClick, lookStab, windowCloseClick, type Sound } from './sfx';
+
+/** One sound per "FASTER": the countdown's own READY, SET and LOOK. */
+const FASTER_SOUNDS: readonly Sound[] = [
+  (ctx, out, when) => countdownClick(ctx, out, when, 'READY'),
+  (ctx, out, when) => countdownClick(ctx, out, when, 'SET'),
+  lookStab,
+];
 
 // A sound later than this is dropped, not played late.
 const MAX_LATE_S = 0.05;
@@ -18,13 +25,24 @@ function toAudioTime(ctx: AudioContext, tMs: number): number {
 export function createBeatScheduler(ctx: AudioContext) {
   return {
     /** Schedules one round's clicks on the audio clock. Returns a cancel function. */
-    scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs = 0): () => void {
+    scheduleRoundBeats(
+      t0Ms: number,
+      timing: TimingConfig,
+      delayMs = 0,
+      speedUp = false,
+    ): () => void {
       const out = ctx.createGain(); // one per round, so a round can be silenced
       out.connect(getSfxOutput());
       const at = (offsetMs: number, play: (when: number) => void) => {
         const when = toAudioTime(ctx, t0Ms + offsetMs + delayMs);
         if (when >= ctx.currentTime - MAX_LATE_S) play(Math.max(when, ctx.currentTime));
       };
+      if (speedUp) {
+        fasterOffsetsMs(timing).forEach((offsetMs, i) => {
+          const sound = FASTER_SOUNDS[i % FASTER_SOUNDS.length]!;
+          at(offsetMs, (w) => sound(ctx, out, w));
+        });
+      }
       // SET is followed by the OFFBEAT pause (0 in other rounds), then T0.
       const set = -timing.offbeatPauseMs - timing.beatMs;
       at(set - timing.beatMs, (w) => countdownClick(ctx, out, w, 'READY'));
@@ -38,7 +56,12 @@ export function createBeatScheduler(ctx: AudioContext) {
 
 let shared: ReturnType<typeof createBeatScheduler> | null = null;
 
-export function scheduleRoundBeats(t0Ms: number, timing: TimingConfig, delayMs = 0): () => void {
+export function scheduleRoundBeats(
+  t0Ms: number,
+  timing: TimingConfig,
+  delayMs = 0,
+  speedUp = false,
+): () => void {
   shared ??= createBeatScheduler(getAudioContext());
-  return shared.scheduleRoundBeats(t0Ms, timing, delayMs);
+  return shared.scheduleRoundBeats(t0Ms, timing, delayMs, speedUp);
 }

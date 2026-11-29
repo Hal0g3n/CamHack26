@@ -81,6 +81,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   popup for the host; no points; protocol `battle-3`. Checked by typecheck, lint, build, a recording
   showing solo unchanged and a simulation of the real referee and client with bot players. Not run in
   a browser, over PeerJS, with a camera or across devices.
+- 2026-11-29: a bigger "Faster!" banner (solo and battle royale): three full-screen "FASTER"s on
+  the new beat, with the READY, SET and LOOK! sounds, then a silent beat. Checked by typecheck,
+  lint and build; not yet checked in a browser or by ear.
 
 ## Stack
 
