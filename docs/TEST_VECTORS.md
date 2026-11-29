@@ -141,7 +141,7 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 
 | ID | State | Readings | Outcome | State after |
 |---|---|---|---|---|
-| RR-V01 | V0 | `[L, L]` | `HIT`, `lifeLostSeat 1` | lives `[3,2]`; `attackerSeat 0` |
+| RR-V01 | V0 | `[L, L]` | `HIT`, `lifeLostSeat 1` | lives `[3,2]`; `attackerSeat 1` (Duel rule: swap) |
 | RR-V02 | V0 | `[L, R]` | `SAFE` | `attackerSeat 1` |
 | RR-V03 | V0 | `[L, NT]` | `HIT`, `lifeLostSeat 1` | lives `[3,2]` |
 | RR-V04 | V0 | `[NT, L]` | `FORFEIT` | `attackerSeat 1`; lives unchanged |
@@ -156,7 +156,7 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | RR-V13 | V0 | `[—, —]` | `VOID`, causes `[{0, NET_TIMEOUT}, {1, NET_TIMEOUT}]` | counts unchanged |
 | RR-V14 | V0 | `[TL, TH]` | `VOID`, causes `[{0, TRACKING_LOST}, {1, TAB_HIDDEN}]` | `voidConsecutive [1,1]` |
 | RR-V15 | V0 | `[TL, FS]` | `VOID`, causes `[{0, TRACKING_LOST}]` | warned unchanged (rule 1 first) |
-| RR-V16 | V0, `attackerSeat 1` | `[R, R]` | `HIT`, `lifeLostSeat 0` | `attackerSeat 1` |
+| RR-V16 | V0, `attackerSeat 1` | `[R, R]` | `HIT`, `lifeLostSeat 0` | `attackerSeat 0` (Duel rule: swap) |
 | RR-V17 | V0, `attackerSeat 1` | `[L, NT]` | `FORFEIT` | `attackerSeat 0` |
 
 `FSW` = `FALSE_START_WARNING`. Causes are listed in seat order.

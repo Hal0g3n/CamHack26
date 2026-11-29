@@ -155,8 +155,11 @@ function useOffbeatWait(active: boolean, beatMs: number) {
   return active && waiting;
 }
 
-/** The 2D arena: sunburst, the cartoon hand and the CHAM chant, all read from the match store. */
-function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
+/**
+ * The 2D arena: sunburst, the cartoon hand and the CHAM chant, all read from the match store.
+ * Battle royale uses it too; there the finger is the host referee's.
+ */
+export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () => void }) {
   const phase = useMatchStore((s) => s.phase);
   const beat = useMatchStore((s) => s.beat);
   const beatMs = useMatchStore((s) => s.beatMs);

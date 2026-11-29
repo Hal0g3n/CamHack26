@@ -163,8 +163,9 @@ function Screens() {
     const done = mode === 'VERSUS' ? 'online' : after;
     goTo(tracker && !calibrated ? 'calibration' : done);
   };
-  const enterOnline = () => {
+  const enterOnline = (mode: 'duel' | 'battle') => {
     setMode('VERSUS');
+    useOnlineStore.setState({ mode });
     goTo('online');
   };
   const pick = (id: string) => {
@@ -183,7 +184,8 @@ function Screens() {
         <>
           <HomeScreen
             onPlay={input === undefined ? undefined : () => setSoloMenu(true)}
-            onOnline={enterOnline}
+            onOnline={() => enterOnline('duel')}
+            onBattle={() => enterOnline('battle')}
             // With the menu open, Esc and B close it instead of leaving home.
             onBack={soloMenu ? () => setSoloMenu(false) : () => goTo('title')}
             onOptions={() => goTo('options')}
@@ -309,6 +311,8 @@ function Screens() {
     case 'lobby':
     case 'versus':
     case 'versusResults':
+    case 'battleLobby':
+    case 'battle':
       return (
         <Suspense fallback={null}>
           <OnlineRoutes loaded={loaded} />
@@ -327,12 +331,12 @@ function Chrome() {
     <>
       {heads && <FloatingHeads photos={photos} />}
       {/* Versus fills the whole window. */}
-      {screen !== 'title' && screen !== 'versus' && (
+      {screen !== 'title' && screen !== 'versus' && screen !== 'battle' && (
         <header className="dl-header">
           <h1 className="dl-h1">Don&apos;t Look!</h1>
         </header>
       )}
-      {screen !== 'match' && screen !== 'versus' && <Legend />}
+      {screen !== 'match' && screen !== 'versus' && screen !== 'battle' && <Legend />}
     </>
   );
 }

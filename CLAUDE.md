@@ -3,7 +3,8 @@
 Browser "Don't Look That Way" game (codename **Look Away!**), built for a hackathon: webcam head
 tracking, a captured face photo, a 2D pointing-hand attacker (the 3D view was removed on 2026-11-28; a 2D
 helmet is to come). Solo **Endless** mode
-(the AI always attacks; you dodge) and online **Versus** 1v1 by room code (peer-to-peer; the host's browser referees).
+(the AI always attacks; you dodge), online **Versus** (1v1 Duel) by room code and online **battle royale**
+(up to 6; peer-to-peer; the host's browser referees).
 
 **Status:** Phase 6, cards 6.1 to 6.5 done; human checks and exit open (`docs/phases/phase-6.md`). Card 5.6 (a preview push) and the
 Phase 5 exit checks, which are human checks, are still open. Keep this line as
@@ -45,6 +46,11 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   `ui/screens/SoloMenu.tsx`, `engine/chaos.ts`, GAME_DESIGN §6.1.1 and §6.1.2). Typechecked only against
   stub library types (no `node_modules` at the time); lint and build not run. Not yet checked in
   a browser, with a camera or by ear.
+- 2026-11-29: online **battle royale** (up to 6, GAME_DESIGN §6.4, MULTIPLAYER §11) and the **Duel
+  rule** for 1v1 (roles swap every round). Home now has Battle royale and 1v1 Duel tiles; the online
+  setup and lobbies use the Cham Cham Cham lobby look. Typechecked against stub types (and the
+  battle protocol against real Zod 4 types); the battle referee was simulated with bot players
+  over loopback links. Not run in a browser, over PeerJS, with a camera or across devices.
 
 ## Stack
 
@@ -174,8 +180,8 @@ docs/phases/   task cards
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
   dodges. Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms).
-- **Versus (online):** same direction → Defender loses a life and the **Attacker keeps attacking**.
-  Different → safe; swap. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
+- **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
+  round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.
 - Window: "LOOK!" at `T0`; onset −100 to +300 (both included); confirm by +450; false start from
   `−beatMs`.
 - A turn starts only from neutral. Diagonals continue the previous direction.

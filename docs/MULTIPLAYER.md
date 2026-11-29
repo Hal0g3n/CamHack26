@@ -1,6 +1,6 @@
 # Multiplayer
 
-Online 1v1 (Versus mode) between two browsers using a room code. Rules: [GAME_DESIGN.md](GAME_DESIGN.md).
+Online 1v1 (Versus mode, shown as **1v1 Duel**) between two browsers using a room code, and battle royale for up to 6 (§11). Rules: [GAME_DESIGN.md](GAME_DESIGN.md).
 Client interfaces and engine types: [ARCHITECTURE.md](ARCHITECTURE.md#7-interfaces). All numbers
 here live in `NetConfig` (§10).
 
@@ -278,3 +278,27 @@ These are the Phase 5 checks; automated room tests are optional and belong to Ph
 | `nameMaxChars` | 16 |
 | `maxTextFrameBytes` | 4096 |
 | `maxInvalidMessages` | 5, then close |
+
+## 11. Battle royale
+
+Added 2026-11-29. Same peer-to-peer design as Versus (host's browser referees, PeerJS broker, no
+reconnect), with its own messages so Versus is untouched.
+
+- **Rooms:** PeerJS ID `peerIdPrefix + "br-" + CODE` (`BATTLE_PEER_PREFIX`), so a battle code
+  never reaches a Duel room and the reverse. Seat 0 is the host's own player over the loopback;
+  guests take the lowest free seat up to 5. A seventh joiner gets `ROOM_FULL`. Someone who joins
+  during a battle watches it and plays the next.
+- **Messages:** `src/protocol/battle.ts` (types and Zod schemas, build `battle-1`). Pings, pongs
+  and RTT reports are the same as Versus, so `createClockSync` serves both.
+- **Faces:** each player sends **one** JPEG thumbnail (about 128 px, at most 40,000 characters) of
+  the same face snapshot Duel sends, after the notice on the setup screen. The referee relays it
+  once to every other player. Goofy caught pictures are made on each device from those
+  thumbnails. No live frames are ever sent.
+- **Round:** players send `ready` after holding neutral; the referee schedules when all players
+  still in are ready (or after `readyLimitMs`), with the finger already chosen. Players commit
+  their reading; the referee resolves when every player still in has committed, or at
+  `T0 + serverCommitDeadlineMs`, and only then sends the direction with every outcome.
+- **Code:** `match/battleReferee.ts` (referee), `match/BattleMatchHost.ts` (a player's view as a
+  `MatchHost`, so the shared round controller drives it), `match/battleSession.ts`,
+  `net/battleSocket.ts`, `stores/battleStore.ts`, `ui/screens/BattleLobbyScreen.tsx` and
+  `BattleScreen.tsx`.

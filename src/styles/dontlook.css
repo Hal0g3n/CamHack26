@@ -81,6 +81,8 @@
 .dl-tile.play .tname { font-size: clamp(30px, 4.6vw, 56px); text-shadow: 4px 4px 0 var(--dl-ink); }
 .dl-tile.play .tile-hand { position: absolute; width: 78%; right: -6%; top: 10%; transform: rotate(-12deg); animation: dl-bob 1.3s ease-in-out infinite alternate; }
 .dl-tile.online { background: var(--color-sky); grid-column: 1 / 3; grid-row: 3; }
+.dl-tile.battle { background: var(--color-sky); grid-column: 1; grid-row: 3; }
+.dl-tile.duel { background: #ff7a59; grid-column: 2; grid-row: 3; }
 .dl-tile.opt { background: var(--dl-mint); grid-column: 3; }
 .dl-tile.usr { background: var(--color-grape); grid-column: 3; }
 .dl-tile.top { background: var(--color-orange); grid-column: 3; }
@@ -89,7 +91,7 @@
 .dl-faces img, .dl-faces span { width: clamp(56px, 7vw, 76px); height: clamp(56px, 7vw, 76px); border-radius: 50%; border: 4px solid var(--dl-ink); object-fit: cover; margin-left: -22px; background: #fff; }
 @media (max-width: 700px) {
   .dl-tiles { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .dl-tile.play, .dl-tile.online, .dl-tile.opt, .dl-tile.usr, .dl-tile.top { grid-column: auto; grid-row: auto; min-height: 170px; }
+  .dl-tile.play, .dl-tile.online, .dl-tile.battle, .dl-tile.duel, .dl-tile.opt, .dl-tile.usr, .dl-tile.top { grid-column: auto; grid-row: auto; min-height: 170px; }
   .dl-tile.play { min-height: 260px; }
 }
 
@@ -213,4 +215,43 @@ select.dl-input { min-height: 48px; font-size: 16px; }
 .dl-lagview { position: absolute; inset: 0; overflow: hidden; border: 4px solid var(--dl-ink); border-radius: 16px; background: var(--dl-ink); }
 .dl-lagview canvas { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.6); }
 .dl-lagview span { position: absolute; left: 6px; top: 6px; background: var(--dl-pop); color: #fff; border-radius: 8px; padding: 1px 8px; font: 400 11px var(--dl-display); }
+
+/* Online rooms (battle royale and 1v1 Duel), from the Cham Cham Cham lobby. */
+.dl-bchoices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+@media (max-width: 700px) { .dl-bchoices { grid-template-columns: minmax(0, 1fr); } }
+.dl-bbig { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; font-size: clamp(22px, 3vw, 30px); padding: 22px; border-radius: 22px; background: var(--dl-pop); color: #fff; text-align: left; }
+.dl-bbig span { font: 800 15px var(--dl-body); }
+.dl-bjoin { border: 3px solid var(--dl-ink); border-radius: 22px; padding: 18px; background: #fff; display: grid; gap: 10px; }
+.dl-bjoin input { font: 400 32px var(--dl-display); text-transform: uppercase; letter-spacing: 6px; text-align: center; }
+.dl-bcode { font: 400 clamp(54px, 10vw, 96px)/1 var(--dl-display); letter-spacing: 10px; color: var(--dl-pop); text-shadow: 4px 4px 0 var(--dl-ink); margin: 4px 0 18px; }
+.dl-setup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-bottom: 20px; }
+@media (max-width: 700px) { .dl-setup { grid-template-columns: minmax(0, 1fr); } }
+.dl-faceopts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dl-faceopts button[aria-pressed='true'] { background: var(--dl-ink); color: var(--dl-bg); }
+.dl-plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; margin-bottom: 20px; }
+.dl-pcard { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px; border: 3px solid var(--dl-ink); border-radius: 22px; background: #fff; position: relative; font-weight: 800; text-align: center; }
+.dl-pcard img, .dl-pcard .ph { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 4px solid var(--dl-ink); background: #eee; }
+.dl-pcard b { font: 400 18px var(--dl-display); overflow-wrap: anywhere; }
+.dl-pcard span { font-size: 14px; }
+.dl-pcard em { position: absolute; top: 10px; right: 10px; background: var(--dl-mint); color: #fff; font: 400 11px var(--dl-display); font-style: normal; padding: 3px 8px; border-radius: 99px; border: 2px solid var(--dl-ink); }
+.dl-pcard.me { background: #fff3c4; }
+.dl-pcard.empty { border-style: dashed; opacity: 0.6; }
+.dl-winner { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; background: #ffc93c; border: 4px solid var(--dl-ink); border-radius: 22px; padding: 16px 20px; margin-bottom: 18px; }
+.dl-winner img, .dl-winner .ph { width: 110px; height: 110px; border-radius: 50%; object-fit: cover; border: 4px solid var(--dl-ink); background: #fff; }
+.dl-winner b { font: 400 clamp(26px, 4vw, 40px) var(--dl-display); display: block; }
+/* In a battle: everyone's face and lives along the top of the arena. */
+.dl-bstrip { position: absolute; top: 64px; left: 12px; right: 12px; display: flex; gap: 10px; flex-wrap: wrap; z-index: 3; }
+.dl-bstrip > div { display: flex; align-items: center; gap: 6px; background: #fff; border: 3px solid var(--dl-ink); border-radius: 99px; padding: 3px 12px 3px 3px; font: 400 13px var(--dl-display); }
+.dl-bstrip img, .dl-bstrip .ph { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #eee; }
+.dl-bstrip .out { opacity: 0.5; text-decoration: line-through; }
+.dl-bstrip .out img { filter: grayscale(1); }
+.dl-bstrip .lives i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--dl-pop); border: 2px solid var(--dl-ink); margin-left: 2px; }
+.dl-bstrip .lives i.gone { background: transparent; }
+.dl-boverlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(29, 26, 57, 0.86); z-index: 6; padding: 20px; color: #fff; text-align: center; }
+.dl-boverlay h3 { font: 400 clamp(26px, 5vw, 44px) var(--dl-display); margin: 0 0 14px; }
+.dl-outs { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.dl-outs figure { margin: 0; animation: dl-slam 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.dl-outs img { width: clamp(120px, 20vw, 200px); border: 4px solid #fff; border-radius: 14px; }
+.dl-outs figcaption { font: 400 18px var(--dl-display); margin-top: 6px; }
+.dl-spectate { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; }
 }

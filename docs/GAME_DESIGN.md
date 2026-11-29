@@ -37,12 +37,14 @@ There are two match modes. Both use the same engine, rules and timeline.
 
 | Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
 |---|---|---|---|---|---|
-| Direction D | Direction D | `HIT` | Defender −1 | **Same Attacker** | Player −1 life |
+| Direction D | Direction D | `HIT` | Defender −1 | **Roles swap** (Duel rule) | Player −1 life |
 | Direction D | Different direction | `SAFE` | none | Roles swap | Score +1 (a dodge) |
-| Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Same Attacker | Player −1 life |
+| Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Roles swap | Player −1 life |
 | `NEUTRAL` | anything | `FORFEIT` | none | Roles swap | Cannot happen (the AI always turns); if it does, nothing changes |
 
-- A successful attack keeps the initiative, so combos are possible. With uniformly random choices,
+- **Duel rule (2026-11-29, by the project owner, replacing keep-attack-on-hit):** roles swap after
+  every round, a hit included. Each side has 3 lives, so the first to 3 catches wins.
+  `RulesConfig.keepAttackOnHit` (`false`) brings the old rule back. With uniformly random choices,
   each attack hits with probability 1/4.
 - A `FORFEIT` never costs a life and has **no streak penalty**. In Versus, stalling by forfeiting is
   bounded only by the round cap (§5.3).
@@ -320,6 +322,25 @@ Calibration ends with unlimited practice beats showing the detected direction an
 (for example "+120 ms", "too early" for a false start, "no turn" for `NO_TURN`). No lives are involved.
 Practice uses `beatMs` 600. Offer a skip button.
 
+### 6.4 Battle royale (online, added 2026-11-29 by the project owner)
+
+Up to **6** players, each on their own computer and camera, join one room by code. The host's
+browser referees, as in Versus, and picks the finger's direction: uniform over the four
+directions, one draw from the referee's seeded RNG, fixed when the round is scheduled and revealed
+only with the result.
+
+- Everyone starts with **3 lives**. Every player still in dodges the same finger in each round.
+- **Caught** = turned the same way as the finger, froze (`NEUTRAL`, a false start included), lost
+  tracking (`VOID`), or sent no commit. Unlike Versus, a missing or untracked reading is **not** a
+  void here: it counts as caught (owner's decision).
+- Each caught player loses a life; at 0 they are out and watch. **If every player still in is
+  caught in the same round, nobody loses a life.**
+- Last one standing wins; the room goes back to its lobby, where the host can start a rematch.
+- A round starts once every player still in holds neutral, or after 8 s. The beat starts at
+  600 ms and drops by 25 ms every 2 rounds, down to 450 ms. No out-of-sync rounds online.
+- A player who leaves or drops is out. If the host leaves, the room closes.
+- Numbers: `DEFAULT_BATTLE` (`engine/battle.ts`). Rules: `resolveBattleRound`.
+
 ## 7. Open Decisions
 
 Defaults below are assumptions. Change them here first, then in the config objects.
@@ -330,7 +351,7 @@ Phase numbers refer to [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 1 | Is a 300 ms window playable? | 300. Playtest gate: if under 90% of deliberate turns lock after practice, tune grace and offsets first, then consider 400 | Phase 3 exit |
 | 2 | Early grace and false-start zone | −100; `[−beatMs, −100)` | Phase 3 playtest |
 | 3 | Camera latency offset when capture time is unavailable | Constant 60 ms. A per-device calibration would mix in human anticipation | Phase 3 |
-| 4 | Is keep-attack-on-hit too swingy (Versus)? | Keep (chosen by the project owner) | Revisit after online playtests |
+| 4 | Is keep-attack-on-hit too swingy (Versus)? | **Decided:** no. Roles swap every round (Duel rule, 2026-11-29) | Decided |
 | 5 | Defender auto-hit on `NEUTRAL` with imperfect tracking | Keep; void rules and reason text reduce unfairness | Phase 3 playtest |
 | 6 | Void caps and round cap | **Decided:** keep 3 consecutive and 8 total / 40 | Decided in Phase 5 |
 | 7 | Client trust | A modified client can fake its own input but cannot see the opponent's early. Accepted for casual play | Revisit only if ranked play is added |

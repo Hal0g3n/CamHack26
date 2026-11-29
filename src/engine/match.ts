@@ -140,7 +140,8 @@ export function resolveRound(
   const next: MatchState = {
     ...state,
     roundId: state.roundId + 1,
-    attackerSeat: !endless && kind !== 'HIT' ? defender : attacker,
+    // Duel: roles swap every round, a hit included, unless `keepAttackOnHit` is set.
+    attackerSeat: !endless && (kind !== 'HIT' || !rules.keepAttackOnHit) ? defender : attacker,
     lives,
     voidConsecutive: [0, 0],
     resolvedRounds: state.resolvedRounds + 1,

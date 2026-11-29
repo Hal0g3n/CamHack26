@@ -1,7 +1,11 @@
 // NTP-style estimate of the referee's clock (docs/MULTIPLAYER.md §4).
 import type { Clock, Scheduler } from '../match/clock';
 import { DEFAULT_NET } from '../protocol/config';
-import type { RoomSocket } from './socket';
+/** The part of a socket that clock sync uses. Duel and battle sockets both have it. */
+export interface PingSocket {
+  send(msg: { t: 'ping'; id: number; c0: number } | { t: 'rtt_report'; rttMs: number }): void;
+  onMessage(cb: (msg: { t: string; id?: number; s?: number }) => void): () => void;
+}
 
 interface Sample {
   atMs: number;
@@ -11,7 +15,7 @@ interface Sample {
 
 export type ClockSync = ReturnType<typeof createClockSync>;
 
-export function createClockSync(socket: RoomSocket, clock: Clock, scheduler: Scheduler) {
+export function createClockSync(socket: PingSocket, clock: Clock, scheduler: Scheduler) {
   let samples: Sample[] = [];
   let best: Sample | null = null;
   let nextId = 0;
@@ -43,7 +47,7 @@ export function createClockSync(socket: RoomSocket, clock: Clock, scheduler: Sch
   };
 
   const off = socket.onMessage((msg) => {
-    if (msg.t !== 'pong') return;
+    if (msg.t !== 'pong' || msg.id === undefined || msg.s === undefined) return;
     const sent = pending.get(msg.id);
     if (!sent) return;
     pending.delete(msg.id);

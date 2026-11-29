@@ -29,6 +29,11 @@ export interface TimingConfig {
 /** Lives, caps, void limits and the Endless ramp. docs/GAME_DESIGN.md §2. */
 export interface RulesConfig {
   readonly startingLives: number;
+  /**
+   * Versus: whether a hit keeps the attacker attacking. `false` is the Duel rule (2026-11-29, by
+   * the project owner): roles swap every round, so the first to 3 catches wins.
+   */
+  readonly keepAttackOnHit: boolean;
   readonly roundCap: number;
   readonly voidConsecutiveLimit: number;
   readonly voidTotalLimit: number;
@@ -63,6 +68,7 @@ export const DEFAULT_TIMING = {
 
 export const DEFAULT_RULES = {
   startingLives: 3,
+  keepAttackOnHit: false,
   roundCap: 40,
   voidConsecutiveLimit: 3,
   voidTotalLimit: 8,

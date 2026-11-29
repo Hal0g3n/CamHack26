@@ -200,14 +200,18 @@ export function createRoundController(deps: RoundControllerDeps) {
       return;
     }
     after(DEFAULT_TIMING.resolveRevealMs, () => {
+      // Duel rule: roles swap after every Versus round, a hit included.
+      const swap = () => {
+        if (state.mode === 'VERSUS' && !state.over && roleOf(state, host.mySeat) !== myRole) {
+          store.setState({ phase: 'ROLE_SWAP', role: roleOf(state, host.mySeat) });
+          after(DEFAULT_TIMING.roleSwapMs, finish);
+        } else finish();
+      };
       if (outcome.kind === 'HIT') {
         store.setState({ phase: 'HIT_FEEDBACK' });
-        after(DEFAULT_TIMING.hitFeedbackMs, finish);
-      } else if (state.mode === 'VERSUS') {
-        store.setState({ phase: 'ROLE_SWAP', role: roleOf(state, host.mySeat) });
-        after(DEFAULT_TIMING.roleSwapMs, finish);
+        after(DEFAULT_TIMING.hitFeedbackMs, swap);
       } else {
-        finish();
+        swap();
       }
     });
   };

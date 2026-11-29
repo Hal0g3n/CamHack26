@@ -21,6 +21,8 @@ export interface RoomState {
 }
 
 interface OnlineStore extends RoomState {
+  /** Which online game the setup screen is for. */
+  mode: 'duel' | 'battle';
   /** Setup choices, kept between rooms. */
   name: string;
   avatar: 'photo' | 'stock' | null; // null: not chosen; a captured photo is then the default
@@ -44,6 +46,7 @@ const noRoom = (): Omit<RoomState, 'rivalFace'> => ({
 export const useOnlineStore = create<OnlineStore>()((set, get) => ({
   ...noRoom(),
   rivalFace: null,
+  mode: 'duel',
   name: '',
   avatar: null,
   notice: null,

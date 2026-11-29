@@ -20,7 +20,9 @@ export type Screen =
   | 'online'
   | 'lobby'
   | 'versus'
-  | 'versusResults';
+  | 'versusResults'
+  | 'battleLobby' // battle royale room, before and between battles
+  | 'battle';
 
 interface SessionStore {
   screen: Screen;

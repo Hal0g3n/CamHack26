@@ -167,16 +167,19 @@ function randomCode(): string {
 export async function hostRoom({
   onGuest,
   wrapLink = (link) => link,
+  prefix = DEFAULT_NET.peerIdPrefix,
 }: {
   onGuest: (link: Link) => void;
   wrapLink?: WrapLink;
+  /** Battle royale rooms use their own prefix, so Duel and battle codes never meet. */
+  prefix?: string;
 }): Promise<{ code: string; close(): void }> {
   let peer: Peer | null = null;
   let code = '';
   for (let attempt = 0; attempt < DEFAULT_NET.roomCodeTries && !peer; attempt++) {
     code = randomCode();
     try {
-      peer = await openPeer(DEFAULT_NET.peerIdPrefix + code);
+      peer = await openPeer(prefix + code);
     } catch (error) {
       if (error instanceof ConnectError) throw error;
       // The code is taken: try another.
@@ -215,6 +218,14 @@ export async function connectRoom(
   code: string,
   { wrapLink = (link) => link }: { wrapLink?: WrapLink } = {},
 ): Promise<RoomSocket> {
+  return createRoomSocket(await connectLink(code, { wrapLink }));
+}
+
+/** Joins the room with this code and returns the raw link (battle royale has its own messages). */
+export async function connectLink(
+  code: string,
+  { wrapLink = (link) => link, prefix = DEFAULT_NET.peerIdPrefix }: { wrapLink?: WrapLink; prefix?: string } = {},
+): Promise<Link> {
   const peer = await openPeer();
   const connection = await new Promise<DataConnection>((resolve, reject) => {
     const fail = (problem: ConnectProblem) => {
@@ -225,7 +236,7 @@ export async function connectRoom(
     // The room answered the broker, but no route between the two browsers opened in time.
     const timer = setTimeout(() => fail('NO_ROUTE'), DEFAULT_NET.joinTimeoutMs);
     peer.once('error', (error) => fail(problemFor(error)));
-    const opening = peer.connect(DEFAULT_NET.peerIdPrefix + code, { reliable: true });
+    const opening = peer.connect(prefix + code, { reliable: true });
     opening.once('open', () => {
       clearTimeout(timer);
       resolve(opening);
@@ -233,5 +244,5 @@ export async function connectRoom(
   });
   peer.removeAllListeners('error');
   peer.on('error', (error) => console.warn('Connection error', error.type));
-  return createRoomSocket(wrapLink(remoteLink(connection, () => peer.destroy())));
+  return wrapLink(remoteLink(connection, () => peer.destroy()));
 }

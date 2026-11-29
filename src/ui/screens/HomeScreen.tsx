@@ -25,6 +25,13 @@ const TROPHY = (
     </g>
   </svg>
 );
+const VS = (
+  <svg className="icon" viewBox="0 0 110 70" aria-hidden="true">
+    <text x="55" y="52" textAnchor="middle" fontFamily="Bungee, Impact, sans-serif" fontSize="46" fill="#ffd23f" stroke="#1d1a39" strokeWidth="4" paintOrder="stroke">
+      VS
+    </text>
+  </svg>
+);
 const CROWN = (
   <svg className="icon" viewBox="0 0 120 90" aria-hidden="true">
     <path d="M10 74 18 22l26 26L60 10l16 38 26-26 8 52z" fill="#ffd23f" stroke="#1d1a39" strokeWidth="6" strokeLinejoin="round" />
@@ -35,6 +42,7 @@ const CROWN = (
 export function HomeScreen({
   onPlay,
   onOnline,
+  onBattle,
   onBack,
   onOptions,
   onPlayers,
@@ -44,8 +52,10 @@ export function HomeScreen({
 }: {
   /** `undefined` while input is loading. */
   onPlay: (() => void) | undefined;
-  /** Online Versus. */
+  /** Online 1v1 Duel. */
   onOnline?: () => void;
+  /** Online battle royale. */
+  onBattle?: () => void;
   onBack: () => void;
   onOptions: () => void;
   onPlayers: () => void;
@@ -84,10 +94,15 @@ export function HomeScreen({
           <span className="tname">Don&apos;t Look!</span>
           <span className="tsub">{onPlay ? 'Play solo' : 'Loading…'}</span>
         </button>
-        <button type="button" className="dl-tile online" data-nav disabled={!onOnline} onClick={onOnline}>
+        <button type="button" className="dl-tile battle" data-nav disabled={!onBattle} onClick={onBattle}>
           {CROWN}
-          <span className="tname">Online versus</span>
-          <span className="tsub">1v1 by room code · point or dodge</span>
+          <span className="tname">Battle royale</span>
+          <span className="tsub">Online · last one standing</span>
+        </button>
+        <button type="button" className="dl-tile duel" data-nav disabled={!onOnline} onClick={onOnline}>
+          {VS}
+          <span className="tname">1v1 Duel</span>
+          <span className="tsub">Online · point or dodge</span>
         </button>
         <button type="button" className="dl-tile opt" data-nav onClick={onOptions}>
           {SLIDERS}
