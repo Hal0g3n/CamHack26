@@ -3,7 +3,8 @@ import type { RoundReading } from '../../engine';
 import type { ShameDetails } from '../../stores/profileStore';
 import { useBattleStore, type BattleCatch, type BattleFinale as Finale } from '../../stores/battleStore';
 import { rivalName } from '../describe';
-import { makeGoofy } from '../dl/goofy';
+import { makePosterFace } from '../dl/goofy';
+import { chargeFor, quipFor } from '../dl/posterLines';
 import { WantedPoster } from '../kit/WantedPoster';
 
 interface Award {
@@ -15,7 +16,7 @@ interface Award {
 
 const froze = (r: RoundReading | null) => r?.kind !== 'DIRECTION';
 
-const posterDetails = (c: BattleCatch): Partial<ShameDetails> => ({
+const catchFacts = (c: BattleCatch): Partial<ShameDetails> => ({
   looked:
     c.reading?.kind === 'DIRECTION'
       ? c.reading.direction
@@ -27,6 +28,12 @@ const posterDetails = (c: BattleCatch): Partial<ShameDetails> => ({
   reactionMs: c.reading?.kind === 'DIRECTION' ? Math.round(c.reading.onsetMs) : null,
   tag: c.livesAfter === 0 && !c.saved ? 'KNOCKED OUT' : null,
 });
+
+/** The poster details with the mean lines, picked by round so they stay put across renders. */
+const posterDetails = (c: BattleCatch): Partial<ShameDetails> => {
+  const facts = catchFacts(c);
+  return { ...facts, charge: chargeFor(facts, c.roundId), quip: quipFor(facts, 0, c.roundId) };
+};
 
 /** The joke awards: most caught, most freezes, first caught and the winner. */
 function awardsFor(finale: Finale): Award[] {
@@ -70,7 +77,7 @@ export function BattleFinale({ finale, onClose, onRematch }: { finale: Finale; o
     for (const c of posters) {
       const thumb = thumbs[c.seat];
       if (!thumb) continue;
-      void makeGoofy(thumb, { faceOnly: true }).then((img) => {
+      void makePosterFace(thumb, { allowRare: false }).then(({ img }) => {
         if (live && img) setFaces((f) => ({ ...f, [c.seat]: img }));
       });
     }

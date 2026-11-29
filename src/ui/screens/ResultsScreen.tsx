@@ -5,7 +5,7 @@ import { isDefaultSolo } from '../../engine';
 import { useMatchStore } from '../../stores/matchStore';
 import { currentProfile, useProfileStore, type ShameDetails } from '../../stores/profileStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { makeGoofy } from '../dl/goofy';
+import { makeGoofy, makePosterFace } from '../dl/goofy';
 import { downloadImage, posterImage } from '../dl/posterImage';
 import { useConsoleNav } from '../dl/useConsoleNav';
 import { WantedPoster } from '../kit/WantedPoster';
@@ -60,9 +60,9 @@ export function ResultsScreen({
 
   useEffect(() => playSound(newBest ? winSound : loseSound), [newBest]);
 
-  // Remix redoes the goofy effects on the same caught frame, and updates the poster.
+  // Remix redoes the face (gags, maybe a makeover) on the same caught frame, and updates the poster.
   const remix = async () => {
-    const img = await makeGoofy(lastBase ?? me?.photo ?? '', { faceOnly: true });
+    const { img } = await makePosterFace(lastBase ?? me?.photo ?? '', { allowRare: false });
     if (!img) return;
     setRemixed(img);
     if (lastShotId) useProfileStore.getState().replaceShameImage(lastShotId, img);

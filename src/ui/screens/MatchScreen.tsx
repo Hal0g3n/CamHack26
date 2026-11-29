@@ -26,7 +26,8 @@ import { useFocusOnMount } from '../useFocusOnMount';
 import { EdgePulse } from '../hud/HudEffects';
 import { SelfView } from '../hud/SelfView';
 import { Hearts } from '../kit/Hearts';
-import { makeGoofy } from '../dl/goofy';
+import { makePosterFace } from '../dl/goofy';
+import { chargeFor, quipFor } from '../dl/posterLines';
 import { alignCaughtFrame } from '../../face/caughtFace';
 import { WantedPoster } from '../kit/WantedPoster';
 import { Hand, type HandPose } from '../dl/Hand';
@@ -315,6 +316,8 @@ function useCatchFlash(
   useEffect(() => {
     let live = true;
     let killcam: Killcam | null = null;
+    /** Catches this run, for the "Third catch this game" jab. */
+    let catches = 0;
     useProfileStore.getState().setLastGoofy(null); // a new run
     const video = document.createElement('video');
     video.muted = true;
@@ -389,16 +392,21 @@ function useCatchFlash(
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
       const words = resultWords(you, ai, r.outcome, s.unique !== null);
-      const details = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
+      const facts = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
+      const catchNo = ++catches;
       const { base } = caughtBase(t0, you);
       holdNextRound(true);
       const release = () => setTimeout(() => live && holdNextRound(false), POSTER_HOLD_MS);
-      const goofy = makeGoofy(base, { faceOnly: true }).then((img) => {
+      // The face and the mean lines are picked once, here, and kept with the poster.
+      const goofy = makePosterFace(base).then(({ img, rare }) => {
+        const n = Math.floor(Math.random() * 1000);
+        const withRare = { ...facts, rare };
+        const details: ShameDetails = { ...withRare, charge: chargeFor(withRare, n), quip: quipFor(withRare, catchNo, n) };
         if (img) {
           const id = useProfileStore.getState().addShame(img, details);
           useProfileStore.getState().setLastGoofy(img, id, base);
         }
-        return img;
+        return { img, details };
       });
       const onset = you?.kind === 'DIRECTION' ? Math.max(0, you.onsetMs) : null;
       const replayTo = t0 + (onset !== null ? onset + REPLAY_AFTER_ONSET_MS : REPLAY_FREEZE_MS);
@@ -418,7 +426,7 @@ function useCatchFlash(
         const replayed = frames.length >= 6;
         if (replayed) {
           killcam?.pause(true);
-          setFlash({ caption: words.hint, replay: true, img: null, details });
+          setFlash({ caption: words.hint, replay: true, img: null, details: facts });
           await new Promise((res) => requestAnimationFrame(res));
           const canvas = canvasRef.current;
           if (canvas && live) {
@@ -434,7 +442,7 @@ function useCatchFlash(
           }
           killcam?.pause(false);
         }
-        const img = await goofy;
+        const { img, details } = await goofy;
         if (live) setFlash((f) => (f || !replayed ? { caption: words.hint, replay: false, img, details } : f));
         release();
       })();

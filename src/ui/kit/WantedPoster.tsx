@@ -40,8 +40,8 @@ export function useShameImage(id: string | null): string | null {
 }
 
 /**
- * A "WANTED for being in sync" poster: the goofy face of a catch, the stamp, the name and what
- * happened. Sizes scale with `size` (the whole poster is in em).
+ * A WANTED poster: the mean charge under the title, the goofy face of a catch, the stamp, the
+ * name, what happened and a jab from the numbers. Rare posters are gold with a badge. Sizes scale with `size` (the whole poster is in em).
  */
 export function WantedPoster({
   img,
@@ -66,13 +66,18 @@ export function WantedPoster({
   const caught = details.looked && details.looked !== 'FROZE' && details.looked !== 'EARLY';
   return (
     <figure
-      className={`dl-wanted ${size}`}
+      className={`dl-wanted ${size}${details.rare ? ' rare' : ''}`}
       style={{ '--tilt': `${tilt}deg`, '--i': index } as CSSProperties}
       aria-label={`Wanted poster: ${name}, ${stampText(details).toLowerCase()}`}
     >
       {pinned ? <span className="pin" aria-hidden="true" /> : <span className="tape" aria-hidden="true" />}
       <div className="head">WANTED</div>
-      <div className="for">for being in sync</div>
+      <div className="for">{details.charge ?? 'for being in sync'}</div>
+      {details.rare && (
+        <span className="rarebadge" aria-label="Rare poster">
+          ★ RARE
+        </span>
+      )}
       <div className="face">
         {img ? <img src={img} alt="" /> : <span className="ph" aria-hidden="true" />}
         <span className="stamp">{stampText(details)}</span>
@@ -85,6 +90,7 @@ export function WantedPoster({
             {details.pointed && <span className="finger">Finger {word(details.pointed)}</span>}
           </span>
         )}
+        {details.quip && <span className="quip">{details.quip}</span>}
         <span className="foot">{posterFooter(details)}</span>
       </figcaption>
       {children}

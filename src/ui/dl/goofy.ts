@@ -1,6 +1,7 @@
 // Turns a player's face photo into a goofy "caught off guard" picture.
 // Photos are in the canonical face layout (face/align.ts).
 import { EYE_LEFT_X, EYE_RIGHT_X, EYE_Y, MOUTH_Y } from '../../face/align';
+import { makeover, propellerPhoto } from './makeovers';
 
 const CAPTIONS = ['WAIT WHAT', 'HUH?!', 'NOOOO', "I WASN'T READY", 'BRO.', 'MY NECK!', 'RIGGED!', 'OH NO', 'WHY?!'];
 const INK = '#1d1a39';
@@ -210,7 +211,10 @@ function addGags(x: CanvasRenderingContext2D, S: number, eyes: Pt[], mouth: Pt, 
  * Returns a JPEG data URL. Falls back to a plain card if the photo is missing. `faceOnly`
  * returns just the warped face (a square), for the wanted posters.
  */
-export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?: boolean } = {}): Promise<string> {
+export async function makeGoofy(
+  photo: string,
+  { faceOnly = false, keepColours = false }: { faceOnly?: boolean; keepColours?: boolean } = {},
+): Promise<string> {
   const S = 400;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -225,7 +229,7 @@ export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?
   if (photo) {
     try {
       const img = await loadImage(photo);
-      x.filter = pick(['saturate(1.6) contrast(1.15)', 'hue-rotate(28deg) saturate(1.9)', 'contrast(1.35) brightness(1.06)', 'saturate(2.2)']);
+      x.filter = keepColours ? 'none' : pick(['saturate(1.6) contrast(1.15)', 'hue-rotate(28deg) saturate(1.9)', 'contrast(1.35) brightness(1.06)', 'saturate(2.2)']);
       x.drawImage(img, 0, 0, S, S);
       x.filter = 'none';
     } catch {
@@ -330,4 +334,28 @@ export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?
   o.fillText('CAUGHT!', 0, 0);
   o.restore();
   return O.toDataURL('image/jpeg', 0.86);
+}
+
+/** How often a catch makes a rare poster (half of them the propeller cap, half no edits). */
+const RARE_CHANCE = 1 / 15;
+/** How often a normal poster gets a whole-face makeover under its sticker gags. */
+const MAKEOVER_CHANCE = 0.5;
+
+/**
+ * The face for a WANTED poster: usually sticker gags, half the time on top of a whole-face
+ * makeover; now and then a rare one (`allowRare`), the plain photo with a propeller cap or with no
+ * edits at all.
+ */
+export async function makePosterFace(
+  base: string,
+  { allowRare = true }: { allowRare?: boolean } = {},
+): Promise<{ img: string; rare: 'cap' | 'plain' | null }> {
+  if (base && allowRare && Math.random() < RARE_CHANCE) {
+    if (Math.random() < 0.5) return { img: await propellerPhoto(base), rare: 'cap' };
+    return { img: base, rare: 'plain' };
+  }
+  if (base && Math.random() < MAKEOVER_CHANCE) {
+    return { img: await makeGoofy(await makeover(base), { faceOnly: true, keepColours: true }), rare: null };
+  }
+  return { img: await makeGoofy(base, { faceOnly: true }), rare: null };
 }

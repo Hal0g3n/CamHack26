@@ -29,12 +29,21 @@ export interface ShameShot {
   reactionMs: number | null;
   /** The unique round it happened in (LAG, LIAR…), if any. */
   tag: string | null;
+  /** The mean line under WANTED (older posters have none: "for being in sync"). */
+  charge?: string | null;
+  /** A jab from the numbers, on the dark strip. */
+  quip?: string | null;
+  /** A rare poster: just the photo with a propeller cap, or no edits at all. */
+  rare?: 'cap' | 'plain' | null;
   pinned?: boolean;
   /** Version 1 kept the picture here; it moves to IndexedDB on start-up. */
   img?: string;
 }
 
-export type ShameDetails = Pick<ShameShot, 'looked' | 'pointed' | 'round' | 'reactionMs' | 'tag'>;
+export type ShameDetails = Pick<
+  ShameShot,
+  'looked' | 'pointed' | 'round' | 'reactionMs' | 'tag' | 'charge' | 'quip' | 'rare'
+>;
 
 /** Each player keeps their newest posters plus the ones they pin. */
 export const SHAME_PER_PLAYER = 8;
@@ -137,6 +146,9 @@ export const useProfileStore = create<ProfileStore>()(
           round: details.round ?? null,
           reactionMs: details.reactionMs ?? null,
           tag: details.tag ?? null,
+          charge: details.charge ?? null,
+          quip: details.quip ?? null,
+          rare: details.rare ?? null,
         };
         const { keep, drop } = trim([...shame, shot], currentId);
         void deleteShameImages(drop);

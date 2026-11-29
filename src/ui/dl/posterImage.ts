@@ -28,8 +28,8 @@ export async function posterImage(face: string | null, name: string, d: Partial<
   if (!x) return '';
   // Old paper with darker edges.
   const g = x.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 520);
-  g.addColorStop(0, '#f8e7bf');
-  g.addColorStop(1, '#d9b77c');
+  g.addColorStop(0, d.rare ? '#fff3c4' : '#f8e7bf');
+  g.addColorStop(1, d.rare ? '#e8c35a' : '#d9b77c');
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
   x.strokeStyle = INK;
@@ -42,8 +42,22 @@ export async function posterImage(face: string | null, name: string, d: Partial<
   x.textAlign = 'center';
   x.font = '400 92px Bungee, Impact, sans-serif';
   x.fillText('WANTED', W / 2, 128);
-  x.font = '800 26px Nunito, system-ui, sans-serif';
-  x.fillText('FOR BEING IN SYNC', W / 2, 168);
+  x.font = 'italic 800 24px Nunito, system-ui, sans-serif';
+  x.fillText(d.charge ?? 'for being in sync', W / 2, 168, W - 90);
+  if (d.rare) {
+    x.save();
+    x.translate(W - 70, 56);
+    x.rotate(0.25);
+    x.font = '400 26px Bungee, Impact, sans-serif';
+    x.fillStyle = '#ffd23f';
+    x.fillRect(-70, -26, 140, 40);
+    x.lineWidth = 4;
+    x.strokeStyle = INK;
+    x.strokeRect(-70, -26, 140, 40);
+    x.fillStyle = INK;
+    x.fillText('★ RARE', 0, 4);
+    x.restore();
+  }
 
   const fx = 90;
   const fy = 194;
@@ -84,7 +98,7 @@ export async function posterImage(face: string | null, name: string, d: Partial<
   const what = [looked, d.pointed ? `finger ${d.pointed}` : ''].filter(Boolean).join(' · ');
   if (what) x.fillText(what, W / 2, fy + fs + 112, W - 80);
   x.font = '700 22px Nunito, system-ui, sans-serif';
-  x.fillText(`${posterFooter(d)}  ·  Don't Look!`, W / 2, H - 46, W - 80);
+  x.fillText(`${d.quip ?? posterFooter(d)}  ·  Don't Look!`, W / 2, H - 46, W - 80);
   const url = c.toDataURL('image/jpeg', 0.9);
   c.width = 0;
   return url;
