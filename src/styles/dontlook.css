@@ -573,17 +573,21 @@ button.dl-track { cursor: pointer; }
 .dl-duel .arrow { align-self: stretch; min-height: 5.5rem; display: flex; align-items: center; justify-content: center; text-align: center; }
 .dl-duel .arrow > span { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-inline: auto; }
 .dl-duel .arrow > span[hidden] { display: none; }
-.dl-duel .mid { grid-area: mid; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
-.dl-duel .mid .status { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: clamp(9rem, 22dvh, 12rem); }
-.dl-duel .dl-arena { width: 100%; min-height: 0; aspect-ratio: 5 / 4; }
+.dl-duel .mid { grid-area: mid; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.6vw, 18px); min-width: 0; min-height: clamp(14rem, 40dvh, 26rem); font-size: clamp(15px, 1.35vw, 19px); }
+.dl-duel .mid .status { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
+.dl-duel .mid .status .font-display.text-3xl { font-size: clamp(1.9rem, 3vw, 2.8rem); }
+.dl-duel .mid .status .font-display.text-2xl { font-size: clamp(1.6rem, 2.6vw, 2.3rem); }
+.dl-duel .mid .hand { display: grid; place-items: center; width: 100%; }
+.dl-duel .mid .hand:empty { display: none; }
+.dl-duel .mid .hand .dl-hand { width: clamp(130px, 16vw, 230px); }
 @media (max-width: 700px) {
   .dl-duel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'you them' 'mid mid'; }
-  .dl-duel .dl-arena { aspect-ratio: 16 / 9; }
+  .dl-duel .mid { min-height: 10rem; }
   .dl-duel .arrow { min-height: 4.5rem; }
 }
 @media (max-height: 500px) {
-  .dl-duel .mid .status { min-height: 7rem; }
-  .dl-duel .dl-arena { display: none; }
+  .dl-duel .mid { min-height: 0; }
+  .dl-duel .mid .hand { display: none; }
 }
 
 /* Win confetti (Confetti.tsx): falls once over the window, behind nothing interactive. */
