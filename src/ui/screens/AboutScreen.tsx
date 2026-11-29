@@ -8,6 +8,7 @@ const CREDITS = [
   ['Bungee and Nunito fonts', 'SIL Open Font License 1.1'],
   ['MediaPipe Tasks Vision and the Face Landmarker model, by Google', 'Apache-2.0'],
   ['React, Zustand, PeerJS and Zod', 'MIT'],
+  ['Menu music: "Elevator Meme Music | Funny Comedy Background Music"', 'third-party track'],
 ] as const;
 
 const SECTION = 'flex w-full flex-col gap-2 text-left';
@@ -49,7 +50,7 @@ export function AboutScreen() {
           ))}
         </ul>
         <p>
-          All art and sound in the game are original. The game&rsquo;s own code is MIT licensed.
+          All art and sound effects in the game are original. The game&rsquo;s own code is MIT licensed.
         </p>
         <a
           className="min-h-12 font-extrabold underline"

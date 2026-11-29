@@ -74,6 +74,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   countdown, longer reveal, hit and swap), READY/SET/LOOK! steps and role cues on the Versus screen,
   protocol `versus-4`. Not typechecked, linted or built (no packages in that session), not run.
 
+- 2026-11-29: menu **background music** (`public/audio/music.mp3`, `audio/music.ts`), supplied by the
+  owner. It loops on menus and fades out during play. Its licence is not confirmed. Not checked by ear.
+
 ## Stack
 
 - React 19, TypeScript (strict), Vite, Tailwind CSS v4 (`@tailwindcss/vite`)

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { unlockAudioOnGesture } from '../audio/audioContext';
 import { bindGameSounds } from '../audio/gameSounds';
+import { bindMusic } from '../audio/music';
 import { circularPhotoUrl } from '../face/compose';
 import { faceFromDataUrl } from '../face/fromDataUrl';
 import { upgradeSquarePhotos } from '../face/upgradeSquarePhotos';
@@ -386,6 +387,7 @@ function Chrome() {
 export function App() {
   useEffect(() => unlockAudioOnGesture(), []);
   useEffect(() => bindGameSounds(), []);
+  useEffect(() => bindMusic(), []);
   const reducedMotion = useReducedMotion();
 
   if (import.meta.env.DEV) {

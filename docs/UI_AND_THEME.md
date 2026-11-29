@@ -146,7 +146,9 @@ No hand moves with a player's live pose during a round. In Versus it points only
 
 ## 6. Audio
 
-All sounds are synthesised with the Web Audio API, so there are no audio files.
+All sound effects are synthesised with the Web Audio API. The one audio file is the menu music
+(`public/audio/music.mp3`, a third-party track, `src/audio/music.ts`): it loops on menus and lobbies, through
+the master gain so mute and volume apply, and fades out on the play screens (match, practice, versus, battle).
 
 | Event | Sound |
 |---|---|
