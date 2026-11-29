@@ -600,10 +600,18 @@ button.dl-track { cursor: pointer; }
   85% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
 }
+/* Win burst (WinBurst.tsx): stars fly from the window's centre out to near its edges. */
+.dl-winburst { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.dl-winburst svg { position: absolute; left: 50%; top: 50%; margin: -12px 0 0 -12px; opacity: 0; animation: dl-winburst 1.3s cubic-bezier(0.15, 0.8, 0.3, 1) both; }
+@keyframes dl-winburst {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0deg) scale(0.3); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(var(--spin)) scale(1.1); }
+}
 /* The winner's banner on the Wall of Shame bounces in. */
 .dl-finale .champ.won { animation: dl-champ 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 @keyframes dl-champ { 0% { transform: scale(0.6) rotate(-4deg); } 60% { transform: scale(1.06) rotate(1deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .dl-confetti { display: none; }
+  .dl-confetti, .dl-winburst { display: none; }
   .dl-finale .champ.won { animation: none; }
 }

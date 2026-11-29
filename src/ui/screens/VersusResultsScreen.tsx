@@ -2,12 +2,12 @@ import { useEffect } from 'react';
 import { playSound } from '../../audio/play';
 import { loseSound } from '../../audio/sfx';
 import { playWinFanfare } from '../../audio/winFanfare';
-import { StarBurst } from '../hud/StarBurst';
 import { useMatchStore } from '../../stores/matchStore';
 import { useOnlineStore, type ClosedReason } from '../../stores/onlineStore';
 import { matchOverText, winnerText } from '../describe';
 import { Button } from '../kit/Button';
 import { Confetti } from '../kit/Confetti';
+import { WinBurst } from '../kit/WinBurst';
 import { Hearts } from '../kit/Hearts';
 import { Page } from '../kit/Page';
 import { Panel } from '../kit/Panel';
@@ -43,8 +43,8 @@ export function VersusResultsScreen({
       {won && (
         <>
           <Confetti />
-          <Panel className="relative isolate w-full text-center">
-            <StarBurst />
+          <WinBurst />
+          <Panel className="w-full text-center">
             <p className="font-display text-4xl">YOU WIN!</p>
             <p>Nice dodging. {rival} never stood a chance.</p>
           </Panel>

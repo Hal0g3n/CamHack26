@@ -8,6 +8,7 @@ import { makePosterFace } from '../dl/goofy';
 import { chargeFor, quipFor } from '../dl/posterLines';
 import { Confetti } from '../kit/Confetti';
 import { WantedPoster } from '../kit/WantedPoster';
+import { WinBurst } from '../kit/WinBurst';
 
 interface Award {
   title: string;
@@ -95,7 +96,12 @@ export function BattleFinale({ finale, onClose, onRematch }: { finale: Finale; o
 
   return (
     <div className="dl-finale" role="dialog" aria-modal="true" aria-labelledby="finale-title">
-      {iWon && <Confetti />}
+      {iWon && (
+        <>
+          <Confetti />
+          <WinBurst />
+        </>
+      )}
       <div className="inner">
         <p className="kicker">
           Battle over · {players} player{players === 1 ? '' : 's'} · {finale.rounds} round{finale.rounds === 1 ? '' : 's'}
