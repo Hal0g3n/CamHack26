@@ -5,6 +5,7 @@ import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
+import { RuleCards, type Rule } from './RuleCards';
 
 /** A typed or pasted room code, reduced to the characters codes use. */
 export const cleanCode = (text: string) =>
@@ -16,32 +17,30 @@ export const cleanCode = (text: string) =>
 const PRIVACY =
   'Your face photo goes to the other players (they could screenshot it) and is dropped when the room closes. Live video never leaves your computer. Share codes only with people you know.';
 
-/** One rule card: a short heading and one line. */
-type Rule = readonly [title: string, text: string];
 
 const MODE_TEXT: Record<'duel' | 'battle', { title: string; host: string; rules: readonly Rule[] }> = {
   duel: {
     title: '1v1 Duel',
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your opponent`,
     rules: [
-      ['Two players', 'Each on their own computer, with their own camera.'],
-      ['Take turns', 'One of you points, the other dodges. Roles swap every round.'],
-      ['Pointing', 'On the last CHAM, turn your head where you think they will look.'],
-      ['Dodging', 'On the last CHAM, look any other way.'],
-      ['Catch!', 'Same way as the pointer, or a freeze, and they score a catch.'],
-      ['First to 3', 'The first player to make 3 catches wins.'],
+      ['Two players', 'Each on their own computer, with their own camera.', 'vs'],
+      ['Take turns', 'One of you points, the other dodges. Roles swap every round.', 'swap'],
+      ['Pointing', 'On the last CHAM, turn your head where you think they will look.', 'hand'],
+      ['Dodging', 'On the last CHAM, look any other way.', 'dodge'],
+      ['Catch!', 'Same way as the pointer, or a freeze, and they score a catch.', 'boom'],
+      ['First to 3', 'The first player to make 3 catches wins.', 'trophy'],
     ],
   },
   battle: {
     title: 'Battle royale',
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
     rules: [
-      [`Up to ${DEFAULT_BATTLE.maxPlayers} players`, 'Each on their own computer, with their own camera.'],
-      ['Dodge the finger', 'On the last CHAM, look any way except where it points.'],
-      ['Caught = −1 life', 'Looking where it points, freezing or leaving the frame all count.'],
-      ['All caught, all safe', 'If everyone is caught in the same round, nobody loses a life.'],
-      [`Out after ${DEFAULT_BATTLE.startingLives}`, 'Lose every life and you are out, but you can keep watching.'],
-      ['Last one standing', 'They win. The host can start a rematch.'],
+      [`Up to ${DEFAULT_BATTLE.maxPlayers} players`, 'Each on their own computer, with their own camera.', 'crowd'],
+      ['Dodge the finger', 'On the last CHAM, look any way except where it points.', 'hand'],
+      ['Caught = −1 life', 'Looking where it points, freezing or leaving the frame all count.', 'heart'],
+      ['All caught, all safe', 'If everyone is caught in the same round, nobody loses a life.', 'shield'],
+      [`Out after ${DEFAULT_BATTLE.startingLives}`, 'Lose every life and you are out, but you can keep watching.', 'out'],
+      ['Last one standing', 'They win. The host can start a rematch.', 'crown'],
     ],
   },
 };
@@ -147,21 +146,7 @@ export function OnlineScreen({
             )}
           </p>
         )}
-        <section className="dl-howto" aria-labelledby="how-it-works">
-          <h3 id="how-it-works">How it works</h3>
-          <ol>
-            {text.rules.map(([title, line], i) => (
-              <li key={title}>
-                <span className="n" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <b>{title}</b>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="privacy">{PRIVACY}</p>
-        </section>
+        <RuleCards rules={text.rules} note={PRIVACY} />
       </section>
     </main>
   );
