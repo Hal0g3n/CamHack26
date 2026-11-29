@@ -62,6 +62,9 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
 - 2026-11-29: the countdown is "READY, SET, LOOK!" (two beats before `T0`), one window of −150 to
   +400 applies to every mode, and the Endless hand points on "LOOK!". Checked by typecheck, lint,
   build and a script; not yet checked in a browser, by ear or with a camera.
+- 2026-11-29: Endless runs in batches of 5 rounds: points and tempo step up each batch, and each
+  batch has one unique round worth double (GAME_DESIGN §6.1). Best scores saved under the old
+  scoring are kept. Checked by typecheck, lint, build and a script; not yet played in a browser.
 
 ## Stack
 
@@ -190,9 +193,10 @@ docs/phases/   task cards
 ## Rules at a glance (full text in `docs/GAME_DESIGN.md`)
 
 - **Endless (solo):** the AI always attacks with a pointing finger; you dodge. 3 lives; score =
-  points (+1 per dodge). Every 5 dodges the AI predicts better and the beat gets faster (to 450 ms),
-  with a "Faster!" banner. From the 3rd round, 42% of rounds are **unique rounds** (LAG, LIAR,
-  OFFBEAT, DESYNC; a dodge scores +2), which can be turned off in the Solo menu.
+  points. Rounds come in **batches of 5** (voids don't count). A dodge scores the batch number
+  (1, 2, 3…), and after each batch the beat gets faster (to 450 ms), with a "Faster!" banner. Each
+  batch has one **unique round** (LAG, LIAR, OFFBEAT, DESYNC), never its first, worth double; these
+  can be turned off in the Solo menu. Every 5 dodges the AI predicts better.
 - **Versus / 1v1 Duel (online):** same direction → Defender loses a life. **Roles swap after every
   round** (Duel rule, 2026-11-29), so the first to 3 catches wins. Different → safe. Attacker
   `NEUTRAL` → forfeit and swap, **no penalty**. Defender `NEUTRAL` → hit.

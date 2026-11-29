@@ -115,14 +115,15 @@ function resultWords(
   you: RoundReading | null,
   ai: Direction | null,
   outcome: RoundOutcome,
-  unique = false,
+  unique: boolean,
+  points: number,
 ) {
   if (outcome.kind === 'VOID') return { text: 'Lost you!', tone: '', hint: "Tracking dropped out, so that round doesn't count." };
   if (outcome.kind === 'FORFEIT') return { text: 'No attack', tone: '', hint: '' };
   const pointed = ai ? `I pointed ${lower(ai)}` : 'I pointed';
   if (outcome.kind === 'SAFE') {
     const went = you?.kind === 'DIRECTION' ? `, you went ${lower(you.direction)}.` : '.';
-    const text = unique ? 'Out of sync! Double! +2' : 'Out of sync! +1';
+    const text = unique ? `Out of sync! Double! +${points}` : `Out of sync! +${points}`;
     return { text, tone: 'safe', hint: pointed + went };
   }
   // Left / right only: the host judged an up or down turn as no turn.
@@ -192,7 +193,7 @@ export function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrat
   // The Liar shouts its decoy on SET.
   if (!result && beat === 'SET' && unique?.kind === 'LIAR') chant = `${unique.lie}!`;
   const words = result
-    ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null)
+    ? resultWords(result.readings[0] ?? null, ai, result.outcome, unique !== null, result.points)
     : null;
 
   let hint = '';
@@ -392,7 +393,7 @@ function useCatchFlash(
       if (!r || r === prev.lastResult || r.outcome.kind !== 'HIT') return;
       const you = r.readings[0] ?? null;
       const ai = aiDirection(r.readings[1]);
-      const words = resultWords(you, ai, r.outcome, s.unique !== null);
+      const words = resultWords(you, ai, r.outcome, s.unique !== null, r.points);
       const facts = shameDetails(you, ai, Math.max(1, s.roundId - 1), s.unique?.kind ?? null);
       const catchNo = ++catches;
       const { base } = caughtBase(t0, you);

@@ -277,7 +277,8 @@ export interface MatchState {
   voidTotal: SeatPair<number>;
   resolvedRounds: number;
   suddenDeath: boolean;            // Versus only
-  score: number;                   // Endless: the player's dodges; Versus: 0
+  score: number;                   // Endless: points (GAME_DESIGN §6.1); Versus: 0
+  dodges: number;                  // Endless: SAFE rounds, which drive the AI predictor; Versus: 0
   over: MatchOver | null;
 }
 
@@ -392,7 +393,7 @@ Examples: TEST_VECTORS §2 (RD).
 
 - Creates the match with `createMatch('ENDLESS', 1)`, a seeded `Rng`, and an empty dodge history.
 - On `markReady(roundId)` for the current round: compute `timing = timingForRound(DEFAULT_TIMING,
-  state)`, then **commit the AI first**: `aiChoose(history, state.score, rng)` gives the AI's
+  state)`, then **commit the AI first**: `aiChoose(history, state.dodges, rng)` gives the AI's
   `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
   `t0Ms = clock.now() + localScheduleLeadMs + 2·timing.beatMs` and `attackPreview` set to the AI's
   direction. The round controller keeps it and writes it to `matchStore.attackPreview` from
@@ -412,12 +413,12 @@ these.
 | File | Exports | Phase |
 |---|---|---|
 | `src/engine/types.ts` | all types in §7.1, `DIRECTIONS` | 1 |
-| `src/engine/config.ts` | `TimingConfig`, `RulesConfig`, `DEFAULT_TIMING`, `DEFAULT_RULES`, `timingForRound(base, state, rules?)`, `difficultyStep(dodges, rules?)`, `predictorWeight(dodges, rules?)` | 1 |
+| `src/engine/config.ts` | `TimingConfig`, `RulesConfig`, `DEFAULT_TIMING`, `DEFAULT_RULES`, `timingForRound(base, state, rules?)`, `difficultyStep(dodges, rules?)`, `predictorWeight(dodges, rules?)`, `batchNumber(resolvedRounds, rules?)`, `dodgePoints(resolvedRounds, unique, rules?)` | 1 |
 | `src/engine/rng.ts` | `Rng { next(): number; state(): number }`, `createRng(seed)`, `rngFromState(state)` | 1 |
 | `src/engine/judgeWindow.ts` | `judgeWindow(samples, window): RoundReading` | 1 |
 | `src/engine/match.ts` | `createMatch(mode, firstAttacker, rules?)`, `resolveRound(state, readings, rules?)`, `applyVoid(state, causes, rules?)`, `resumeAfterRecalibration(state)`, `endMatch(state, over)`, `roleOf(state, seat)` | 1 |
 | `src/engine/ai.ts` | `predictDodge(history)`, `aiChoose(history, dodges, rng, rules?)`, `appendDodge(history, outcome, playerReading)` | 1 |
-| `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `rollUniqueRound(state, kinds, aiDirection, rng, rules?, timing?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
+| `src/engine/unique.ts` | `UniqueKind`, `UNIQUE_KINDS`, `UniqueRound`, `uniqueSlot(seed, batch, rules?)`, `rollUniqueRound(state, kinds, aiDirection, rng, slot, rules?, timing?, allowed?)` ([GAME_DESIGN §6.1.1](GAME_DESIGN.md#611-unique-rounds)) | 2026-11-29 |
 | `src/engine/index.ts` | re-exports the above | 1 |
 | `src/match/clock.ts` | `Clock`, `Scheduler`, `performanceClock`, `timeoutScheduler` | 1 |
 | `src/match/phases.ts` | `Phase`, `phaseAt(now, t0Ms, timing)` | 1 |

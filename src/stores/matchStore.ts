@@ -47,6 +47,8 @@ export interface MatchView {
     readings: SeatPair<RoundReading | null>;
     outcome: RoundOutcome;
     myRole: Role;
+    /** Endless: what the round added to the score. */
+    points: number;
   } | null;
   pauseReason: 'USER' | 'RECALIBRATE' | null;
   over: MatchOver | null;

@@ -38,7 +38,7 @@ There are two match modes. Both use the same engine, rules and timeline.
 | Attacker | Defender | Outcome | Lives | Next Attacker (Versus) | Endless |
 |---|---|---|---|---|---|
 | Direction D | Direction D | `HIT` | Defender −1 | **Roles swap** (Duel rule) | Player −1 life |
-| Direction D | Different direction | `SAFE` | none | Roles swap | A dodge: score +1 (+2 in a unique round, §6.1.1) |
+| Direction D | Different direction | `SAFE` | none | Roles swap | A dodge: score + the batch number, doubled in a unique round (§6.1) |
 | Direction D | `NEUTRAL` | `HIT` (auto) | Defender −1 | Roles swap | Player −1 life |
 | `NEUTRAL` | anything | `FORFEIT` | none | Roles swap | Cannot happen (the AI always turns); if it does, nothing changes |
 
@@ -58,7 +58,8 @@ There are two match modes. Both use the same engine, rules and timeline.
 | `voidTotalLimit` | 8 per match | Versus |
 | `ramp.dodgesPerStep` / `ramp.predictorStep` / `ramp.predictorMax` | 5 / 0.05 / 0.75 | Endless (§6.1) |
 | `ramp.beatStepMs` / `ramp.beatMinMs` | 25 / 450 | Endless (§6.1) |
-| `unique.minResolvedRounds` / `unique.chance` / `unique.safePoints` | 2 / 0.42 / 2 | Endless unique rounds (§6.1.1) |
+| `batchSize` | 5 resolved rounds | Endless: batches (§6.1) |
+| `unique.multiplier` | 2 | Endless unique rounds (§6.1.1) |
 
 ## 3. Resolution order
 
@@ -81,7 +82,7 @@ After every round, resolved or void, `roundId` +1.
 
 All times are milliseconds relative to **`T0`**, the "LOOK!" beat. All values live in one
 `TimingConfig` object that is shared by client and server ([ARCHITECTURE.md](ARCHITECTURE.md#72-config-objects)).
-`beatMs` is 600 in Versus; in Endless it shrinks with the score (§6.1), and every value written
+`beatMs` is 600 in Versus; in Endless it shrinks after each batch (§6.1), and every value written
 below as `beatMs` moves with it.
 
 | Phase | Time | What happens |
@@ -239,19 +240,31 @@ The AI attacks every round and the player always dodges. A local host plays the 
 the same engine and timeline.
 
 - **Run:** the player has 3 lives. Each `HIT` costs one; the run ends at 0. Each `SAFE` round is a
-  **dodge**. The **score** is points: +1 per dodge, +2 per dodge in a unique round (§6.1.1). The best
-  score is saved on the device.
+  **dodge**. The best score is saved on the device.
+- **Batches (project owner, 2026-11-29):** the run is played in batches of `batchSize` (5) resolved
+  rounds. Hits count towards a batch; voided rounds do not. `batch = floor(resolvedRounds / 5) + 1`,
+  using `resolvedRounds` before the round.
+- **Score:** a dodge scores `batch` points (1 in the first batch, 2 in the second, and so on, with no
+  cap). Each batch has one unique round (§6.1.1), where a dodge scores `batch × unique.multiplier`.
+  With unique rounds off, the batches still raise the points and the tempo.
 - **Attacker:** the AI attacks with a 2D pointing hand. No head is shown until the 2D helmet is
   designed (§7.1).
 - No role swaps, no round cap, no forfeits, no tells or feints.
 
-**Difficulty ramp.** With `step = floor(dodges / 5)` (dodges, not score, so bonus points do not
-speed the run up):
+**Difficulty ramp.** The tempo follows the batch and the AI follows the player's dodges (not the
+score, so bonus points do not speed the run up).
 
-| Value | Formula | Dodges 0 | 5 | 25 | 30 | 75+ |
+| Value | Formula | Batch 1 | 2 | 3 | 6 | 7+ |
+|---|---|---|---|---|---|---|
+| Points per dodge | `batch` (unique: `2 · batch`) | 1 | 2 | 3 | 6 | 7, 8, … |
+| `beatMs` | `max(600 − 25 · (batch − 1), 450)` | 600 | 575 | 550 | 475 | 450 |
+
+| Value | Formula, with `step = floor(dodges / 5)` | Dodges 0 | 5 | 25 | 30 | 75+ |
 |---|---|---|---|---|---|---|
 | Predictor weight | `min(0.05 · step, 0.75)` | 0 | 0.05 | 0.25 | 0.30 | 0.75 |
-| `beatMs` | `max(600 − 25 · step, 450)` | 600 | 575 | 475 | 450 | 450 |
+
+At a starting speed with a different `beatMs` (§6.1.2), the same 25 ms steps apply down to 450, so
+Fast (470) speeds up only once. The points keep rising after the tempo reaches its floor.
 
 **Finger lead-up (project owner, 2026-11-29).** The hand turns the AI's way and starts extending its
 finger at `T0 − 160` (`attackRevealMs`), so it is fully out on "LOOK!". The direction is visible
@@ -291,20 +304,26 @@ playtests (Open Decisions).
 Twists from the MVP, decided by the project owner on 2026-11-29. They are Endless only, and the
 Solo menu can turn them off (default on, §6.1.2).
 
+- **One per batch (project owner, 2026-11-29):** each batch has exactly one unique round, at a random
+  position from the 2nd to the 5th round of the batch, never the 1st. The position is
+  `1 + floor(r · 4)` (counting from 0), where `r` is the first draw of an RNG seeded with
+  `(seed ^ 0x85ebca6b) + batch`, so it depends only on the run's seed and the batch.
 - **Roll:** when a round is scheduled, **after** the AI has committed, the host rolls on a separate
   seeded stream (`seed ^ 0x9e3779b9`), so the AI draws above are unchanged. The roll always draws
-  three numbers `r1`, `r2`, `r3`. It fires only if `resolvedRounds ≥ 2` and `r1 < 0.42`. `r2`
-  picks the kind uniformly from the enabled kinds (in the order below), and `r3` sets its detail.
+  two numbers `r1`, `r2`. It fires only in the batch's unique position. `r1` picks the kind uniformly
+  from the enabled kinds (in the order below), and `r2` sets its detail. A voided or re-paused unique
+  round is still unique when it is scheduled again, but it rolls its kind again.
 - **Announcement:** "Unique round!", the kind's name and its description, plus "Double points!",
   on a card above everything (also above the catch replay). It plays with a sting for
   `uniqueBannerMs` (2500) after the round is scheduled and before "READY".
-- **Scoring:** a dodge scores `unique.safePoints` (2). A hit costs one life as usual.
+- **Scoring:** a dodge scores double the batch's points (`unique.multiplier`, §6.1). A hit costs one
+  life as usual.
 
-| Kind | Effect | Detail from `r3` |
+| Kind | Effect | Detail from `r2` |
 |---|---|---|
 | `LAG` | The self view shows the camera `lagMs` (950 ms) late and hides the live arrow. Tracking and judging stay live. Webcam only: never rolled in keyboard mode | — |
 | `LIAR` | On "SET", a synthesised voice says a direction, and the chant shows it. It is always one of the three directions the AI did **not** pick (accepted: this rules one out) | the lie |
-| `OFFBEAT` | A pause after "SET" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −150)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r3 · 600)` ms |
+| `OFFBEAT` | A pause after "SET" with "…" and no click, so `T0` moves later. The false-start zone stays `[−beatMs, −150)` from `T0`, so a turn held when it opens is a false start (§4.2) | pause `round(500 + r2 · 600)` ms |
 | `DESYNC` | Every round sound plays `round(beatMs × 0.55)` late. The visuals and judging stay true | — |
 
 #### 6.1.2 Pre-game options (added 2026-11-29 at the owner's request)

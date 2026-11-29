@@ -44,6 +44,8 @@ export interface RulesConfig {
   readonly roundCap: number;
   readonly voidConsecutiveLimit: number;
   readonly voidTotalLimit: number;
+  /** Endless: resolved rounds per batch. Points and tempo step up after each batch. */
+  readonly batchSize: number;
   readonly ramp: {
     readonly dodgesPerStep: number;
     readonly predictorStep: number;
@@ -51,11 +53,10 @@ export interface RulesConfig {
     readonly beatStepMs: number;
     readonly beatMinMs: number;
   };
-  /** Endless unique rounds (GAME_DESIGN §6.1.1). */
+  /** Endless unique rounds (GAME_DESIGN §6.1.1): one in each batch. */
   readonly unique: {
-    readonly minResolvedRounds: number;
-    readonly chance: number;
-    readonly safePoints: number;
+    /** A dodge in a unique round scores this many times the batch's points. */
+    readonly multiplier: number;
   };
 }
 
@@ -93,6 +94,7 @@ export const DEFAULT_RULES = {
   roundCap: 40,
   voidConsecutiveLimit: 3,
   voidTotalLimit: 8,
+  batchSize: 5,
   ramp: {
     dodgesPerStep: 5,
     predictorStep: 0.05,
@@ -101,9 +103,7 @@ export const DEFAULT_RULES = {
     beatMinMs: 450,
   },
   unique: {
-    minResolvedRounds: 2,
-    chance: 0.42,
-    safePoints: 2,
+    multiplier: 2,
   },
 } as const satisfies RulesConfig;
 
@@ -159,14 +159,28 @@ export function predictorWeight(dodges: number, rules: RulesConfig = DEFAULT_RUL
   return Math.min(rules.ramp.predictorStep * difficultyStep(dodges, rules), rules.ramp.predictorMax);
 }
 
+/** Endless: the batch of the round that follows `resolvedRounds` resolved rounds, from 1. */
+export function batchNumber(resolvedRounds: number, rules: RulesConfig = DEFAULT_RULES): number {
+  return Math.floor(resolvedRounds / rules.batchSize) + 1;
+}
+
+/** Endless: what a dodge scores in that round (the batch number, doubled in a unique round). */
+export function dodgePoints(
+  resolvedRounds: number,
+  unique: boolean,
+  rules: RulesConfig = DEFAULT_RULES,
+): number {
+  return batchNumber(resolvedRounds, rules) * (unique ? rules.unique.multiplier : 1);
+}
+
 export function timingForRound(
   base: TimingConfig,
-  state: Pick<MatchState, 'mode' | 'dodges'>,
+  state: Pick<MatchState, 'mode' | 'resolvedRounds'>,
   rules: RulesConfig = DEFAULT_RULES,
 ): TimingConfig {
   if (state.mode !== 'ENDLESS') return base;
   const beatMs = Math.max(
-    base.beatMs - rules.ramp.beatStepMs * difficultyStep(state.dodges, rules),
+    base.beatMs - rules.ramp.beatStepMs * (batchNumber(state.resolvedRounds, rules) - 1),
     rules.ramp.beatMinMs,
   );
   return { ...base, beatMs };

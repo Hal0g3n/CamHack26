@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, type RulesConfig } from './config';
+import { DEFAULT_RULES, dodgePoints, type RulesConfig } from './config';
 import type {
   MatchMode,
   MatchOver,
@@ -149,7 +149,7 @@ export function resolveRound(
     lives,
     voidConsecutive: [0, 0],
     resolvedRounds: state.resolvedRounds + 1,
-    score: state.score + (dodged ? (opts.unique ? rules.unique.safePoints : 1) : 0),
+    score: state.score + (dodged ? dodgePoints(state.resolvedRounds, !!opts.unique, rules) : 0),
     dodges: state.dodges + (dodged ? 1 : 0),
   };
 

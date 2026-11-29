@@ -2,6 +2,7 @@ import {
   DEFAULT_SOLO,
   DIRECTIONS,
   aiChoose,
+  batchNumber,
   soloConfig,
   type SoloOptions,
   appendDodge,
@@ -12,6 +13,7 @@ import {
   resumeAfterRecalibration,
   rollUniqueRound,
   timingForRound,
+  uniqueSlot,
   type Direction,
   type RoundReading,
   type SeatPair,
@@ -71,7 +73,17 @@ export function createLocalMatchHost({
       // The AI commits first, before the round is announced; the unique round never changes it.
       const direction = aiChoose(history, state.dodges, rng, rules, allowed);
       const aiReading: RoundReading = { kind: 'DIRECTION', direction, onsetMs: 0 };
-      const unique = rollUniqueRound(state, kinds, direction, uniqueRng, rules, ramped, allowed);
+      const slot = uniqueSlot(seed, batchNumber(state.resolvedRounds, rules), rules);
+      const unique = rollUniqueRound(
+        state,
+        kinds,
+        direction,
+        uniqueRng,
+        slot,
+        rules,
+        ramped,
+        allowed,
+      );
       const timing =
         unique?.kind === 'OFFBEAT' ? { ...ramped, offbeatPauseMs: unique.pauseMs } : ramped;
       const speedUp = lastBeatMs !== null && timing.beatMs < lastBeatMs;

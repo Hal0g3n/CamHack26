@@ -33,7 +33,7 @@ export function ScoresScreen({ onBack, onPicked }: { onBack: () => void; onPicke
               <button key={p.id} type="button" className={`dl-pod p${k + 1}`} data-nav data-first={k === 0 ? '' : undefined} onClick={() => onPicked(p.id)}>
                 {p.photo ? <img src={p.photo} alt="" /> : <span />}
                 <b>{p.name}</b>
-                <span>{p.best} dodges</span>
+                <span>{p.best} points</span>
                 <span className="dl-muted" style={{ fontSize: 13 }}>
                   {sub(p)}
                 </span>

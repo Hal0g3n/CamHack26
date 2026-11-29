@@ -199,7 +199,12 @@ export function createRoundController(deps: RoundControllerDeps) {
     store.setState({
       ...matchFields(state),
       roundIntro: null,
-      lastResult: { readings, outcome, myRole },
+      lastResult: {
+        readings,
+        outcome,
+        myRole,
+        points: state.score - store.getState().score,
+      },
       phase: outcome.kind === 'VOID' ? 'VOID' : 'RESOLVE',
       beat: null,
     });

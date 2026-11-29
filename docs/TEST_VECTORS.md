@@ -199,22 +199,34 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | MC-19 | E0 | `[L, R]` | `SAFE`; `score 1`; `dodges 1` |
 | MC-20 | E0 | `[L, R]` with `{ unique: true }` | `SAFE`; `score 2`; `dodges 1` |
 | MC-21 | E0 | `[L, L]` with `{ unique: true }` | `HIT`; lives `[2,3]`; `score 0`; `dodges 0` |
+| MC-22 | E0, `resolvedRounds 4` | `[L, R]` | `score 1` (last round of batch 1) |
+| MC-23 | E0, `resolvedRounds 5` | `[L, R]` | `score 2` (batch 2) |
+| MC-24 | E0, `resolvedRounds 5` | `[L, R]` with `{ unique: true }` | `score 4` |
+| MC-25 | E0, `resolvedRounds 10`, `score 7` | `[L, R]` with `{ unique: true }` | `score 13` (adds 6) |
 
-## 7. TM: `timingForRound` (Endless ramp)
+## 7. TM: `timingForRound` and `predictorWeight` (Endless ramp)
 
-`step = floor(dodges / 5)`. Compare weights with `toBeCloseTo` (floating point).
+`batch = floor(resolvedRounds / 5) + 1` sets `beatMs`; `step = floor(dodges / 5)` sets the predictor
+weight. Compare weights with `toBeCloseTo` (floating point).
 
-| ID | Mode, dodges | step | Predictor weight | `beatMs` |
-|---|---|---|---|---|
-| TM-01 | Endless, 0 | 0 | 0 | 600 |
-| TM-02 | Endless, 4 | 0 | 0 | 600 |
-| TM-03 | Endless, 5 | 1 | 0.05 | 575 |
-| TM-04 | Endless, 25 | 5 | 0.25 | 475 |
-| TM-05 | Endless, 30 | 6 | 0.30 | 450 |
-| TM-06 | Endless, 74 | 14 | 0.70 | 450 |
-| TM-07 | Endless, 75 | 15 | 0.75 | 450 |
-| TM-08 | Endless, 500 | 100 | 0.75 | 450 |
-| TM-09 | Versus, any | — | — | 600 (base unchanged) |
+| ID | Mode, `resolvedRounds` | batch | `beatMs` |
+|---|---|---|---|
+| TM-01 | Endless, 0 | 1 | 600 |
+| TM-02 | Endless, 4 | 1 | 600 |
+| TM-03 | Endless, 5 | 2 | 575 |
+| TM-04 | Endless, 25 | 6 | 475 |
+| TM-05 | Endless, 30 | 7 | 450 |
+| TM-06 | Endless, 500 | 101 | 450 |
+| TM-07 | Versus, any | — | 600 (base unchanged) |
+
+| ID | `dodges` | step | Predictor weight |
+|---|---|---|---|
+| TM-08 | 0 and 4 | 0 | 0 |
+| TM-09 | 5 | 1 | 0.05 |
+| TM-10 | 25 | 5 | 0.25 |
+| TM-11 | 30 | 6 | 0.30 |
+| TM-12 | 74 | 14 | 0.70 |
+| TM-13 | 75 and 500 | 15, 100 | 0.75 |
 
 ## 8. RNG: `createRng` (mulberry32)
 
@@ -226,15 +238,17 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 
 ## 8a. UR: `rollUniqueRound` (Endless unique rounds)
 
-`K` = all four kinds in order `LAG, LIAR, OFFBEAT, DESYNC`. Every call draws exactly three numbers.
+`K` = all four kinds in order `LAG, LIAR, OFFBEAT, DESYNC`. `slot` is the unique position in the
+batch, counting from 0. Every call to `rollUniqueRound` draws exactly two numbers.
 
 | ID | Input | Expected |
 |---|---|---|
-| UR-01 | Endless, `resolvedRounds` 0 or 1, `K`, any RNG | `null` |
-| UR-02 | Endless, `resolvedRounds 9`, kinds `[]` | `null` |
+| UR-01 | Endless, `resolvedRounds % 5 ≠ slot`, `K`, any RNG | `null` |
+| UR-02 | Endless, `resolvedRounds 7`, `slot 2`, kinds `[]` | `null` |
 | UR-03 | Versus, any | `null` |
-| UR-04 | Endless, `resolvedRounds 2`, `K`, AI `UP`, 10 000 rolls | about 42% fire; each kind about a quarter of those; no `LIAR` lie is `UP`; every `OFFBEAT` pause is in `[500, 1100]` |
-| UR-05 | After any call | the RNG has advanced by exactly 3 draws |
+| UR-04 | Endless, `resolvedRounds 7`, `slot 2`, `K`, AI `UP`, 10 000 rolls | all fire; each kind about a quarter; no `LIAR` lie is `UP`; every `OFFBEAT` pause is in `[500, 1100]` |
+| UR-05 | After any call | the RNG has advanced by exactly 2 draws |
+| UR-07 | `uniqueSlot(seed, batch)` over many seeds and batches | always 1, 2, 3 or 4, each about a quarter; the same inputs give the same slot |
 | UR-06 | `beatAt` with `T0 10000`, `beatMs 600`, `offbeatPauseMs 800` | countdown starts 8000; "READY" 8000, "SET" 8600, `WAIT` 9200, "LOOK!" 10000 |
 
 ## 9. AI: prediction and choice
@@ -250,7 +264,7 @@ here). Every resolved row also gives `resolvedRounds` +1, consecutive void count
 | AI-05 | `predictDodge([U×8, D×4])` | 1/6, 0.5, 1/6, 1/6 (Markov beats the overall frequency) |
 | AI-06 | `createRng(42)`; `aiChoose([], 0, rng)` twice | `DOWN`, then `LEFT` (uniform; `r2` 0.448 falls in DOWN) |
 | AI-07 | `createRng(42)`; `aiChoose([L×10], 75, rng)` | `LEFT` (`r1` 0.601 < 0.75 → Markov: LEFT 0.75) |
-| AI-08 | Seeds 1 to 10000, score 0, history `[L,L,L]` | each direction 0.25 ± 0.02 |
-| AI-09 | Seeds 1 to 10000, score 75, history `[L×10]` | `LEFT` 0.625 ± 0.02 |
+| AI-08 | Seeds 1 to 10000, dodges 0, history `[L,L,L]` | each direction 0.25 ± 0.02 |
+| AI-09 | Seeds 1 to 10000, dodges 75, history `[L×10]` | `LEFT` 0.625 ± 0.02 |
 | AI-10 | `LocalMatchHost`: change the player's round-N reading | The AI's round-N choice is unchanged; it was committed before `ROUND_SCHEDULED` |
 | AI-11 | History recording | `SAFE` with player `R` adds `R`; `HIT` with player `NT` adds nothing; a void adds nothing |

@@ -65,7 +65,7 @@ Both fonts are self-hosted with Fontsource. The build's Content Security Policy 
 | `Page` | Centred column with a `dl-h2` title under the app header |
 | `Badge` | Tilted pill; straightens briefly on change. Used for roles |
 | `Hearts` | 3 chunky hearts per side. Lost heart cracks, drops and leaves an outlined empty slot. Text alternative "2 of 3 lives" |
-| `ScoreCounter` | Endless: dodge count with a pop on change, best score beside it. Text alternative "Score 12, best 30" |
+| `ScoreCounter` | Endless: points with a pop on change, best score beside it. Text alternative "Score 12, best 30" |
 | `TempoMeter` | Endless: small metronome badge showing the current BPM (`60000 / beatMs`), pulsing on each beat |
 | `Reticle` | Lock-on ring and corner brackets. Used in capture and calibration; turns from dashed to solid with a check when aligned |
 | `DirectionArrow` | One chunky arrow shape, rotated, with a text label |

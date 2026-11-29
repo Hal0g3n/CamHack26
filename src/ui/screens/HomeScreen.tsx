@@ -221,7 +221,7 @@ export function HomeScreen({
               {me.photo ? <img src={me.photo} alt="" /> : <span className="blank" />}
               <span className="txt">
                 <b>{me.name}</b>
-                <span className="dl-muted">Best: {me.best} dodges</span>
+                <span className="dl-muted">Best: {me.best} points</span>
               </span>
               {others.length > 0 && (
                 <span className="stack" aria-hidden="true">
