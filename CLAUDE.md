@@ -94,6 +94,10 @@ gate, which the owner deferred, and the reference laptop and browser in the Resu
   the round, their **live video** side by side, arrows under each (theirs only at the result). Video
   is a PeerJS call (`net/socket.ts` `VideoChannel`), shown the whole round (owner's choice: a defender can see the attacker turn).
   Typechecked, linted and built; not run with two cameras or across devices.
+- 2026-11-29: hard flicks. A **lost-flick** rule (GAME_DESIGN §4.1, rule 8) counts a turn under way
+  when the face is lost; lower MediaPipe confidences, less smoothing lag, and framing that has
+  players sit farther back. Checked by typecheck, lint, build and the JW vectors; not run with a
+  camera, so the new numbers are untuned.
 
 ## Stack
 

@@ -16,7 +16,8 @@ Every vector here was checked against a prototype of the written rules on 2026-1
 
 The judging vectors use a narrower window than the live `DEFAULT_TIMING` (−150 to +650 since
 2026-11-29), so pass these values explicitly. Unless a vector says otherwise: (`beatMs` 600, `earlyGraceMs` 100, `windowMs` 300,
-`lockInDrainMs` 150, `confirmFrames` 2, `trackingGapMs` 150, `minTrackedFrames` 4) and `T0 = 0`.
+`lockInDrainMs` 150, `confirmFrames` 2, `trackingGapMs` 150, `minTrackedFrames` 4, `exitLockMinLean` 0.5,
+`exitLockMinRise` 0.2, `exitLockLostFrames` 3) and `T0 = 0`.
 In a test, any `t0Ms` works; add it to every time below.
 
 **Frames for `judgeWindow`:**
@@ -70,6 +71,24 @@ Frames are passed sorted by `tMs`. Example: `bg(0) L[0..33]` is …, N@−66, N@
 | JW-28 | no `bg`; no frames | `TL` | Nothing tracked |
 | JW-29 | `bg(0) U[-99..-66]` | `DIR U @-99` | Inside the early grace |
 | JW-30 | `bg(0) L[-726..-627]` | `NT` | Returned to neutral (−594) before the zone matters |
+
+**Lost flick** (GAME_DESIGN §4.1, rule 8). In these rows every tracked frame also has `ny = 0` and
+`np = 0`, except that `Y@t(v)` sets `ny = v` and `P@t(v)` sets `np = v` on the frame at `t`, keeping
+its state. Rows above, and JW-43, have no angles.
+
+| ID | Frames | Expected | Why |
+|---|---|---|---|
+| JW-35 | `bg(0) Y@99(0.6) x[132..198]` | `DIR R @99` | Well on the way, then 3 frames with no face |
+| JW-36 | `bg(0) L[99..99] Y@99(-1.2) x[132..528]` | `DIR L @99` | One turned frame, then lost |
+| JW-37 | `bg(0) P@99(-0.5) x[132..528]` | `DIR D @99` | Pitch; a lean of exactly 0.5 counts |
+| JW-38 | `bg(0) Y@99(0.49) x[132..528]` | `TL` | Lean under 0.5 |
+| JW-39 | `bg(0) Y@66(0.5) Y@99(0.69) x[132..528]` | `TL` | Rose by only 0.19 |
+| JW-40 | `bg(0) Y@99(0.6) x[132..165]` | `NT` | Only 2 frames with no face |
+| JW-41 | `bg(0) Y@99(0.6) −[132..528]` | `TL` | Frames missing: a stall, not a lost face |
+| JW-42 | `bg(0) U[66..66] Y@99(0.9) x[132..528]` | `TL` | The frame before is not `NEUTRAL` |
+| JW-43 | `bg(0) L[99..99] x[132..528]` | `TL` | No angles, so the rule is off |
+| JW-44 | `bg(0) Y@330(0.6) x[363..429]` | `NT` | After +300 |
+| JW-45 | `bg(0) Y@-198(0.8) x[-165..-99]` | `FS` | Onset in the false-start zone |
 
 **Tempo (`beatMs` 450, so the zone is `[−450, −100)`):**
 

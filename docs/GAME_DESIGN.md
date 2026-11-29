@@ -117,6 +117,8 @@ reveal 1500, hit feedback 1800 and role swap 1500. The grace, window and drain a
 | `lockInDrainMs` | 150 | Confirming frames accepted up to `windowMs + lockInDrainMs` (+800, inclusive) |
 | `lateFrameGraceMs` | 100 | Wall-clock wait after +800 for late frames |
 | `confirmFrames` | 2 | Consecutive same-direction tracked frames that confirm a candidate |
+| `exitLockMinLean` / `exitLockMinRise` | 0.5 / 0.2 | Lost flick (§4.1, rule 8): shares of the direction's threshold |
+| `exitLockLostFrames` | 3 | Lost flick: frames with no face that must follow |
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −150 to +800 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
@@ -154,6 +156,18 @@ classifier, which already turns diagonals into a direction
 5. **First lock wins.** Later flicks, returns and reversals are ignored.
 6. A one-frame flick is noise and does not lock.
 7. A candidate whose onset is after +650 can never lock, so the reading is `NO_TURN`.
+8. **Lost flick** (project owner, 2026-11-29). A hard flick can lose the face before rule 3 is met.
+   Let `b` be a tracked frame, `a` the tracked frame before it, and `d` the direction of the larger
+   unsmoothed axis at `b` (yaw wins a tie). `d` locks, with its onset and confirmation at `b`, when
+   all of these hold:
+   - `a` is `NEUTRAL`, and `b` is `NEUTRAL` or `d`. A turn still starts only from neutral.
+   - At `b` the unsmoothed angle towards `d` is at least 0.5 of its threshold, and it is at least
+     0.2 more than at `a`. The two frames are at most `trackingGapMs` apart.
+   - The next 3 frames after `b` have no face. Missing frames (a stalled camera) do not count.
+   - `b` is no later than +650.
+
+   It is otherwise a normal lock: first lock wins, an onset in the false-start zone is a false
+   start, and §5.2 checks gaps up to `b`. Inputs without angles (keyboard) never use this rule.
 
 ### 4.2 False starts
 
@@ -196,7 +210,7 @@ Show the reason on the result screen, so a player can tell a rules loss from a t
 - If a turn locked, check only up to its confirming frame. If the time from −150 to the first
   tracked frame, or between consecutive tracked frames, is **more than 150 ms**, the reading is
   `TRACKING_LOST` instead of the lock. A lock that finished before tracking was lost still counts,
-  since turning far can hide landmarks.
+  since turning far can hide landmarks. A lost flick (§4.1, rule 8) is such a lock.
 - If nothing locked: the reading is `TRACKING_LOST` if there are fewer than 4 tracked frames, or if
   any gap (from −150 to the first frame, between frames, or from the last frame to +800) is more
   than 150 ms. Otherwise it is `NO_TURN`.

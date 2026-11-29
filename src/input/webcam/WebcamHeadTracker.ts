@@ -101,6 +101,8 @@ export function createWebcamHeadTracker({
 
   let neutral: Mat3 | null = null;
   let thresholds: Thresholds = defaultThresholds(cfg);
+  const yawShare = (deg: number) => deg / (deg >= 0 ? thresholds.right : thresholds.left);
+  const pitchShare = (deg: number) => deg / (deg >= 0 ? thresholds.up : thresholds.down);
   let driftEnabled = false;
   let driftYaw = 0;
   let driftPitch = 0;
@@ -210,8 +212,8 @@ export function createWebcamHeadTracker({
       const pitch = pitchFilter.filter(pose.pitchDeg, tMs);
       frame.yawDeg = yaw - driftYaw;
       frame.pitchDeg = pitch - driftPitch;
-      frame.ny = frame.yawDeg / (frame.yawDeg >= 0 ? thresholds.right : thresholds.left);
-      frame.np = frame.pitchDeg / (frame.pitchDeg >= 0 ? thresholds.up : thresholds.down);
+      frame.ny = yawShare(frame.yawDeg);
+      frame.np = pitchShare(frame.pitchDeg);
       normalisedPose.ny = frame.ny;
       normalisedPose.np = frame.np;
       frame.state = classifier.step(normalisedPose);
@@ -237,6 +239,9 @@ export function createWebcamHeadTracker({
     sample.tMs = tMs;
     sample.tracked = frame.tracked;
     sample.state = matrix ? frame.state : 'NEUTRAL';
+    // Unsmoothed: smoothing lags at the start of a flick.
+    sample.ny = matrix ? yawShare(pose.yawDeg - driftYaw) : undefined;
+    sample.np = matrix ? pitchShare(pose.pitchDeg - driftPitch) : undefined;
     buffer.push(sample); // before the listeners, as readRound requires
     for (const cb of sampleListeners) cb(sample);
     for (const cb of frameListeners) cb(frame);

@@ -79,7 +79,8 @@ self view is a CSS-mirrored `<video>` of the shared camera stream (`ui/hud/Camer
   `` `${import.meta.env.BASE_URL}mediapipe/wasm/${version}` ``). The Pages build is served under a sub-path, so
   root-absolute paths like `/mediapipe/...` break.
 - Lazy-load on first camera need, with a progress UI.
-- Create with the GPU delegate; fall back to CPU on failure. `runningMode: 'VIDEO'`, `numFaces: 1`, `outputFacialTransformationMatrixes: true`.
+- Create with the GPU delegate; fall back to CPU on failure. `runningMode: 'VIDEO'`, `numFaces: 1`, `outputFacialTransformationMatrixes: true`. The three minimum confidences
+  (`TrackingConfig.confidence`) are under MediaPipe's default of 0.5, to keep hold of a turning face.
 - `getUserMedia({ video: { width: 640, height: 480, frameRate: 30, facingMode: 'user' }, audio: false })` as ideal constraints. Needs HTTPS or localhost.
 - One shared camera stream. It stays open between the screens that use it (face capture,
   calibration, practice, the Endless start screen and the match); the app shell stops all tracks on
@@ -105,6 +106,9 @@ otherwise use the presentation time minus `cameraLatencyMs` (default 60). Judge 
 4. Normalise signs in one adapter: **+yaw = player's right, +pitch = up**. Preview mirroring must not affect them.
 5. Apply light One Euro smoothing, tuned for low lag.
 6. Normalise each axis: `n = angle / threshold` for that side (`ny`, `np`).
+7. Each sample also carries `ny` and `np` from the **unsmoothed** angles (drift removed), because
+   smoothing lags at the start of a flick. Only the
+   [lost-flick rule](GAME_DESIGN.md#41-lock-rules) reads them; the classifier uses the smoothed ones.
 
 **Classifier** (`createClassifier`, one step per tracked frame). Let `v(LEFT) = −ny`,
 `v(RIGHT) = ny`, `v(UP) = np`, `v(DOWN) = −np`; `enter` = 1.0, `exit` = 0.6.
@@ -154,7 +158,10 @@ numbers are `TrackingConfig` keys (§7.2).
   runs every step. With saved thresholds, a new session only centres the face: framing and neutral,
   titled "Centre your face". Options → "Recalibrate my head" runs every step again; its test step
   keeps a "Full recalibration" button that redoes the four turns.
-- **Framing** checks the face, light, size and centring, but not the head angles.
+- **Framing** checks the face, light, size and centring, but not the head angles. Its eye distance
+  must be 55 to 100 source px (`framingEyeDistancePx`; "Move closer", "Move back a little"), so the
+  player sits far enough back to flick without leaving the picture. The face photo keeps its own
+  90 px minimum.
 - **Within a session:** once the photo and calibration are done, "Endless" goes straight to the start
   screen, which offers "Retake photo" and "Recalibrate".
 - **Recalibration in a match** (the "Re-centre" button) is the same centring flow, shown over the
@@ -245,6 +252,8 @@ export interface DirectionSample {
   tMs: number;              // capture time, performance.now() domain
   tracked: boolean;         // false: no face; state is 'NEUTRAL' and must be ignored
   state: DirectionState;
+  ny?: number;              // unsmoothed angle / threshold, for the lost-flick rule
+  np?: number;
 }
 
 export type NeutralReason = 'NO_TURN' | 'FALSE_START';
@@ -313,8 +322,9 @@ Type every object with `readonly` fields and export the defaults with `as const 
 | `driftMaxDeg` / `driftMaxDegPerS` | 5 / 0.5 |
 | `noFaceMs` | 500 (without a tracked frame: `NO_FACE`) |
 | `fpsWindowMs` / `minFps` | 2000 / 24 (rolling rate under it: `LOW_FPS`, once a full window has passed) |
-| `oneEuro` | `{ minCutoff: 1.0, beta: 0.05, dCutoff: 1.0 }`: starting values; tune with the dev overlay |
-| `captureGate` | `{ maxYawDeg: 8, maxPitchDeg: 8, maxRollDeg: 12, minEyeDistancePx: 90, minMeanLuma: 60, maxCentreOffset: 0.15 }` (`minMeanLuma` is a starting value, 0–255; `maxCentreOffset`: eye midpoint from the frame centre, per axis, as a frame fraction) |
+| `oneEuro` | `{ minCutoff: 1.0, beta: 0.05, dCutoff: 4.0 }`: starting values; tune with the dev overlay |
+| `confidence` | `{ detection: 0.3, presence: 0.3, tracking: 0.3 }` (MediaPipe minimum scores) |
+| `captureGate` | `{ maxYawDeg: 8, maxPitchDeg: 8, maxRollDeg: 12, minEyeDistancePx: 90, framingEyeDistancePx: [55, 100], minMeanLuma: 60, maxCentreOffset: 0.15 }` (`minMeanLuma` is a starting value, 0–255; `maxCentreOffset`: eye midpoint from the frame centre, per axis, as a frame fraction) |
 | `captureCountMs` | 700 (each count of the 3-2-1 snap) |
 | `testHoldStillMs` | 5000 |
 

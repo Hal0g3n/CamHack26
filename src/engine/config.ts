@@ -11,6 +11,12 @@ export interface TimingConfig {
   readonly lockInDrainMs: number;
   readonly lateFrameGraceMs: number;
   readonly confirmFrames: number;
+  /** Lost flick: how far towards a threshold the last seen frame must be (1 is the threshold). */
+  readonly exitLockMinLean: number;
+  /** Lost flick: how much that must have grown since the frame before. */
+  readonly exitLockMinRise: number;
+  /** Lost flick: this many frames with no face must follow the last seen one. */
+  readonly exitLockLostFrames: number;
   readonly trackingGapMs: number;
   readonly minTrackedFrames: number;
   readonly resolveRevealMs: number;
@@ -77,6 +83,9 @@ export const DEFAULT_TIMING = {
   lockInDrainMs: 150,
   lateFrameGraceMs: 100,
   confirmFrames: 2,
+  exitLockMinLean: 0.5,
+  exitLockMinRise: 0.2,
+  exitLockLostFrames: 3,
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
@@ -180,7 +189,10 @@ export function difficultyStep(dodges: number, rules: RulesConfig = DEFAULT_RULE
 }
 
 export function predictorWeight(dodges: number, rules: RulesConfig = DEFAULT_RULES): number {
-  return Math.min(rules.ramp.predictorStep * difficultyStep(dodges, rules), rules.ramp.predictorMax);
+  return Math.min(
+    rules.ramp.predictorStep * difficultyStep(dodges, rules),
+    rules.ramp.predictorMax,
+  );
 }
 
 /** Endless: the batch of the round that follows `resolvedRounds` resolved rounds, from 1. */

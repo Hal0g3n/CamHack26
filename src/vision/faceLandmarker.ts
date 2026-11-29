@@ -1,5 +1,6 @@
 // Lazy MediaPipe loader. All assets are served by this app.
 import type { FaceLandmarker, FaceLandmarkerResult, ImageSource } from '@mediapipe/tasks-vision';
+import { DEFAULT_TRACKING } from '../input/webcam/config';
 
 export interface LoadedFaceLandmarker {
   landmarker: FaceLandmarker;
@@ -21,6 +22,9 @@ async function create(): Promise<LoadedFaceLandmarker> {
       baseOptions: { modelAssetPath: `${base}/face_landmarker.task?v=${MODEL_VERSION}`, delegate },
       runningMode: 'VIDEO',
       numFaces: 1,
+      minFaceDetectionConfidence: DEFAULT_TRACKING.confidence.detection,
+      minFacePresenceConfidence: DEFAULT_TRACKING.confidence.presence,
+      minTrackingConfidence: DEFAULT_TRACKING.confidence.tracking,
       outputFacialTransformationMatrixes: true,
     });
   const landmarker = await build('GPU').catch((error: unknown) => {

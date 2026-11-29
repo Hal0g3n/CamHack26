@@ -30,11 +30,20 @@ export interface TrackingConfig {
     readonly beta: number;
     readonly dCutoff: number;
   };
+  /** MediaPipe's minimum scores (its default is 0.5). Lower keeps hold of a turning face. */
+  readonly confidence: {
+    readonly detection: number;
+    readonly presence: number;
+    readonly tracking: number;
+  };
   readonly captureGate: {
     readonly maxYawDeg: number;
     readonly maxPitchDeg: number;
     readonly maxRollDeg: number;
+    /** For the face photo. */
     readonly minEyeDistancePx: number;
+    /** Calibration framing: min and max, so players sit far enough back to flick in view. */
+    readonly framingEyeDistancePx: readonly [number, number];
     readonly minMeanLuma: number;
     /** Largest offset of the eye midpoint from the frame centre, per axis, as a frame fraction. */
     readonly maxCentreOffset: number;
@@ -64,12 +73,14 @@ export const DEFAULT_TRACKING = {
   noFaceMs: 500,
   fpsWindowMs: 2000,
   minFps: 24,
-  oneEuro: { minCutoff: 1.0, beta: 0.05, dCutoff: 1.0 },
+  oneEuro: { minCutoff: 1.0, beta: 0.05, dCutoff: 4.0 },
+  confidence: { detection: 0.3, presence: 0.3, tracking: 0.3 },
   captureGate: {
     maxYawDeg: 8,
     maxPitchDeg: 8,
     maxRollDeg: 12,
     minEyeDistancePx: 90,
+    framingEyeDistancePx: [55, 100],
     minMeanLuma: 60,
     maxCentreOffset: 0.15,
   },

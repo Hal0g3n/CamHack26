@@ -8,6 +8,8 @@ export class SampleBuffer {
     tMs: 0,
     tracked: false,
     state: 'NEUTRAL',
+    ny: undefined,
+    np: undefined,
   }));
   private nextIndex = 0;
   private size = 0;
@@ -17,6 +19,8 @@ export class SampleBuffer {
     slot.tMs = sample.tMs;
     slot.tracked = sample.tracked;
     slot.state = sample.state;
+    slot.ny = sample.ny;
+    slot.np = sample.np;
     this.nextIndex = (this.nextIndex + 1) % CAPACITY;
     this.size = Math.min(this.size + 1, CAPACITY);
   }

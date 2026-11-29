@@ -12,6 +12,12 @@ export interface DirectionSample {
   tMs: number; // capture time, performance.now() domain
   tracked: boolean; // false: no face; state is 'NEUTRAL' and must be ignored
   state: DirectionState;
+  /**
+   * Unsmoothed angles over the thresholds (`+ny` right, `+np` up), for the lost-flick rule.
+   * Absent on untracked frames and from inputs without angles.
+   */
+  ny?: number;
+  np?: number;
 }
 
 export type NeutralReason = 'NO_TURN' | 'FALSE_START';

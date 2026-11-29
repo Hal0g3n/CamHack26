@@ -65,7 +65,7 @@ export function outcomeText(outcome: RoundOutcome, versus?: VersusView): string 
 }
 
 const VOID_HINTS: Partial<Record<VoidReason, string>> = {
-  TRACKING_LOST: 'Keep your whole face in view.',
+  TRACKING_LOST: 'Keep your whole face in view. Sit back a little and flick less far.',
   TAB_HIDDEN: 'Keep this tab visible.',
   SCHEDULE_MISSED: 'Check your connection.',
   NET_TIMEOUT: 'Check your connection.',
