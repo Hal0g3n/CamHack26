@@ -33,7 +33,7 @@ export interface MatchView {
   voidConsecutive: SeatPair<number>;
   voidTotal: SeatPair<number>;
   ownReading: RoundReading | null;
-  /** Endless only: the AI's committed direction for the open round. Show it from `LOCK_IN` on. */
+  /** Endless only: the AI's direction, set from T0 + `attackRevealMs` until the next round. */
   attackPreview: Direction | null;
   /** Endless only: the open round is out of sync. Kept through its result. */
   chaos: ChaosRound | null;

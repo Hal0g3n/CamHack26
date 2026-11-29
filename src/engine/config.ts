@@ -14,6 +14,8 @@ export interface TimingConfig {
   readonly trackingGapMs: number;
   readonly minTrackedFrames: number;
   readonly resolveRevealMs: number;
+  /** Endless: the hand points at T0 + this, before the result at +450. */
+  readonly attackRevealMs: number;
   readonly hitFeedbackMs: number;
   readonly roleSwapMs: number;
   readonly voidNoticeMs: number;
@@ -52,6 +54,7 @@ export const DEFAULT_TIMING = {
   trackingGapMs: 150,
   minTrackedFrames: 4,
   resolveRevealMs: 500,
+  attackRevealMs: 150, // 300 ms before the result (project owner, 2026-11-29)
   hitFeedbackMs: 1500,
   roleSwapMs: 1000,
   voidNoticeMs: 1200,
