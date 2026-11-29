@@ -357,8 +357,10 @@ function useCatchFlash(
             : t0 + CAUGHT_FACE_FREEZE_MS;
       const scored = killcam
         .clip(t0 + CAUGHT_FACE_FROM_MS, to)
-        .map((frame) => ({ frame, near: nearestFace(frame.t) }))
-        .filter((s): s is { frame: KillcamFrame; near: NonNullable<ReturnType<typeof nearestFace>> } => s.near !== null);
+        .flatMap((frame: KillcamFrame) => {
+          const near = nearestFace(frame.t);
+          return near ? [{ frame, near }] : [];
+        });
       if (!scored.length) return { base: photo, real: false };
       // The latest front-on frame; if none is front-on, the most front-on one.
       const front = [...scored].reverse().find((s) => Math.abs(s.near.yaw) <= CAUGHT_FACE_FRONT_DEG);
