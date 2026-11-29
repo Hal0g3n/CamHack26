@@ -9,7 +9,9 @@ import {
   type RoomTarget,
 } from '../match/onlineSession';
 import { useBattleStore } from '../stores/battleStore';
+import { DEFAULT_NET } from '../protocol/config';
 import { useOnlineStore } from '../stores/onlineStore';
+import { currentProfile, useProfileStore } from '../stores/profileStore';
 import { useSessionStore } from '../stores/sessionStore';
 import { BattleLobbyScreen } from '../ui/screens/BattleLobbyScreen';
 import { BattleScreen } from '../ui/screens/BattleScreen';
@@ -79,7 +81,9 @@ function enterBattle(target: RoomTarget, face: HTMLCanvasElement, name: string) 
 }
 
 function enterRoom(target: RoomTarget) {
-  const { name, avatar, notice, mode } = useOnlineStore.getState();
+  const { avatar, notice, mode } = useOnlineStore.getState();
+  // Online uses the selected player's name, cut to what the protocol allows.
+  const name = (currentProfile(useProfileStore.getState())?.name ?? '').trim().slice(0, DEFAULT_NET.nameMaxChars);
   const photo = useSessionStore.getState().ownFace;
   const stock = avatar === 'stock' || !photo ? createStockAvatar() : null;
   if (notice) useOnlineStore.setState({ notice: null });

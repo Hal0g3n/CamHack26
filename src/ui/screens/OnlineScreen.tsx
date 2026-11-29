@@ -5,7 +5,6 @@ import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
-import { FacePhoto } from '../kit/FacePhoto';
 import { BATTLE_PRIVACY, ONLINE_PRIVACY } from '../privacyText';
 
 /** A typed or pasted room code, reduced to the characters codes use. */
@@ -21,19 +20,20 @@ const MODE_TEXT = {
     rules:
       'Two players, two computers. Each round one of you points by turning your head on the last CHAM, and the other tries to look a different way. Roles swap every round. First to 3 catches wins.',
     privacy: ONLINE_PRIVACY,
-    host: 'You get a code to send your opponent',
+    host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your opponent`,
   },
   battle: {
     title: 'Battle royale',
-    rules: `Up to ${DEFAULT_BATTLE.maxPlayers} players, each on their own computer and camera. Everyone starts with ${DEFAULT_BATTLE.startingLives} lives. Look where the finger points, freeze, or lose your face and you lose one. Lose them all and you're out. Last one standing wins. If everyone is caught in the same round, nobody loses a life.`,
+    rules: `Everyone plays on their own computer with their own camera. Everyone starts with ${DEFAULT_BATTLE.startingLives} lives. Look where the finger points (or freeze) and you lose one. Lose all ${DEFAULT_BATTLE.startingLives} and you're out. Last one standing wins. If everyone gets caught in the same round, nobody loses a life.`,
     privacy: BATTLE_PRIVACY,
-    host: 'You get a code to send your friends',
+    host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
   },
 } as const;
 
 /**
- * Setup before a room, for both online games: the notice, a name, a face and calibration; then
- * Host or Join. Laid out like the Cham Cham Cham lobby: a big Host card beside a Join box.
+ * The room choice for both online games, laid out like the Cham Cham Cham lobby: a big Host card
+ * beside a Join box. It plays as the selected player (their name and photo); the app runs any
+ * missing setup step before this screen, and the small button here covers one still missing.
  */
 export function OnlineScreen({
   inputReady,
@@ -52,30 +52,28 @@ export function OnlineScreen({
   onCancel: () => void;
 }) {
   const goTo = useSessionStore((s) => s.goTo);
-  const ownFace = useSessionStore((s) => s.ownFace);
-  const hasPhoto = ownFace !== null;
+  const hasPhoto = useSessionStore((s) => s.ownFace !== null);
   const calibrated = useSessionStore((s) => s.calibrated);
   // Calibrated before (saved thresholds): later visits only centre the face.
   const hasThresholds = useSettingsStore((s) => s.calibration !== null);
-  const { name, avatar, notice, connecting, mode } = useOnlineStore();
+  const { notice, connecting, mode } = useOnlineStore();
   const text = MODE_TEXT[mode];
   const [code, setCode] = useState(initialCode);
-  const choice = avatar ?? (hasPhoto ? 'photo' : null);
   const calibrationDone = !needsCalibration || calibrated;
-  const ready =
-    inputReady &&
-    !connecting &&
-    calibrationDone &&
-    choice !== null &&
-    (choice === 'stock' || hasPhoto);
+  const ready = inputReady && !connecting && calibrationDone && hasPhoto;
   const codeComplete = code.length === DEFAULT_NET.roomCodeLength;
   const back = connecting ? onCancel : () => goTo('home');
   useConsoleNav(back);
 
-  let missing = '';
-  if (!inputReady) missing = 'Loading the camera…';
-  else if (choice === null || (choice === 'photo' && !hasPhoto)) missing = 'Take your face photo or pick the stock avatar first.';
-  else if (!calibrationDone) missing = hasThresholds ? 'Centre your face first.' : 'Calibrate your head first.';
+  let missing: { text: string; fix?: () => void; label?: string } | null = null;
+  if (!inputReady) missing = { text: 'Loading the camera…' };
+  else if (!hasPhoto) missing = { text: 'Take your face photo first.', fix: () => goTo('faceCapture'), label: 'Take photo' };
+  else if (!calibrationDone)
+    missing = {
+      text: hasThresholds ? 'Centre your face first.' : 'Calibrate your head first.',
+      fix: () => goTo('calibration'),
+      label: hasThresholds ? 'Centre my face' : 'Calibrate',
+    };
 
   return (
     <main className="dl-main">
@@ -92,53 +90,6 @@ export function OnlineScreen({
             {notice}
           </p>
         )}
-        <div className="dl-setup">
-          <div style={{ display: 'grid', gap: 12 }}>
-            <label style={{ fontWeight: 800 }}>
-              Your name (optional)
-              <input
-                className="dl-input"
-                data-nav
-                value={name}
-                maxLength={DEFAULT_NET.nameMaxChars}
-                autoComplete="off"
-                onChange={(e) => useOnlineStore.setState({ name: e.target.value })}
-              />
-            </label>
-            <div className="dl-faceopts" role="group" aria-label="Your face">
-              <b>Your face:</b>
-              {(['photo', 'stock'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className="dl-btn sm"
-                  data-nav
-                  aria-pressed={choice === value}
-                  onClick={() => useOnlineStore.setState({ avatar: value })}
-                >
-                  {value === 'photo' ? 'My photo' : 'Stock avatar'}
-                </button>
-              ))}
-              {choice === 'photo' && (
-                <button type="button" className="dl-btn sm" data-nav disabled={connecting} onClick={() => goTo('faceCapture')}>
-                  {hasPhoto ? 'Retake photo' : 'Take your photo'}
-                </button>
-              )}
-              {needsCalibration && (
-                <button
-                  type="button"
-                  className={`dl-btn sm${calibrated ? '' : ' go'}`}
-                  data-nav
-                  disabled={connecting}
-                  onClick={() => goTo('calibration')}
-                >
-                  {calibrated ? 'Re-centre' : hasThresholds ? 'Centre my face' : 'Calibrate'}
-                </button>
-              )}
-            </div>
-          </div>
-          {choice === 'photo' && ownFace && <FacePhoto face={ownFace} className="h-24 w-24" />}
-        </div>
         <div className="dl-bchoices">
           <button type="button" className="dl-btn dl-bbig" data-nav data-first disabled={!ready} onClick={onHost}>
             Host a room
@@ -159,7 +110,7 @@ export function OnlineScreen({
               className="dl-input"
               data-nav
               value={code}
-              placeholder={'A'.repeat(DEFAULT_NET.roomCodeLength)}
+              placeholder={'ABCDEFGH'.slice(0, DEFAULT_NET.roomCodeLength)}
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
@@ -170,11 +121,22 @@ export function OnlineScreen({
             </button>
           </form>
         </div>
-        <p role="status" style={{ fontWeight: 900, minHeight: '1.5em' }}>
-          {connecting ? 'Connecting…' : missing}
+        {(connecting || missing) && (
+          <p role="status" style={{ fontWeight: 900, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            {connecting ? 'Connecting…' : missing?.text}
+            {!connecting && missing?.fix && (
+              <button type="button" className="dl-btn sm go" data-nav onClick={missing.fix}>
+                {missing.label}
+              </button>
+            )}
+          </p>
+        )}
+        <p className="dl-muted" style={{ fontSize: 17 }}>
+          {text.rules}
         </p>
-        <p className="dl-muted">{text.rules}</p>
-        <p className="dl-muted">{text.privacy}</p>
+        <p className="dl-muted" style={{ fontSize: 13 }}>
+          {text.privacy}
+        </p>
       </section>
     </main>
   );

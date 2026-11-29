@@ -48,8 +48,9 @@ export const DEFAULT_NET = {
   heartbeatMs: 2000,
   silenceTimeoutMs: 6000,
   joinTimeoutMs: 15_000,
-  roomCodeLength: 5,
-  roomCodeAlphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
+  // 4 letters, as in the Cham Cham Cham lobby (2026-11-29). 23^4 ≈ 280,000 codes.
+  roomCodeLength: 4,
+  roomCodeAlphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ',
   roomCodeTries: 5,
   peerIdPrefix: 'camhack26-lookaway-',
   faceMaxBytes: 98_304,

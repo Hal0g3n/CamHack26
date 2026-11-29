@@ -15,7 +15,7 @@ import { AboutScreen } from '../ui/screens/AboutScreen';
 import { LiveRegion } from '../ui/kit/LiveRegion';
 import { MuteButton } from '../ui/kit/MuteButton';
 import { BootScreen } from '../ui/screens/BootScreen';
-import { HomeScreen } from '../ui/screens/HomeScreen';
+import { HomeScreen, type TrackingStatus } from '../ui/screens/HomeScreen';
 import { MatchScreen } from '../ui/screens/MatchScreen';
 import { NewPlayerScreen } from '../ui/screens/NewPlayerScreen';
 import { OptionsScreen } from '../ui/screens/OptionsScreen';
@@ -169,10 +169,27 @@ function Screens() {
     setFullCalibration(false);
     goTo(tracker && !calibrated ? 'calibration' : done);
   };
+  /**
+   * Online uses the selected player's name and photo. Like Play, missing steps come first (new
+   * player, photo, calibration); they then return to the online screen.
+   */
   const enterOnline = (mode: 'duel' | 'battle') => {
     setMode('VERSUS');
-    useOnlineStore.setState({ mode });
-    goTo('online');
+    setFullCalibration(false);
+    useOnlineStore.setState({ mode, name: me?.name ?? '', avatar: 'photo' });
+    if (!me) goTo('newPlayer');
+    else if (input?.capabilities.needsCamera && !me.photo) goTo('faceCapture');
+    else if (tracker && !calibrated) goTo('calibration');
+    else goTo('online');
+  };
+  // The main menu's head-tracking pill. No pill in keyboard mode.
+  const tracking: TrackingStatus | undefined =
+    input === undefined ? 'loading' : input === null ? 'failed' : !tracker ? undefined : calibrated ? 'ready' : 'calibrate';
+  const calibrateFromHome = () => {
+    setMode('ENDLESS');
+    setAfter('home');
+    setFullCalibration(false);
+    goTo('calibration');
   };
   const pick = (id: string) => {
     useProfileStore.getState().select(id);
@@ -192,6 +209,8 @@ function Screens() {
             onPlay={input === undefined ? undefined : () => setSoloMenu(true)}
             onOnline={() => enterOnline('duel')}
             onBattle={() => enterOnline('battle')}
+            tracking={tracking}
+            onCalibrate={calibrateFromHome}
             // With the menu open, Esc and B close it instead of leaving home.
             onBack={soloMenu ? () => setSoloMenu(false) : () => goTo('title')}
             onOptions={() => goTo('options')}
@@ -269,7 +288,7 @@ function Screens() {
         <Suspense fallback={null}>
           <FaceCaptureScreen
             onDone={afterPhoto}
-            onBack={mode === 'VERSUS' ? () => goTo('online') : toHome}
+            onBack={toHome}
           />
         </Suspense>
       );
@@ -291,8 +310,7 @@ function Screens() {
           }}
           onBack={() => {
             setFullCalibration(false);
-            if (mode === 'VERSUS') goTo('online');
-            else toHome();
+            toHome();
           }}
         />
       ) : (

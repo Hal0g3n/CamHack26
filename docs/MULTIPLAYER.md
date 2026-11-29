@@ -45,7 +45,7 @@ the **host's browser referees** with the shared engine.
 
 ## 3. Rooms and matchmaking
 
-- **Host:** draws a **5-character** code from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` and registers the
+- **Host:** draws a **4-letter** code from `ABCDEFGHJKMNPQRSTUVWXYZ` (2026-11-29; was 5 characters with digits) and registers the
   PeerJS ID `peerIdPrefix + CODE`. If the ID is taken, it tries a new code, up to 5 times.
 - **Guest:** connects to that ID over a reliable data channel. An unknown ID is `ROOM_NOT_FOUND`.
   Joining gives up after 15 s.
@@ -272,7 +272,7 @@ These are the Phase 5 checks; automated room tests are optional and belong to Ph
 | `readyHintMs` / `readyForfeitMs` | 10000 / 30000 |
 | `heartbeatMs` / `silenceTimeoutMs` | 2000 / 6000 |
 | `joinTimeoutMs` | 15000 |
-| `roomCodeLength` / `roomCodeAlphabet` / `roomCodeTries` | 5 / `ABCDEFGHJKMNPQRSTUVWXYZ23456789` / 5 |
+| `roomCodeLength` / `roomCodeAlphabet` / `roomCodeTries` | 4 / `ABCDEFGHJKMNPQRSTUVWXYZ` / 5 |
 | `peerIdPrefix` | `camhack26-lookaway-` |
 | `faceMaxBytes` / `faceQualities` / `faceSizes` | 98304 / [0.85, 0.75, 0.6] / [512, 384, 256] |
 | `nameMaxChars` | 16 |

@@ -39,6 +39,36 @@ const CROWN = (
   </svg>
 );
 
+/** `ready`: tracking loaded and calibrated; `calibrate`: loaded but calibration (or centring) is due. */
+export type TrackingStatus = 'loading' | 'ready' | 'calibrate' | 'failed';
+
+const TRACKING_TEXT: Record<TrackingStatus, string> = {
+  loading: 'Head tracking: loading…',
+  ready: 'Head tracking: ready',
+  calibrate: 'Head tracking: needs calibration',
+  failed: 'Head tracking unavailable',
+};
+
+/** Green when head tracking is ready, red when it needs calibrating (then it opens calibration). */
+function TrackingPill({ status, onCalibrate }: { status: TrackingStatus; onCalibrate?: () => void }) {
+  const tone = status === 'ready' ? 'ok' : status === 'loading' ? '' : 'bad';
+  const text = TRACKING_TEXT[status];
+  if (status === 'calibrate' && onCalibrate) {
+    return (
+      <button type="button" className={`dl-pill dl-track ${tone}`} data-nav onClick={onCalibrate}>
+        <i aria-hidden="true" />
+        {text}
+      </button>
+    );
+  }
+  return (
+    <span className={`dl-pill dl-track ${tone}`} role="status">
+      <i aria-hidden="true" />
+      {text}
+    </span>
+  );
+}
+
 export function HomeScreen({
   onPlay,
   onOnline,
@@ -48,6 +78,8 @@ export function HomeScreen({
   onPlayers,
   onScores,
   covered = false,
+  tracking,
+  onCalibrate,
   message,
 }: {
   /** `undefined` while input is loading. */
@@ -62,6 +94,10 @@ export function HomeScreen({
   onScores: () => void;
   /** A menu is open over the tiles: they are inert, and focus returns to Play when it closes. */
   covered?: boolean;
+  /** Head-tracking status for the pill at the top. Absent: no pill (keyboard mode). */
+  tracking?: TrackingStatus;
+  /** Opens calibration, from the red pill. */
+  onCalibrate?: () => void;
   message?: string | null;
 }) {
   useConsoleNav(onBack);
@@ -87,6 +123,7 @@ export function HomeScreen({
             </div>
           </div>
         )}
+        {tracking && <TrackingPill status={tracking} onCalibrate={onCalibrate} />}
       </div>
       <div className="dl-tiles">
         <button ref={play} type="button" className="dl-tile play" data-nav data-first disabled={!onPlay} onClick={onPlay}>

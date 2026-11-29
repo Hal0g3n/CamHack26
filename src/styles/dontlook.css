@@ -255,4 +255,12 @@ select.dl-input { min-height: 48px; font-size: 16px; }
 .dl-outs img { width: clamp(120px, 20vw, 200px); border: 4px solid #fff; border-radius: 14px; }
 .dl-outs figcaption { font: 400 18px var(--dl-display); margin-top: 6px; }
 .dl-spectate { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; }
+
+/* Main menu: head-tracking status. The words say it too (never colour alone). */
+.dl-track { display: inline-flex; align-items: center; gap: 8px; min-height: 0; box-shadow: none; font: 800 14px var(--dl-body); cursor: default; }
+button.dl-track { cursor: pointer; }
+.dl-track i { width: 12px; height: 12px; border-radius: 50%; background: #b8c4d6; border: 2px solid var(--dl-ink); }
+.dl-track.ok i { background: #22c55e; }
+.dl-track.bad { background: #ffe1e6; }
+.dl-track.bad i { background: #ef4444; }
 }
