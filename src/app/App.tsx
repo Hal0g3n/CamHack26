@@ -185,10 +185,11 @@ function Screens() {
   // The main menu's head-tracking pill. No pill in keyboard mode.
   const tracking: TrackingStatus | undefined =
     input === undefined ? 'loading' : input === null ? 'failed' : !tracker ? undefined : calibrated ? 'ready' : 'calibrate';
+  /** The pill runs the full calibration, like Options → "Recalibrate my head", then comes home. */
   const calibrateFromHome = () => {
     setMode('ENDLESS');
     setAfter('home');
-    setFullCalibration(false);
+    setFullCalibration(true);
     goTo('calibration');
   };
   const pick = (id: string) => {

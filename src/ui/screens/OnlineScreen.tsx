@@ -5,7 +5,6 @@ import { useOnlineStore } from '../../stores/onlineStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useConsoleNav } from '../dl/useConsoleNav';
-import { BATTLE_PRIVACY, ONLINE_PRIVACY } from '../privacyText';
 
 /** A typed or pasted room code, reduced to the characters codes use. */
 export const cleanCode = (text: string) =>
@@ -14,19 +13,35 @@ export const cleanCode = (text: string) =>
     .join('')
     .slice(0, DEFAULT_NET.roomCodeLength);
 
+const PRIVACY =
+  'Your face photo goes to the other players (they could screenshot it) and is dropped when the room closes. Live video never leaves your computer. Share codes only with people you know.';
+
 const MODE_TEXT = {
   duel: {
     title: '1v1 Duel',
-    rules:
-      'Two players, two computers. Each round one of you points by turning your head on the last CHAM, and the other tries to look a different way. Roles swap every round. First to 3 catches wins.',
-    privacy: ONLINE_PRIVACY,
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your opponent`,
+    howTo: [
+      'Two players, each on their own computer with their own camera.',
+      'One of you points and the other dodges. Roles swap every round.',
+      'Pointing: on the last CHAM, turn your head where you think they will look.',
+      'Dodging: on the last CHAM, look a different way.',
+      'If the dodger looks the same way, or freezes, the pointer scores a catch.',
+      'First to 3 catches wins.',
+      PRIVACY,
+    ],
   },
   battle: {
     title: 'Battle royale',
-    rules: `Everyone plays on their own computer with their own camera. Everyone starts with ${DEFAULT_BATTLE.startingLives} lives. Look where the finger points (or freeze) and you lose one. Lose all ${DEFAULT_BATTLE.startingLives} and you're out. Last one standing wins. If everyone gets caught in the same round, nobody loses a life.`,
-    privacy: BATTLE_PRIVACY,
     host: `You get a ${DEFAULT_NET.roomCodeLength}-letter code to send your friends`,
+    howTo: [
+      `Up to ${DEFAULT_BATTLE.maxPlayers} players, each on their own computer with their own camera.`,
+      'Everyone dodges the same finger: on the last CHAM, look a different way.',
+      'Look where it points, freeze or leave the frame and you lose a life.',
+      'If everyone is caught in the same round, nobody loses a life.',
+      `Lose all ${DEFAULT_BATTLE.startingLives} lives and you're out, but you can keep watching.`,
+      'Last one standing wins. The host can start a rematch.',
+      PRIVACY,
+    ],
   },
 } as const;
 
@@ -122,7 +137,7 @@ export function OnlineScreen({
           </form>
         </div>
         {(connecting || missing) && (
-          <p role="status" style={{ fontWeight: 900, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <p role="status" style={{ fontWeight: 900, fontSize: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 0 }}>
             {connecting ? 'Connecting…' : missing?.text}
             {!connecting && missing?.fix && (
               <button type="button" className="dl-btn sm go" data-nav onClick={missing.fix}>
@@ -131,12 +146,14 @@ export function OnlineScreen({
             )}
           </p>
         )}
-        <p className="dl-muted" style={{ fontSize: 17 }}>
-          {text.rules}
-        </p>
-        <p className="dl-muted" style={{ fontSize: 13 }}>
-          {text.privacy}
-        </p>
+        <div className="dl-howto">
+          <h3>How it works</h3>
+          <ul>
+            {text.howTo.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
       </section>
     </main>
   );

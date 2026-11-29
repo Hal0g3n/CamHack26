@@ -49,13 +49,19 @@ const TRACKING_TEXT: Record<TrackingStatus, string> = {
   failed: 'Head tracking unavailable',
 };
 
-/** Green when head tracking is ready, red when it needs calibrating (then it opens calibration). */
+/** Green when head tracking is ready, red when it needs calibrating. Either way, it opens the full calibration. */
 function TrackingPill({ status, onCalibrate }: { status: TrackingStatus; onCalibrate?: () => void }) {
   const tone = status === 'ready' ? 'ok' : status === 'loading' ? '' : 'bad';
   const text = TRACKING_TEXT[status];
-  if (status === 'calibrate' && onCalibrate) {
+  if ((status === 'calibrate' || status === 'ready') && onCalibrate) {
     return (
-      <button type="button" className={`dl-pill dl-track ${tone}`} data-nav onClick={onCalibrate}>
+      <button
+        type="button"
+        className={`dl-pill dl-track ${tone}`}
+        data-nav
+        onClick={onCalibrate}
+        title="Calibrate your head (every step)"
+      >
         <i aria-hidden="true" />
         {text}
       </button>
@@ -96,7 +102,7 @@ export function HomeScreen({
   covered?: boolean;
   /** Head-tracking status for the pill at the top. Absent: no pill (keyboard mode). */
   tracking?: TrackingStatus;
-  /** Opens calibration, from the red pill. */
+  /** Opens the full calibration, from the pill. */
   onCalibrate?: () => void;
   message?: string | null;
 }) {

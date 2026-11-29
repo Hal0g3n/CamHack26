@@ -263,4 +263,11 @@ button.dl-track { cursor: pointer; }
 .dl-track.ok i { background: #22c55e; }
 .dl-track.bad { background: #ffe1e6; }
 .dl-track.bad i { background: #ef4444; }
+
+/* Online setup: the rules as one list, all one size, under the Host and Join boxes. */
+.dl-howto { margin-top: 22px; border-top: 3px dashed rgba(29, 26, 57, 0.25); padding-top: 16px; }
+.dl-howto h3 { font: 400 20px var(--dl-display); margin: 0 0 10px; }
+.dl-howto ul { margin: 0; padding-left: 22px; display: grid; gap: 6px; font: 700 16px/1.45 var(--dl-body); }
+.dl-howto li::marker { color: var(--dl-pop); }
+.dl-howto li:last-child { opacity: 0.75; }
 }
