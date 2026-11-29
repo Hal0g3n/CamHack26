@@ -393,8 +393,8 @@ Examples: TEST_VECTORS §2 (RD).
   state)`, then **commit the AI first**: `aiChoose(history, state.score, rng)` gives the AI's
   `DIRECTION` reading (onset 0). Only then emit `ROUND_SCHEDULED` with
   `t0Ms = clock.now() + localScheduleLeadMs + 3·timing.beatMs` and `attackPreview` set to the AI's
-  direction. The round controller stores it in `matchStore.attackPreview`; the hand shows it only from
-  `LOCK_IN` (T0 + `windowMs`), when a new turn can no longer start.
+  direction. The round controller keeps it and writes it to `matchStore.attackPreview` from
+  T0 + `attackRevealMs`, when the hand points.
 - On `submit(roundId, reading)` for the current round: `resolveRound(state, [reading, aiReading])`,
   update the history with `appendDodge`, emit `ROUND_RESULT`, then `PAUSED` (reason `RECALIBRATE`)
   if `recalibrate`, or `MATCH_OVER` if `over`. Ignore other `roundId`s.

@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIMING,
   roleOf,
+  type Direction,
   type MatchState,
   type RoundReading,
   type TimingConfig,
@@ -43,6 +44,8 @@ export function createRoundController(deps: RoundControllerDeps) {
     timing: TimingConfig;
     abort: AbortController;
     submitted: boolean;
+    /** Endless: the AI's direction, written to the store from T0 + attackRevealMs. */
+    attackPreview: Direction | null;
   } | null = null;
   /** Timers and sounds of the current step; all are cancelled together. */
   let cancels: (() => void)[] = [];
@@ -110,8 +113,10 @@ export function createRoundController(deps: RoundControllerDeps) {
     const phase = phaseAt(now, round.t0Ms, round.timing);
     const beat = beatAt(now, round.t0Ms, round.timing);
     const current = store.getState();
+    const attackPreview = now >= round.t0Ms + round.timing.attackRevealMs ? round.attackPreview : null;
     // Write only on a change, so React renders only on discrete events.
-    if (current.phase !== phase || current.beat !== beat) store.setState({ phase, beat });
+    if (current.phase !== phase || current.beat !== beat || current.attackPreview !== attackPreview)
+      store.setState({ phase, beat, attackPreview });
     cancels.push(scheduler.at(now + TICK_MS, tick));
   };
 
@@ -119,7 +124,14 @@ export function createRoundController(deps: RoundControllerDeps) {
     if (event.roundId !== nextRoundId) return;
     reset();
     const { roundId, t0Ms, timing, attackerSeat } = event;
-    const round = { roundId, t0Ms, timing, abort: new AbortController(), submitted: false };
+    const round = {
+      roundId,
+      t0Ms,
+      timing,
+      abort: new AbortController(),
+      submitted: false,
+      attackPreview: event.attackPreview ?? null,
+    };
     open = round;
     const role = attackerSeat === host.mySeat ? 'ATTACKER' : 'DEFENDER';
     store.setState({
@@ -128,7 +140,7 @@ export function createRoundController(deps: RoundControllerDeps) {
       beatMs: timing.beatMs,
       facePrompt: false,
       readySent: false,
-      attackPreview: event.attackPreview ?? null,
+      attackPreview: null,
     });
     if (deps.voidLateSchedule && clock.now() > countdownStartMs(t0Ms, timing)) {
       submit({ kind: 'VOID', reason: 'SCHEDULE_MISSED' });

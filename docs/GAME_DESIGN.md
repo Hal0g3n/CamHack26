@@ -113,6 +113,7 @@ below as `beatMs` moves with it.
 | `trackingGapMs` | 150 | A gap **longer** than this voids (§5.2) |
 | `minTrackedFrames` | 4 | Fewer tracked frames than this in −100 to +450 voids (§5.2) |
 | `resolveRevealMs` | 500 | |
+| `attackRevealMs` | 150 | Endless: the hand points at `T0 + 150`, 300 ms before the result at +450 (project owner, 2026-11-29) |
 | `hitFeedbackMs` / `roleSwapMs` / `voidNoticeMs` | 1500 / 1000 / 1200 | |
 | `serverCommitDeadlineMs` | 1500 (after `T0`) | Versus only |
 

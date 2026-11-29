@@ -16,7 +16,7 @@ export type HostEvent =
       t0Ms: number;
       attackerSeat: Seat;
       timing: TimingConfig;
-      /** Endless only: the AI's committed direction, shown no earlier than T0 + windowMs. Never set online. */
+      /** Endless only: the AI's committed direction, shown from T0 + attackRevealMs. Never set online. */
       attackPreview?: Direction;
     }
   | {

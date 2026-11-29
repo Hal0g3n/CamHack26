@@ -105,10 +105,10 @@ function Arena({ webcam, onRecalibrate }: { webcam: boolean; onRecalibrate: () =
   const attackPreview = useMatchStore((s) => s.attackPreview);
 
   const ai = aiDirection(result?.readings[1]);
-  // Point once the turn window shuts (LOCK_IN, T0 + windowMs), before the result arrives.
+  // Point from T0 + attackRevealMs (the controller fills attackPreview then), before the result.
   let live: Direction | null = null;
   if (result && ai) live = ai;
-  else if (!result && phase === 'LOCK_IN' && attackPreview) live = attackPreview;
+  else if (!result && attackPreview) live = attackPreview;
   // The player has turned away on CHAM!, so keep the point up until the next countdown starts.
   const [held, setHeld] = useState<Direction | null>(null);
   if (live && live !== held) setHeld(live);
