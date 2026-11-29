@@ -171,32 +171,6 @@ function star(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, fi
   x.stroke();
 }
 
-/** A propeller cap (like the menu's floating heads). */
-function propellerCap(x: CanvasRenderingContext2D, cx: number, top: number, w: number) {
-  x.save();
-  x.translate(cx, top);
-  x.rotate(rand(-0.25, 0.25));
-  x.strokeStyle = INK;
-  x.lineWidth = w * 0.05;
-  x.fillStyle = pick(['#ff4f6d', '#2ec4b6', '#6c5ce7', '#ff9f1c']);
-  x.beginPath();
-  x.arc(0, 0, w * 0.5, Math.PI, 0);
-  x.closePath();
-  x.fill();
-  x.stroke();
-  x.fillStyle = '#ffd23f';
-  x.fillRect(-w * 0.04, -w * 0.62, w * 0.08, w * 0.14);
-  x.strokeRect(-w * 0.04, -w * 0.62, w * 0.08, w * 0.14);
-  for (const [side, colour] of [[-1, '#ff4f6d'], [1, '#2ec4b6']] as const) {
-    x.fillStyle = colour;
-    x.beginPath();
-    x.ellipse(side * w * 0.24, -w * 0.64, w * 0.24, w * 0.07, 0, 0, Math.PI * 2);
-    x.fill();
-    x.stroke();
-  }
-  x.restore();
-}
-
 /**
  * Two or three random gags on top of the warped face: a clown nose, eyebrows, a tongue, a
  * moustache, sweat, spiral eyes. `googly` eyes are drawn separately.
@@ -212,83 +186,29 @@ function addGags(x: CanvasRenderingContext2D, S: number, eyes: Pt[], mouth: Pt, 
   if (!googly) gags.push(() => eyes.forEach((e) => spiralEye(x, e, er * rand(1.5, 1.9))));
   const n = Math.random() < 0.5 ? 2 : 3;
   for (let i = 0; i < n && gags.length; i++) gags.splice(Math.floor(Math.random() * gags.length), 1)[0]!();
-}
-
-/**
- * The poster sticker: a colour burst with shock lines, and the warped face in a thick ink circle,
- * tilted and squashed, with a random topper (dizzy stars, a propeller cap or a sweat drop).
- */
-function sticker(face: HTMLCanvasElement): string {
-  const S = 400;
-  const out = document.createElement('canvas');
-  out.width = out.height = S;
-  const o = out.getContext('2d');
-  if (!o) return face.toDataURL('image/jpeg', 0.86);
-  const bg = pick(['#ff4f6d', '#2ec4b6', '#6c5ce7', '#ff9f1c', '#ffd23f', '#a9dcf7']);
-  o.fillStyle = bg;
-  o.fillRect(0, 0, S, S);
-  o.save();
-  o.translate(S / 2, S * 0.54);
-  o.fillStyle = 'rgba(255,255,255,.28)';
-  for (let i = 0; i < 24; i += 2) {
-    o.beginPath();
-    o.moveTo(0, 0);
-    o.arc(0, 0, S, (i * Math.PI) / 12, ((i + 1) * Math.PI) / 12);
-    o.fill();
+  // Sometimes dizzy stars round the head or a sweat drop (the face fills the square: no hats).
+  const top = Math.random();
+  const brow = eyes[0]!.y - er * 3.2;
+  if (top < 0.3) {
+    for (let i = 0; i < 5; i++) star(x, S / 2 + Math.cos(i * 1.3) * S * 0.34, brow - S * 0.02 + Math.sin(i * 1.3) * S * 0.05, rand(13, 18), '#ffd23f');
+  } else if (top < 0.55) {
+    const d = { x: S * 0.8, y: brow - S * 0.02 };
+    x.fillStyle = '#7fd6ff';
+    x.strokeStyle = INK;
+    x.lineWidth = 5;
+    x.beginPath();
+    x.moveTo(d.x, d.y - 40);
+    x.quadraticCurveTo(d.x + 24, d.y - 4, d.x + 22, d.y + 10);
+    x.arc(d.x, d.y + 8, 22, 0, Math.PI);
+    x.quadraticCurveTo(d.x - 24, d.y - 4, d.x, d.y - 40);
+    x.fill();
+    x.stroke();
   }
-  // Shock lines around the head.
-  o.strokeStyle = INK;
-  o.lineWidth = 6;
-  o.lineCap = 'round';
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + rand(-0.1, 0.1);
-    o.beginPath();
-    o.moveTo(Math.cos(a) * 160, Math.sin(a) * 160);
-    o.lineTo(Math.cos(a) * rand(180, 200), Math.sin(a) * rand(180, 200));
-    o.stroke();
-  }
-  o.rotate(rand(-0.18, 0.18));
-  const q = rand(0.88, 1.14);
-  o.scale(q, (1 / q) * rand(0.96, 1.06));
-  // The colourful ring, then the face clipped to a circle inside it.
-  o.fillStyle = pick(['#ffd23f', '#fff', '#ff9fb0', '#8fe0d6']);
-  o.beginPath();
-  o.arc(0, 0, 150, 0, Math.PI * 2);
-  o.fill();
-  o.lineWidth = 9;
-  o.stroke();
-  o.beginPath();
-  o.arc(0, 0, 134, 0, Math.PI * 2);
-  o.save();
-  o.clip();
-  o.drawImage(face, -150, -150, 300, 300);
-  o.restore();
-  o.lineWidth = 7;
-  o.stroke();
-  o.restore();
-  const topper = Math.random();
-  if (topper < 0.35) {
-    for (let i = 0; i < 4; i++) star(o, S / 2 + Math.cos(i * 1.7) * 120, S * 0.13 + Math.sin(i * 1.7) * 20, rand(14, 20), '#ffd23f');
-  } else if (topper < 0.7) {
-    propellerCap(o, S / 2 + rand(-20, 20), S * 0.3, 132);
-  } else {
-    o.fillStyle = '#7fd6ff';
-    o.strokeStyle = INK;
-    o.lineWidth = 5;
-    o.beginPath();
-    o.moveTo(330, 70);
-    o.quadraticCurveTo(356, 116, 352, 132);
-    o.arc(330, 130, 22, 0, Math.PI);
-    o.quadraticCurveTo(306, 116, 330, 70);
-    o.fill();
-    o.stroke();
-  }
-  return out.toDataURL('image/jpeg', 0.88);
 }
 
 /**
  * Returns a JPEG data URL. Falls back to a plain card if the photo is missing. `faceOnly`
- * returns the square sticker for the wanted posters: the warped face in a colourful ring.
+ * returns just the warped face (a square), for the wanted posters.
  */
 export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?: boolean } = {}): Promise<string> {
   const S = 400;
@@ -336,7 +256,7 @@ export async function makeGoofy(photo: string, { faceOnly = false }: { faceOnly?
       x.fill();
     }
   }
-  if (faceOnly) return sticker(c);
+  if (faceOnly) return c.toDataURL('image/jpeg', 0.86);
   // Card: colour burst, shock lines, tilted face, sweat drop, speech bubble, CAUGHT! stamp.
   o.fillStyle = pick(['#ff4f6d', '#2ec4b6', '#6c5ce7', '#ff9f1c']);
   o.fillRect(0, 0, 520, 600);
